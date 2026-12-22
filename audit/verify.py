@@ -182,6 +182,21 @@ def main() -> int:
             f"| 0-NLMS 3D Read(Sit/Run/Jump)={100*d4['read_sit']:.1f}/{100*d4['read_run']:.1f}/{100*d4['read_jump']:.1f}% "
             f"vs Sys1=0.0% | max|u_think|={d4['max_silent_u_absmax']:.1e}"
         )
+    if (res4 / "joint_1452b_summary.json").exists():
+        j4 = json.loads((res4 / "joint_1452b_summary.json").read_text(encoding="utf-8"))
+        for sd in j4["evo_seeds"]:
+            jp = res4 / f"champ_joint_1452b_seed{sd}.bin"
+            assert jp.stat().st_size == 1452, f"Expected 1452 B joint genome, got {jp.stat().st_size}"
+            assert j4["seeds"][str(sd)]["law_summary"]["zero_drift_abs"] == 0.0
+        bj = j4["seeds"][str(j4["best_joint_seed"])]
+        j3 = bj["demo03_0db_reading"]
+        js1 = bj["demo03_system1_ablation"]
+        assert j3["max_silent_u_absmax"] == 0.0 and j3["read_mean"] >= 0.85 and js1["read_mean"] == 0.0
+        print(
+            f"[AUDIT] Demo 04 Joint 1452B : 3x1452B (0-NLMS phylogeny) | seed={j4['best_joint_seed']} "
+            f"0dB Read={100*j3['read_sit']:.0f}/{100*j3['read_run']:.0f}/{100*j3['read_jump']:.1f}/{100*j3['read_unseen_sit']:.0f}% "
+            f"(mean={100*j3['read_mean']:.1f}% > NLMS 81.2%) vs Sys1=0.0% | max|u_think|=0.0e+00"
+        )
 
     # 7. Verify pure-PyTorch minimal reference & compiled Technical Report PDF if present
     min_py = ROOT / "streamdna_minimal.py"

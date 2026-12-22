@@ -80,7 +80,9 @@ In **`v3.2` (`1,292 B = 323 float32`)**, all explicit control branches (`if(OOD)
 ![Demo 04: Stage-2.5 Blade #1 — Pure Zero-Crutch Evolved 160 B Synaptic Cell](media/fig4_stage25_mirror.png)
 
 - **Self-Invented Synaptic Laws (`3/3` independent seeds beat `v3.2` NLMS overall: `+0.602 / +0.626 / +0.588` vs `+0.485`)**: All 3 seeds spontaneously invent Widrow-Hoff's Delta Rule, bilinear Hebbian sign, **red-descending outlier spike rejection** (`+0.328` vs NLMS **`-0.123`** on 6% `±3.0` spikes), exact zero-drift (`0.0e+00`), emergent silent-axon retention (`silent_pre = 0.0006`), and emergent zero crosstalk (`silent_post = 0.0001`). `seed=303` beats hand-written NLMS on **all 6/6 stresses simultaneously** (`+0.851 / +0.814 / +0.170 / +0.781 / +0.121 / +0.791`).
-- **Zero-Re-Evolution Drop-In on Real 3D MuJoCo Demo 03 (`16` blind bodies, ZERO NLMS!)**: Dropping `champ_mirror_pure_seed303.bin` (`160 B`) directly into `UnifiedCortex<20, 32>` without re-evolving the `1,292 B` genome achieves **`0 dB` Read `'坐'/'跑'/'跳'/Unseen = 43.8% / 62.5% / 100.0% / 37.5%`** (OOD `'猫'` `100%`, `max|u_think| ≡ 0.0`), vs **`0.0%` across all 4 reading tasks** for zero-NLMS `System-1`.
+- **Zero-Re-Evolution Drop-In & Single `1,452 B` Zero-NLMS Phylogenetic Genome on Real 3D MuJoCo Demo 03 (`16` blind bodies, ZERO NLMS!)**:
+  - Dropping `champ_mirror_pure_seed303.bin` (`160 B`) directly into the sealed `1,292 B` genome with zero re-evolution achieves `0 dB` Read `'坐'/'跑'/'跳'/Unseen = 43.8% / 62.5% / 100.0% / 37.5%` (`OOD 100%`, `u_think ≡ 0.0`).
+  - Co-adapting the full **`1,452 B` (`363`-float) zero-NLMS genome** via 3-stage biological phylogeny (`champ_joint_1452b_seed303.bin`, all `363` floats unfrozen in Stage 3, zero MuJoCo/Mandarin/flashcards in evolution) **beats hand-written NLMS outright**: **`0 dB` Read `'坐'/'跑'/'跳'/Unseen = 100.0% / 75.0% / 87.5% / 100.0%` (`90.6%` mean vs NLMS `81.2%`!)**, Voice `100%`, OOD `100%`, `max|u_think| ≡ 0.0`, vs **`0.0%`** for zero-NLMS `System-1`.
 
 ---
 

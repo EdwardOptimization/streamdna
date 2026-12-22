@@ -30,20 +30,22 @@ Compared apples-to-apples against the exact sealed `UnifiedCortex v3.2` NLMS equ
 
 ---
 
-## Proof 2 · Zero-Re-Evolution Drop-In on Real 3D MuJoCo Demo 03 (`16` Blind Bodies, ZERO NLMS!)
+## Proof 2 & 3 · Real 3D MuJoCo Demo 03 (`16` Blind Bodies, ZERO NLMS!)
 
-Dropping `champ_mirror_pure_seed303.bin` (`160 B`) directly into `UnifiedCortex<20, 32>`—removing **every line of NLMS** with **zero re-evolution** of the sealed `1,292 B` genome—produces real `0 dB` silent-room 3D flashcard reading across all four tasks:
+1. **Zero-Re-Evolution Drop-In** (`champ_mirror_pure_seed303.bin`, `160 B`, sealed `1,292 B` cortex untouched): drives all 4 reading tasks (`Sit 43.8%`, `Run 62.5%`, **`Jump 100.0%`**, `Unseen Sit 37.5%`, `OOD 100%`, `u_think ≡ 0.0`).
+2. **3-Stage Phylogenetic Single `1,452 B` Zero-NLMS Unified Genome** (`champ_joint_1452b_seed303.bin` = `323` cortex + `40` naked SiLU cell, all `363` floats unfrozen in Stage-3 co-adaptation, zero MuJoCo / Mandarin / flashcards in evolution): **BEATS hand-written NLMS (`90.6%` vs `81.2%` mean reading!)**:
 
-| Blind `0 dB` Silent-Room Test (`16` Random 20-DoF Bodies) | Hand-Written NLMS | **Stage-2.5 Zero-NLMS Pure `160 B` (`seed=303`)** | Zero-NLMS System-1 Ablation (No Loop) |
-|---|---:|---:|---:|
-| Direct Spoken `"坐下"` (Blank Board) | `100.0%` | `75.0%` | `75.0%` |
-| **0 dB · Sees `坐` → Silent Subvocal → 3D Sit** | `81.2%` | **`43.8%`** (`u_think ≡ 0.0`) | **`0.0%`** |
-| **0 dB · Sees `跑` → Silent Subvocal → Zero-CPG Run** | `87.5%` | **`62.5%`** (`u_think ≡ 0.0`) | **`0.0%`** |
-| **0 dB · Sees `跳` → Silent Subvocal → 4-Paw Jump** | `81.2%` | **`100.0%`** (`16/16`!) | **`0.0%`** |
-| **0 dB · Sees UNSEEN Tilted `坐` → 3D Sit** | `75.0%` | **`37.5%`** (`u_think ≡ 0.0`) | **`0.0%`** |
-| **0 dB · Sees OOD `猫` → Honest Calm Silence** | `100.0%` | **`100.0%`** | `100.0%` |
+| Blind `0 dB` Silent-Room Test (`16` Random 20-DoF Bodies) | Hand-Written NLMS | Drop-In `160 B` (0-Retrain) | **Single `1,452 B` Zero-NLMS (`seed=303`)** | Zero-NLMS System-1 Ablation |
+|---|---:|---:|---:|---:|
+| Direct Spoken `"坐下"` (Blank Board) | `100.0%` | `75.0%` | **`100.0%`** | `100.0%` |
+| **0 dB · Sees `坐` → Silent Subvocal → 3D Sit** | `81.2%` | `43.8%` | **`100.0%`** (`16/16`!) | **`0.0%`** |
+| **0 dB · Sees `跑` → Silent Subvocal → Zero-CPG Run** | `87.5%` | `62.5%` | **`75.0%`** | **`0.0%`** |
+| **0 dB · Sees `跳` → Silent Subvocal → 4-Paw Jump** | `81.2%` | **`100.0%`** | **`87.5%`** | **`0.0%`** |
+| **0 dB · Sees UNSEEN Tilted `坐` → 3D Sit** | `75.0%` | `37.5%` | **`100.0%`** (`16/16`!) | **`0.0%`** |
+| **Mean All 4 Silent-Room Reading Tasks** | `81.2%` | `60.9%` | **`90.6%`** (`+9.4 pp` over NLMS!) | **`0.0%`** |
+| **0 dB · Sees OOD `猫` → Honest Calm Silence** | `100.0%` | `100.0%` | **`100.0%`** (`u_think ≡ 0.0`) | `100.0%` |
 
-> **Honest Seed-Variance Note**: Without co-evolving the `1,292 B` cortex alongside the `160 B` cell, zero-re-evolution drop-in into the 32D Demo 03 pipeline is sensitive to how close the evolved cell's silent decay sits to zero (`seed=303` evolved `silent_pre = 0.0006, silent_post = 0.0001` and drives all 4 reading tasks including `100%` Read-Jump; `seed=101` (`silent_pre = 0.0061`) reaches `43.8%` Read-Jump; `seed=202` (`silent_pre = 0.0020`) reaches `18.8%` Read-Sit). All 3 seeds are reported transparently in [`results/04_stage25_evolved_mirror/summary.json`](../../results/04_stage25_evolved_mirror/summary.json).
+> **Phylogenetic Discovery & Honest Seed Variance**: Simultaneously evolving all `363` floats from `mu = 0.0` stalled at the `+1.83` OOD saddle, and mutating the `160 B` synaptic cell at embryonic cortex LR (`0.14`) erased its bilinear basin (`d_phi = 1.30`). Mirroring biological Hox-gene conservation (**Stage 1**: evolve `160 B` cell from `mu = 0.0`; **Stage 2**: conserve synaptic core while `323`-float cortex emerges from `mu = 0.0`; **Stage 3**: unfreeze all `363` floats for joint co-adaptation) broke all `3/3` seeds (`+10.84 / +9.18 / +11.69`, `d_phi = 0.11–0.20`), with `seed=303` (`silent_pre = 0.0011, silent_post = 0.0005`) beating hand-written NLMS on both the 6-stress mirror suite (`+0.524` vs `+0.485`) and Demo 03 (`90.6%` vs `81.2%`). All 3 seeds are reported transparently in [`results/04_stage25_evolved_mirror/joint_1452b_summary.json`](../../results/04_stage25_evolved_mirror/joint_1452b_summary.json).
 
 ---
 

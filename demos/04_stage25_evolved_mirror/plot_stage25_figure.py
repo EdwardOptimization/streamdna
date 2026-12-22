@@ -117,7 +117,7 @@ def main() -> int:
     ins.tick_params(labelsize=6.5)
     ins.grid(True, linestyle=":", alpha=0.4)
 
-    # Panel D: Real 3D MuJoCo Demo 03 Drop-In (ZERO NLMS, ZERO re-evolution!)
+    # Panel D: Real 3D MuJoCo Demo 03 — Hand-Written NLMS vs Joint 1,452 B Zero-NLMS vs System-1
     ax = axes[1, 1]
     tasks = ["Voice\nSit", "Read 'Sit'\n(0 dB)", "Read 'Run'\n(0 dB)", "Read 'Jump'\n(0 dB)", "Unseen\n'Sit'", "OOD 'Cat'\n(Silent)"]
     tkeys = ["voice_sit", "read_sit", "read_run", "read_jump", "read_unseen_sit", "read_ood"]
@@ -125,12 +125,29 @@ def main() -> int:
     tw = 0.26
 
     nlms_d3 = [100.0 * d3["nlms_baseline"][k] for k in tkeys]
-    best_d3_seed = max(d3["pure_160b_seeds"].keys(), key=lambda sd: d3["pure_160b_seeds"][sd]["read_mean"])
-    ev_d3 = [100.0 * d3["pure_160b_seeds"][best_d3_seed][k] for k in tkeys]
-    s1_d3 = [100.0 * d3["pure_160b_system1_ablation"][k] for k in tkeys]
+    joint_p = RES_DIR / "joint_1452b_summary.json"
+    if joint_p.exists():
+        js = json.loads(joint_p.read_text(encoding="utf-8"))
+        jseed = str(js["best_joint_seed"])
+        j_d3 = js["seeds"][jseed]["demo03_0db_reading"]
+        j_s1 = js["seeds"][jseed]["demo03_system1_ablation"]
+        ev_d3 = [100.0 * j_d3[k] for k in tkeys]
+        s1_d3 = [100.0 * j_s1[k] for k in tkeys]
+        ev_lbl = f"Joint 1,452 B Zero-NLMS (seed={jseed}, {100*j_d3['read_mean']:.1f}%)"
+        msu_val = j_d3["max_silent_u_absmax"]
+        box_txt = f"ZERO NLMS | ZERO crutches | 3-stage phylogeny\nMean Read: {100*j_d3['read_mean']:.1f}% vs NLMS {100*d3['nlms_baseline']['read_mean']:.1f}% | u_think = {msu_val:.1e}"
+        ax.set_title("D. Single 1,452 B Zero-NLMS Genome on Real 3D Reading Puppy")
+    else:
+        best_d3_seed = max(d3["pure_160b_seeds"].keys(), key=lambda sd: d3["pure_160b_seeds"][sd]["read_mean"])
+        ev_d3 = [100.0 * d3["pure_160b_seeds"][best_d3_seed][k] for k in tkeys]
+        s1_d3 = [100.0 * d3["pure_160b_system1_ablation"][k] for k in tkeys]
+        ev_lbl = f"Stage-2.5 Zero-NLMS Pure 160 B (seed={best_d3_seed})"
+        msu_val = d3["pure_160b_seeds"][best_d3_seed]["max_silent_u_absmax"]
+        box_txt = f"ZERO NLMS | ZERO crutches | ZERO re-evolution\nmax|u_think| = {msu_val:.1e} | System-1 Read = 0.0%"
+        ax.set_title("D. Zero-Re-Evolution Drop-In on Real 3D Reading Puppy")
 
-    r1 = ax.bar(tx - tw, nlms_d3, tw, label="Hand-Written NLMS (Demo 03)", color="#64748b", edgecolor="#334155", linewidth=0.7)
-    r2 = ax.bar(tx, ev_d3, tw, label=f"Stage-2.5 Zero-NLMS Pure 160 B (seed={best_d3_seed})", color="#0f766e", edgecolor="#134e4a", linewidth=0.7)
+    r1 = ax.bar(tx - tw, nlms_d3, tw, label="Hand-Written NLMS (Demo 03, 81.2%)", color="#64748b", edgecolor="#334155", linewidth=0.7)
+    r2 = ax.bar(tx, ev_d3, tw, label=ev_lbl, color="#0f766e", edgecolor="#134e4a", linewidth=0.7)
     r3 = ax.bar(tx + tw, s1_d3, tw, label="Zero-NLMS System-1 Ablation (no loop)", color="#e11d48", edgecolor="#881337", linewidth=0.7, alpha=0.85)
     for bars, col in [(r1, "#334155"), (r2, "#0f766e")]:
         for rect in bars:
@@ -140,11 +157,10 @@ def main() -> int:
     ax.set_xticklabels(tasks, fontsize=8.5)
     ax.set_ylim(0, 142)
     ax.set_ylabel("Blind 3D MuJoCo Pass Rate (% across 16 bodies)")
-    ax.set_title("D. Zero-Re-Evolution Drop-In on Real 3D Reading Puppy")
     ax.grid(axis="y", linestyle="--", alpha=0.3)
-    ax.legend(loc="upper right", fontsize=7.6, frameon=True)
-    ax.text(0.02, 0.97, f"ZERO NLMS | ZERO crutches | ZERO re-evolution\nmax|u_think| = {d3['pure_160b_seeds'][best_d3_seed]['max_silent_u_absmax']:.1e} | System-1 Read = 0.0%",
-            transform=ax.transAxes, va="top", ha="left", fontsize=7.5,
+    ax.legend(loc="upper right", fontsize=7.4, frameon=True)
+    ax.text(0.02, 0.97, box_txt,
+            transform=ax.transAxes, va="top", ha="left", fontsize=7.4,
             bbox=dict(boxstyle="round,pad=0.28", facecolor="#f0fdfa", edgecolor="#0f766e", alpha=0.95))
 
     fig.suptitle("StreamDNA Stage-2.5 Blade #1: Pure Zero-Crutch Evolved 160 B Synaptic Cell Replaces Hand-Written NLMS",
