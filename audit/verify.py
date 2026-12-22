@@ -160,6 +160,29 @@ def main() -> int:
             f"| max|u_think|={d3['max_silent_u_absmax']:.1e}"
         )
 
+    # 6c. Verify Demo 04 (Stage-2.5 Blade #1: Pure Zero-Crutch 160 B Mirror Cell Replaces NLMS)
+    res4 = ROOT / "results" / "04_stage25_evolved_mirror"
+    if (res4 / "summary.json").exists():
+        s4 = json.loads((res4 / "summary.json").read_text(encoding="utf-8"))
+        for sd in s4["evo_seeds"]:
+            bp = res4 / f"champ_mirror_pure_seed{sd}.bin"
+            assert bp.stat().st_size == 160, f"Expected 160 B mirror cell, got {bp.stat().st_size}"
+            assert s4["proof1_evolved"][str(sd)]["overall_mean"] > s4["proof1_nlms"]["overall_mean"], (
+                f"Seed {sd} did not beat NLMS overall"
+            )
+            assert s4["law_probe_summary"][str(sd)]["zero_drift_abs"] == 0.0
+        d4 = s4["proof2_demo03_dropin"]["pure_160b_seeds"][str(s4["best_demo03_seed"])]
+        d4_s1 = s4["proof2_demo03_dropin"]["pure_160b_system1_ablation"]
+        assert d4["max_silent_u_absmax"] == 0.0, f"Demo 04 silent guard violated: {d4['max_silent_u_absmax']}"
+        assert d4["read_jump"] >= 0.80 and d4["read_run"] >= 0.50 and d4["read_sit"] >= 0.35
+        assert d4_s1["read_mean"] == 0.0, f"Demo 04 System-1 ablation must collapse to 0.0%, got {d4_s1['read_mean']}"
+        print(
+            f"[AUDIT] Demo 04 S2.5 Mirror : 3x160B (0-crutch) | 3/3 beat NLMS "
+            f"(best +{s4['proof1_evolved'][str(s4['best_seed'])]['overall_mean']:.3f} vs +{s4['proof1_nlms']['overall_mean']:.3f}) "
+            f"| 0-NLMS 3D Read(Sit/Run/Jump)={100*d4['read_sit']:.1f}/{100*d4['read_run']:.1f}/{100*d4['read_jump']:.1f}% "
+            f"vs Sys1=0.0% | max|u_think|={d4['max_silent_u_absmax']:.1e}"
+        )
+
     # 7. Verify pure-PyTorch minimal reference & compiled Technical Report PDF if present
     min_py = ROOT / "streamdna_minimal.py"
     if min_py.exists():

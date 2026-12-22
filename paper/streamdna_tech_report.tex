@@ -189,6 +189,16 @@ To test Conjecture C5 directly without \emph{any} re-evolution, we transfer the 
 \label{fig:reading}
 \end{figure*}
 
+\paragraph{Demo 04: Stage-2.5 Blade \#1 --- Pure Zero-Crutch Evolved 160\,B Synaptic Cell Replaces Hand-Written NLMS.}
+To test whether even the low-level NLMS dual mirror equations in Table~\ref{tab:dna} can be surrendered to evolution (The Bitter Lesson / C7), we remove \texttt{err = y - pred}, \texttt{x * err}, and global $1/(\epsilon + \|x\|^2)$ completely and evolve a \emph{naked} $4 \to 8 \to 1$ bias-free \texttt{SiLU} cell (40 floats = 160\,B) from $\mu = 0$ with zero activity gating, zero algebraic zero-centering, and zero synthetic regularizers (\texttt{demos/04\_stage25\_evolved\_mirror/}, Figure~\ref{fig:stage25}). Across 32 blind FP64 bodies $\times$ 6 stresses against \texttt{v3.2} NLMS (\texttt{fwd\_lr}=0.401, \texttt{dorsal\_lr}=0.131), \textbf{3/3 independent seeds beat hand-written NLMS overall} (\textbf{+0.602 / +0.626 / +0.588} vs.\ +0.485), crush NLMS under 6\% $\pm 3.0$ sensor spikes (\textbf{+0.328} vs.\ \textbf{-0.123}) by spontaneously inventing a \emph{red-descending Tukey/Huber M-estimator} alongside Widrow-Hoff's Delta Rule, and \texttt{seed303} beats NLMS on \textbf{all 6/6 stresses} with emergent \texttt{zero\_drift = 0.0e+00}, \texttt{silent\_pre = 0.0006}, and \texttt{silent\_post = 0.0001}. Dropping \texttt{seed303} (160\,B) directly into real 3D MuJoCo Demo 03 with \emph{zero NLMS and zero re-evolution} of the 1,292\,B genome drives 0\,dB silent-room reading across all four tasks (\textbf{43.8\%} Sit, \textbf{62.5\%} Run, \textbf{100.0\%} 4-paw Jump, \textbf{37.5\%} unseen tilted Sit, \textbf{100\%} OOD silence, $u_{\text{think}} \equiv 0.0$) vs.\ \textbf{0.0\%} for zero-NLMS \texttt{System-1}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{../media/fig4_stage25_mirror.png}
+\caption{\textbf{Demo 04 (Stage-2.5 Blade \#1): Pure Zero-Crutch Evolved 160\,B Synaptic Cell Replaces Hand-Written NLMS.} \textbf{A}: 6-stress blind FP64 benchmark (32 bodies each); 3/3 zero-crutch seeds beat \texttt{v3.2} NLMS overall and crush NLMS on $\pm 3.0$ outlier spikes (+0.33 vs.\ -0.12). \textbf{B}: Emergent four-quadrant bilinear learning surface (\texttt{L(0,0,0,0)=0}, \texttt{silent\_pre=0.001}, \texttt{silent\_post=0.000}). \textbf{C}: Self-invented red-descending M-estimator saturation and Delta-Rule zero-crossing (inset). \textbf{D}: Zero-NLMS, zero-re-evolution drop-in on real 3D MuJoCo Demo 03 reading (\textbf{100\%} Jump, \textbf{62.5\%} Run, \textbf{43.8\%} Sit, \textbf{37.5\%} Unseen Sit, $u_{\text{think}}\equiv 0.0$ vs.\ \textbf{0.0\%} System-1).}
+\label{fig:stage25}
+\end{figure*}
+
 % ============================================================================
 \section{Conjecture-to-Evidence Ledger \& Five Open Walls}
 \label{sec:walls}
@@ -212,7 +222,7 @@ Conjecture / Proposition & Status & Empirical Evidence or Remaining Gap \\
 \textbf{C4 (H4 + $\rho$):} $\rho = w_{\text{known}}/w_{\text{ceiling}}$ unifies exploration \& imitation & \textbf{Partially Verified} & Verified for motor/vocal dither throttling, receptive-field sharpening, myelin retention (95.8\%), and curiosity ($y_4$) in Demos 01--02; not yet tested on sparse-reward manipulation. \\
 \textbf{C5: Text as Discrete Medium} (Reading = silent subvocalization) & \textcolor{accent}{\textbf{Verified}} \scriptsize{(MVP)} & Demo 03 (0-retrain): 0\,dB reading of real 3D flashcards (Sit/Run/Jump/Unseen = \textbf{81/88/81/75\%}, $u_{\text{think}}\equiv 0.0$) collapses to \textbf{0.0\%} without inner simulator; complex dexterous tasks (e.g., folding clothes) remain open. \\
 \textbf{C6: Full 5-Sense Real-Robot Agility} (RGB-D/tactile, real motors) & \textcolor{darkred}{\textbf{Open Conjecture}} & Not yet tested on real cameras, tactile skins, physical actuators, high-speed agile locomotion matching offline RL, or long-horizon sparse-reward manipulation. \\
-\textbf{C7: Evolvable Substrate Topology} (Stage-3 Bitter-Lesson closure) & \textcolor{darkred}{\textbf{Open Conjecture}} & Fixed substrate primitives (Table~\ref{tab:dna}: octant hashing, NLMS mirror, divisive cleanup) are still human-designed; evolving substrate topology itself remains open. \\
+\textbf{C7: Evolvable Substrate Primitives \& Topology} (Stage-3 Bitter-Lesson closure) & \textbf{Partially Verified} \scriptsize{(Blade \#1)} & Demo 04 replaces hand-written NLMS with a pure zero-crutch evolved 160\,B cell (3/3 beat NLMS; zero-NLMS 3D reading up to \textbf{100\%} Jump); octant hashing, divisive cleanup, hierarchical layers, and macro-topology remain open for Stage~3. \\
 \bottomrule
 \end{tabular}}
 \end{table*}

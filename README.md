@@ -74,6 +74,16 @@ In **`v3.2` (`1,292 B = 323 float32`)**, all explicit control branches (`if(OOD)
 
 ---
 
+### 4. Demo 04 · Stage-2.5 Blade #1: Pure Zero-Crutch Evolved `160 B` Cell Replaces Hand-Written NLMS
+*Following The Bitter Lesson, we strip the hand-written NLMS dual mirror equations (`err = y - pred`, `x * err`, global `1 / (eps + ||x||^2)`) and evolve a **100% naked `4 → 8 → 1` bias-free SiLU cell (`40 float32 = 160 B`)** from `mu = 0.0`—with **zero** activity gate, **zero** algebraic zero-centering trick, and **zero** synthetic regularizers ([protocol](demos/04_stage25_evolved_mirror/README.md)):*
+
+![Demo 04: Stage-2.5 Blade #1 — Pure Zero-Crutch Evolved 160 B Synaptic Cell](media/fig4_stage25_mirror.png)
+
+- **Self-Invented Synaptic Laws (`3/3` independent seeds beat `v3.2` NLMS overall: `+0.602 / +0.626 / +0.588` vs `+0.485`)**: All 3 seeds spontaneously invent Widrow-Hoff's Delta Rule, bilinear Hebbian sign, **red-descending outlier spike rejection** (`+0.328` vs NLMS **`-0.123`** on 6% `±3.0` spikes), exact zero-drift (`0.0e+00`), emergent silent-axon retention (`silent_pre = 0.0006`), and emergent zero crosstalk (`silent_post = 0.0001`). `seed=303` beats hand-written NLMS on **all 6/6 stresses simultaneously** (`+0.851 / +0.814 / +0.170 / +0.781 / +0.121 / +0.791`).
+- **Zero-Re-Evolution Drop-In on Real 3D MuJoCo Demo 03 (`16` blind bodies, ZERO NLMS!)**: Dropping `champ_mirror_pure_seed303.bin` (`160 B`) directly into `UnifiedCortex<20, 32>` without re-evolving the `1,292 B` genome achieves **`0 dB` Read `'坐'/'跑'/'跳'/Unseen = 43.8% / 62.5% / 100.0% / 37.5%`** (OOD `'猫'` `100%`, `max|u_think| ≡ 0.0`), vs **`0.0%` across all 4 reading tasks** for zero-NLMS `System-1`.
+
+---
+
 ## 10-Minute Quickstart & Bit-Exact Verification
 
 ```bash
@@ -102,6 +112,7 @@ python3 demos/02_voice_embodied_puppy/run_voice_puppy.py
 | [`demos/01_unified_bridge/`](demos/01_unified_bridge/) | **Demo 01**: Stage-2 unified cognitive + motor bridge (`288/288` FP64 bit-exact, 1–4-hop silent planning, 2-limb self-healing, H3 scaling) |
 | [`demos/02_voice_embodied_puppy/`](demos/02_voice_embodied_puppy/) | **Demo 02**: Zero-text real `16 kHz` Mandarin voice & brass-bell 2-hop 3D MuJoCo puppy (real-audio MP4/GIF, Fig 2) |
 | [`demos/03_visual_reading_simulator/`](demos/03_visual_reading_simulator/) | **Demo 03 (C5 Proof)**: Zero-OCR `0 dB` silent-room 3D flashcard reading (`坐`/`跑`/`跳`/`猫`) via silent subvocalization (PiP MP4/GIF, Fig 3) |
+| [`demos/04_stage25_evolved_mirror/`](demos/04_stage25_evolved_mirror/) | **Demo 04 (Stage-2.5 Blade #1)**: Pure zero-crutch evolved `160 B` local cell replaces hand-written NLMS (`3/3` beat NLMS; zero-NLMS 3D reading, Fig 4) |
 | [`audit/verify.py`](audit/verify.py) | Standalone C++17 FP64 bit-exact auditor & SHA-256 manifest checker |
 | [`paper/streamdna_tech_report.pdf`](paper/streamdna_tech_report.pdf) | **Compiled arXiv-style Technical Report PDF** ([LaTeX source](paper/streamdna_tech_report.tex)) |
 | [`CONJECTURE.md`](CONJECTURE.md) | Formal H1–H4 propositions & hard falsification criteria |
