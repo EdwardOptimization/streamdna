@@ -1,0 +1,910 @@
+{
+  "version": "Stage-2 Unlabeled Residual Micro-Circuit v3.1 (1,292 B, 323 float32 \u2014 9->12->5+skip M_theta, zero-sign-prior wake-up)",
+  "evo_seeds": [
+    101,
+    202,
+    303
+  ],
+  "blind_seeds": "20101..20132 (n=32, native C++17 FP64)",
+  "arms": {
+    "A_System1_Reactive": {
+      "runs": [
+        {
+          "evo_seed": 101,
+          "blind_mean": {
+            "motor_imitation": 0.9888685312500001,
+            "limb_heal": 0.8179744687500001,
+            "retention": 0.98886078125,
+            "hop1": 1.0,
+            "hop2": 0.0,
+            "hop3": 0.0,
+            "hop4_unseen": 0.0,
+            "steps_1h": 0.0,
+            "steps_3h": 0.0,
+            "steps_4h": 0.0,
+            "think_max_u": 0.0,
+            "listen_max_u": 0.0,
+            "sever_max_force": 0.0,
+            "backtrack": 1.0,
+            "trap_cos": -0.0598988125,
+            "safe_cos": 0.94144890625,
+            "cur_mastered": 0.974609375,
+            "cur_cov": 0.787109375,
+            "ood_silence": 1.0,
+            "ood_amp": 0.0010095040137499999,
+            "mean_atp": 0.1374791875,
+            "fitness": 9.73784796875,
+            "think_max_u_absmax": 0.0,
+            "listen_max_u_absmax": 0.0,
+            "sever_max_force_absmax": 0.0,
+            "ood_amp_max": 0.007642578
+          },
+          "final_gen": {
+            "gen": 160.0,
+            "mean_fit": 8.783442595574472,
+            "max_fit": 9.647629737854004,
+            "best_fit": 10.063719749450684,
+            "sigma_mean": 0.30012989556843556,
+            "mu_norm": 13.588492155025229,
+            "elapsed_s": 97.69,
+            "stage_mode": 0
+          }
+        },
+        {
+          "evo_seed": 202,
+          "blind_mean": {
+            "motor_imitation": 0.98015846875,
+            "limb_heal": 0.8116794375,
+            "retention": 0.98021125,
+            "hop1": 1.0,
+            "hop2": 0.0,
+            "hop3": 0.0,
+            "hop4_unseen": 0.0,
+            "steps_1h": 0.0,
+            "steps_3h": 0.0,
+            "steps_4h": 0.0,
+            "think_max_u": 0.0,
+            "listen_max_u": 0.0,
+            "sever_max_force": 0.0,
+            "backtrack": 0.96875,
+            "trap_cos": -0.026804781250000007,
+            "safe_cos": 0.92648740625,
+            "cur_mastered": 0.966796875,
+            "cur_cov": 0.787109375,
+            "ood_silence": 1.0,
+            "ood_amp": 0.000592716296875,
+            "mean_atp": 0.12927278125000002,
+            "fitness": 9.66455009375,
+            "think_max_u_absmax": 0.0,
+            "listen_max_u_absmax": 0.0,
+            "sever_max_force_absmax": 0.0,
+            "ood_amp_max": 0.004136565
+          },
+          "final_gen": {
+            "gen": 160.0,
+            "mean_fit": 9.34491579101554,
+            "max_fit": 9.743398666381836,
+            "best_fit": 10.092330932617188,
+            "sigma_mean": 0.2998877181572773,
+            "mu_norm": 13.74550636836997,
+            "elapsed_s": 83.0,
+            "stage_mode": 0
+          }
+        },
+        {
+          "evo_seed": 303,
+          "blind_mean": {
+            "motor_imitation": 0.9876907187500001,
+            "limb_heal": 0.81908159375,
+            "retention": 0.98769121875,
+            "hop1": 1.0,
+            "hop2": 0.0,
+            "hop3": 0.0,
+            "hop4_unseen": 0.0,
+            "steps_1h": 0.0,
+            "steps_3h": 0.0,
+            "steps_4h": 0.0,
+            "think_max_u": 0.0,
+            "listen_max_u": 0.0,
+            "sever_max_force": 0.0,
+            "backtrack": 1.0,
+            "trap_cos": -0.054059656250000004,
+            "safe_cos": 0.9404974375,
+            "cur_mastered": 0.978515625,
+            "cur_cov": 0.787109375,
+            "ood_silence": 1.0,
+            "ood_amp": 0.00042702831843750003,
+            "mean_atp": 0.13017537499999998,
+            "fitness": 9.74824925,
+            "think_max_u_absmax": 0.0,
+            "listen_max_u_absmax": 0.0,
+            "sever_max_force_absmax": 0.0,
+            "ood_amp_max": 0.002274763
+          },
+          "final_gen": {
+            "gen": 160.0,
+            "mean_fit": 8.608808373899333,
+            "max_fit": 9.666760444641113,
+            "best_fit": 10.221651077270508,
+            "sigma_mean": 0.30017564692653526,
+            "mu_norm": 13.857864210557993,
+            "elapsed_s": 85.54,
+            "stage_mode": 0
+          }
+        }
+      ],
+      "across_3_evo_seeds": {
+        "motor_imitation": {
+          "mean": 0.9855725729166668,
+          "std": 0.004725590282380346,
+          "min": 0.98015846875,
+          "max": 0.9888685312500001
+        },
+        "limb_heal": {
+          "mean": 0.8162451666666667,
+          "std": 0.003992598597269615,
+          "min": 0.8116794375,
+          "max": 0.81908159375
+        },
+        "retention": {
+          "mean": 0.98558775,
+          "std": 0.0046927639294824545,
+          "min": 0.98021125,
+          "max": 0.98886078125
+        },
+        "hop1": {
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "hop2": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "hop3": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "hop4_unseen": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "steps_1h": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "steps_3h": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "steps_4h": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "think_max_u": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "listen_max_u": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "sever_max_force": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "backtrack": {
+          "mean": 0.9895833333333334,
+          "std": 0.018042195912175808,
+          "min": 0.96875,
+          "max": 1.0
+        },
+        "trap_cos": {
+          "mean": -0.046921083333333335,
+          "std": 0.01766417684351352,
+          "min": -0.0598988125,
+          "max": -0.026804781250000007
+        },
+        "safe_cos": {
+          "mean": 0.9361445833333333,
+          "std": 0.008376880392467133,
+          "min": 0.92648740625,
+          "max": 0.94144890625
+        },
+        "cur_mastered": {
+          "mean": 0.9733072916666666,
+          "std": 0.005966895436140416,
+          "min": 0.966796875,
+          "max": 0.978515625
+        },
+        "cur_cov": {
+          "mean": 0.787109375,
+          "std": 0.0,
+          "min": 0.787109375,
+          "max": 0.787109375
+        },
+        "ood_silence": {
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "ood_amp": {
+          "mean": 0.0006764162096875,
+          "std": 0.00030012287560440994,
+          "min": 0.00042702831843750003,
+          "max": 0.0010095040137499999
+        },
+        "mean_atp": {
+          "mean": 0.13230911458333333,
+          "std": 0.004500101036879317,
+          "min": 0.12927278125000002,
+          "max": 0.1374791875
+        },
+        "fitness": {
+          "mean": 9.716882437499999,
+          "std": 0.045618552308096534,
+          "min": 9.66455009375,
+          "max": 9.74824925
+        },
+        "think_max_u_absmax": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "listen_max_u_absmax": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "sever_max_force_absmax": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "ood_amp_max": {
+          "mean": 0.004684635333333333,
+          "std": 0.0027255541246260975,
+          "min": 0.002274763,
+          "max": 0.007642578
+        }
+      }
+    },
+    "B_Split_FrozenCerebellum": {
+      "runs": [
+        {
+          "evo_seed": 101,
+          "blind_mean": {
+            "motor_imitation": 0.987979875,
+            "limb_heal": 0.8157263125,
+            "retention": 0.987936375,
+            "hop1": 1.0,
+            "hop2": 0.21875,
+            "hop3": 0.03125,
+            "hop4_unseen": 0.0,
+            "steps_1h": 0.125,
+            "steps_3h": 0.6875,
+            "steps_4h": 0.625,
+            "think_max_u": 0.0,
+            "listen_max_u": 0.0,
+            "sever_max_force": 0.0,
+            "backtrack": 0.90625,
+            "trap_cos": 0.19144596875,
+            "safe_cos": 0.8774811250000001,
+            "cur_mastered": 0.865234375,
+            "cur_cov": 0.783203125,
+            "ood_silence": 1.0,
+            "ood_amp": 0.000395841261875,
+            "mean_atp": 0.14109809375000001,
+            "fitness": 9.886865687499999,
+            "think_max_u_absmax": 0.0,
+            "listen_max_u_absmax": 0.0,
+            "sever_max_force_absmax": 0.0,
+            "ood_amp_max": 0.002956009
+          },
+          "final_gen": {
+            "gen": 160.0,
+            "mean_fit": 7.95150682995362,
+            "max_fit": 9.710065841674805,
+            "best_fit": 10.532044410705566,
+            "sigma_mean": 0.2653815936457659,
+            "mu_norm": 14.285181572266366,
+            "elapsed_s": 69.26,
+            "stage_mode": 0
+          }
+        },
+        {
+          "evo_seed": 202,
+          "blind_mean": {
+            "motor_imitation": 0.98868875,
+            "limb_heal": 0.81839096875,
+            "retention": 0.98865953125,
+            "hop1": 1.0,
+            "hop2": 0.0,
+            "hop3": 0.0,
+            "hop4_unseen": 0.0,
+            "steps_1h": 0.0,
+            "steps_3h": 0.0,
+            "steps_4h": 0.0,
+            "think_max_u": 0.0,
+            "listen_max_u": 0.0,
+            "sever_max_force": 0.0,
+            "backtrack": 0.96875,
+            "trap_cos": 0.1527235625,
+            "safe_cos": 0.90958546875,
+            "cur_mastered": 1.0,
+            "cur_cov": 0.71484375,
+            "ood_silence": 1.0,
+            "ood_amp": 0.000264514851875,
+            "mean_atp": 0.1280688125,
+            "fitness": 9.6596335625,
+            "think_max_u_absmax": 0.0,
+            "listen_max_u_absmax": 0.0,
+            "sever_max_force_absmax": 0.0,
+            "ood_amp_max": 0.001788414
+          },
+          "final_gen": {
+            "gen": 160.0,
+            "mean_fit": 8.81678105651268,
+            "max_fit": 9.617074012756348,
+            "best_fit": 9.92892074584961,
+            "sigma_mean": 0.26504770972387237,
+            "mu_norm": 13.700900648063183,
+            "elapsed_s": 71.92,
+            "stage_mode": 0
+          }
+        },
+        {
+          "evo_seed": 303,
+          "blind_mean": {
+            "motor_imitation": 0.98924809375,
+            "limb_heal": 0.81634721875,
+            "retention": 0.98917803125,
+            "hop1": 1.0,
+            "hop2": 0.0,
+            "hop3": 0.0,
+            "hop4_unseen": 0.0,
+            "steps_1h": 0.0,
+            "steps_3h": 0.0,
+            "steps_4h": 0.0,
+            "think_max_u": 0.0,
+            "listen_max_u": 0.601811096875,
+            "sever_max_force": 0.0,
+            "backtrack": 0.96875,
+            "trap_cos": 0.26283059375,
+            "safe_cos": 0.8745285625,
+            "cur_mastered": 1.0,
+            "cur_cov": 0.787109375,
+            "ood_silence": 1.0,
+            "ood_amp": 0.00024209295906250003,
+            "mean_atp": 0.13832178125,
+            "fitness": 8.7664028125,
+            "think_max_u_absmax": 0.0,
+            "listen_max_u_absmax": 0.7446298,
+            "sever_max_force_absmax": 0.0,
+            "ood_amp_max": 0.001415648
+          },
+          "final_gen": {
+            "gen": 160.0,
+            "mean_fit": 7.64863972033241,
+            "max_fit": 8.721830368041992,
+            "best_fit": 9.287038803100586,
+            "sigma_mean": 0.27073822705779127,
+            "mu_norm": 13.247019946946178,
+            "elapsed_s": 73.29,
+            "stage_mode": 0
+          }
+        }
+      ],
+      "across_3_evo_seeds": {
+        "motor_imitation": {
+          "mean": 0.98863890625,
+          "std": 0.000635576902525155,
+          "min": 0.987979875,
+          "max": 0.98924809375
+        },
+        "limb_heal": {
+          "mean": 0.8168215,
+          "std": 0.0013942041675242644,
+          "min": 0.8157263125,
+          "max": 0.81839096875
+        },
+        "retention": {
+          "mean": 0.9885913125,
+          "std": 0.0006236328320251574,
+          "min": 0.987936375,
+          "max": 0.98917803125
+        },
+        "hop1": {
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "hop2": {
+          "mean": 0.07291666666666667,
+          "std": 0.12629537138523064,
+          "min": 0.0,
+          "max": 0.21875
+        },
+        "hop3": {
+          "mean": 0.010416666666666666,
+          "std": 0.018042195912175808,
+          "min": 0.0,
+          "max": 0.03125
+        },
+        "hop4_unseen": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "steps_1h": {
+          "mean": 0.041666666666666664,
+          "std": 0.07216878364870323,
+          "min": 0.0,
+          "max": 0.125
+        },
+        "steps_3h": {
+          "mean": 0.22916666666666666,
+          "std": 0.3969283100678677,
+          "min": 0.0,
+          "max": 0.6875
+        },
+        "steps_4h": {
+          "mean": 0.20833333333333334,
+          "std": 0.3608439182435161,
+          "min": 0.0,
+          "max": 0.625
+        },
+        "think_max_u": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "listen_max_u": {
+          "mean": 0.20060369895833333,
+          "std": 0.3474557987820852,
+          "min": 0.0,
+          "max": 0.601811096875
+        },
+        "sever_max_force": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "backtrack": {
+          "mean": 0.9479166666666666,
+          "std": 0.03608439182435161,
+          "min": 0.90625,
+          "max": 0.96875
+        },
+        "trap_cos": {
+          "mean": 0.202333375,
+          "std": 0.055855091923758614,
+          "min": 0.1527235625,
+          "max": 0.26283059375
+        },
+        "safe_cos": {
+          "mean": 0.8871983854166667,
+          "std": 0.01944390730947125,
+          "min": 0.8745285625,
+          "max": 0.90958546875
+        },
+        "cur_mastered": {
+          "mean": 0.955078125,
+          "std": 0.07780696987125817,
+          "min": 0.865234375,
+          "max": 1.0
+        },
+        "cur_cov": {
+          "mean": 0.76171875,
+          "std": 0.040641898528681275,
+          "min": 0.71484375,
+          "max": 0.787109375
+        },
+        "ood_silence": {
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "ood_amp": {
+          "mean": 0.0003008163576041667,
+          "std": 8.30541067201652e-05,
+          "min": 0.00024209295906250003,
+          "max": 0.000395841261875
+        },
+        "mean_atp": {
+          "mean": 0.1358295625,
+          "std": 0.006862864430854598,
+          "min": 0.1280688125,
+          "max": 0.14109809375000001
+        },
+        "fitness": {
+          "mean": 9.437634020833332,
+          "std": 0.5923023813378372,
+          "min": 8.7664028125,
+          "max": 9.886865687499999
+        },
+        "think_max_u_absmax": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "listen_max_u_absmax": {
+          "mean": 0.24820993333333333,
+          "std": 0.42991221547661723,
+          "min": 0.0,
+          "max": 0.7446298
+        },
+        "sever_max_force_absmax": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "ood_amp_max": {
+          "mean": 0.002053357,
+          "std": 0.0008036318171382961,
+          "min": 0.001415648,
+          "max": 0.002956009
+        }
+      }
+    },
+    "D_Unified_StreamDNA": {
+      "runs": [
+        {
+          "evo_seed": 101,
+          "blind_mean": {
+            "motor_imitation": 0.92178721875,
+            "limb_heal": 0.7334926562499999,
+            "retention": 0.9132199375,
+            "hop1": 1.0,
+            "hop2": 0.90625,
+            "hop3": 0.8125,
+            "hop4_unseen": 0.84375,
+            "steps_1h": 0.65625,
+            "steps_3h": 3.4375,
+            "steps_4h": 4.5625,
+            "think_max_u": 0.0,
+            "listen_max_u": 0.8287641125,
+            "sever_max_force": 0.0,
+            "backtrack": 0.625,
+            "trap_cos": -0.15718418750000002,
+            "safe_cos": 0.59798003125,
+            "cur_mastered": 0.7890625,
+            "cur_cov": 0.7734375,
+            "ood_silence": 0.9375,
+            "ood_amp": 0.02587467456875,
+            "mean_atp": 0.3564156875,
+            "fitness": 10.1886790625,
+            "think_max_u_absmax": 0.0,
+            "listen_max_u_absmax": 0.9149908,
+            "sever_max_force_absmax": 0.0,
+            "ood_amp_max": 0.333541
+          },
+          "final_gen": {
+            "gen": 160.0,
+            "mean_fit": 8.790201160391527,
+            "max_fit": 9.648871421813965,
+            "best_fit": 10.404498100280762,
+            "sigma_mean": 0.31532263275694755,
+            "mu_norm": 13.86119473223089,
+            "elapsed_s": 107.22,
+            "stage_mode": 0
+          }
+        },
+        {
+          "evo_seed": 202,
+          "blind_mean": {
+            "motor_imitation": 0.9855309375000001,
+            "limb_heal": 0.7843421562499999,
+            "retention": 0.9844104062500001,
+            "hop1": 1.0,
+            "hop2": 0.75,
+            "hop3": 0.53125,
+            "hop4_unseen": 0.34375,
+            "steps_1h": 0.34375,
+            "steps_3h": 5.0625,
+            "steps_4h": 5.9375,
+            "think_max_u": 0.0,
+            "listen_max_u": 0.0,
+            "sever_max_force": 0.0,
+            "backtrack": 0.75,
+            "trap_cos": 0.06886734375,
+            "safe_cos": 0.78416209375,
+            "cur_mastered": 0.544921875,
+            "cur_cov": 0.6796875,
+            "ood_silence": 1.0,
+            "ood_amp": 0.0006335597959375001,
+            "mean_atp": 0.168095625,
+            "fitness": 11.040272156250001,
+            "think_max_u_absmax": 0.0,
+            "listen_max_u_absmax": 0.0,
+            "sever_max_force_absmax": 0.0,
+            "ood_amp_max": 0.0018468
+          },
+          "final_gen": {
+            "gen": 160.0,
+            "mean_fit": 8.837252257923994,
+            "max_fit": 9.780269622802734,
+            "best_fit": 11.55404281616211,
+            "sigma_mean": 0.31497148026532645,
+            "mu_norm": 14.051507128193167,
+            "elapsed_s": 110.76,
+            "stage_mode": 0
+          }
+        },
+        {
+          "evo_seed": 303,
+          "blind_mean": {
+            "motor_imitation": 0.9825010625,
+            "limb_heal": 0.81359671875,
+            "retention": 0.97687603125,
+            "hop1": 1.0,
+            "hop2": 0.90625,
+            "hop3": 0.6875,
+            "hop4_unseen": 0.34375,
+            "steps_1h": 0.0,
+            "steps_3h": 1.8125,
+            "steps_4h": 2.0625,
+            "think_max_u": 0.0,
+            "listen_max_u": 0.0,
+            "sever_max_force": 0.0,
+            "backtrack": 0.90625,
+            "trap_cos": -0.016121687499999995,
+            "safe_cos": 0.86565946875,
+            "cur_mastered": 0.705078125,
+            "cur_cov": 0.828125,
+            "ood_silence": 1.0,
+            "ood_amp": 0.0029182301906249997,
+            "mean_atp": 0.159487625,
+            "fitness": 11.75020075,
+            "think_max_u_absmax": 0.0,
+            "listen_max_u_absmax": 0.0,
+            "sever_max_force_absmax": 0.0,
+            "ood_amp_max": 0.01555951
+          },
+          "final_gen": {
+            "gen": 160.0,
+            "mean_fit": 9.139695585306201,
+            "max_fit": 9.80606460571289,
+            "best_fit": 11.753030776977539,
+            "sigma_mean": 0.31213475292326087,
+            "mu_norm": 13.933712879636388,
+            "elapsed_s": 104.26,
+            "stage_mode": 0
+          }
+        }
+      ],
+      "across_3_evo_seeds": {
+        "motor_imitation": {
+          "mean": 0.9632730729166666,
+          "std": 0.0359597289698123,
+          "min": 0.92178721875,
+          "max": 0.9855309375000001
+        },
+        "limb_heal": {
+          "mean": 0.7771438437499999,
+          "std": 0.040534269259315865,
+          "min": 0.7334926562499999,
+          "max": 0.81359671875
+        },
+        "retention": {
+          "mean": 0.9581687916666667,
+          "std": 0.03910871155934904,
+          "min": 0.9132199375,
+          "max": 0.9844104062500001
+        },
+        "hop1": {
+          "mean": 1.0,
+          "std": 0.0,
+          "min": 1.0,
+          "max": 1.0
+        },
+        "hop2": {
+          "mean": 0.8541666666666666,
+          "std": 0.09021097956087903,
+          "min": 0.75,
+          "max": 0.90625
+        },
+        "hop3": {
+          "mean": 0.6770833333333334,
+          "std": 0.14091405477571545,
+          "min": 0.53125,
+          "max": 0.8125
+        },
+        "hop4_unseen": {
+          "mean": 0.5104166666666666,
+          "std": 0.28867513459481287,
+          "min": 0.34375,
+          "max": 0.84375
+        },
+        "steps_1h": {
+          "mean": 0.3333333333333333,
+          "std": 0.32824898451226525,
+          "min": 0.0,
+          "max": 0.65625
+        },
+        "steps_3h": {
+          "mean": 3.4375,
+          "std": 1.625,
+          "min": 1.8125,
+          "max": 5.0625
+        },
+        "steps_4h": {
+          "mean": 4.1875,
+          "std": 1.964529205687714,
+          "min": 2.0625,
+          "max": 5.9375
+        },
+        "think_max_u": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "listen_max_u": {
+          "mean": 0.2762547041666667,
+          "std": 0.47848718344657626,
+          "min": 0.0,
+          "max": 0.8287641125
+        },
+        "sever_max_force": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "backtrack": {
+          "mean": 0.7604166666666666,
+          "std": 0.14091405477571545,
+          "min": 0.625,
+          "max": 0.90625
+        },
+        "trap_cos": {
+          "mean": -0.03481284375,
+          "std": 0.11417899625845758,
+          "min": -0.15718418750000002,
+          "max": 0.06886734375
+        },
+        "safe_cos": {
+          "mean": 0.7492671979166667,
+          "std": 0.13720900346367032,
+          "min": 0.59798003125,
+          "max": 0.86565946875
+        },
+        "cur_mastered": {
+          "mean": 0.6796875,
+          "std": 0.12403497116646428,
+          "min": 0.544921875,
+          "max": 0.7890625
+        },
+        "cur_cov": {
+          "mean": 0.7604166666666666,
+          "std": 0.07507049638228945,
+          "min": 0.6796875,
+          "max": 0.828125
+        },
+        "ood_silence": {
+          "mean": 0.9791666666666666,
+          "std": 0.03608439182435161,
+          "min": 0.9375,
+          "max": 1.0
+        },
+        "ood_amp": {
+          "mean": 0.009808821518437498,
+          "std": 0.013960252697525464,
+          "min": 0.0006335597959375001,
+          "max": 0.02587467456875
+        },
+        "mean_atp": {
+          "mean": 0.22799964583333335,
+          "std": 0.11129480775849926,
+          "min": 0.159487625,
+          "max": 0.3564156875
+        },
+        "fitness": {
+          "mean": 10.99305065625,
+          "std": 0.7818311183880434,
+          "min": 10.1886790625,
+          "max": 11.75020075
+        },
+        "think_max_u_absmax": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "listen_max_u_absmax": {
+          "mean": 0.30499693333333333,
+          "std": 0.528270184686031,
+          "min": 0.0,
+          "max": 0.9149908
+        },
+        "sever_max_force_absmax": {
+          "mean": 0.0,
+          "std": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "ood_amp_max": {
+          "mean": 0.11698243666666665,
+          "std": 0.18767050412527278,
+          "min": 0.0018468,
+          "max": 0.333541
+        }
+      }
+    }
+  },
+  "h3_scaling": {
+    "8": {
+      "s256_mastered_mean": 13.4375,
+      "s256_mastered_std": 0.7098635432250342,
+      "s128_mastered_mean": 13.4375,
+      "s128_mastered_std": 0.7098635432250342,
+      "active_cols_mean": 8.0,
+      "max_p99_us": 7.379
+    },
+    "32": {
+      "s256_mastered_mean": 18.041666666666668,
+      "s256_mastered_std": 3.9142834061081135,
+      "s128_mastered_mean": 18.041666666666668,
+      "s128_mastered_std": 3.9142834061081135,
+      "active_cols_mean": 32.0,
+      "max_p99_us": 9.337
+    },
+    "128": {
+      "s256_mastered_mean": 28.666666666666668,
+      "s256_mastered_std": 20.04490401781294,
+      "s128_mastered_mean": 28.666666666666668,
+      "s128_mastered_std": 20.04490401781294,
+      "active_cols_mean": 128.0,
+      "max_p99_us": 6.669
+    },
+    "512": {
+      "s256_mastered_mean": 38.916666666666664,
+      "s256_mastered_std": 39.74795264643619,
+      "s128_mastered_mean": 38.916666666666664,
+      "s128_mastered_std": 39.74795264643619,
+      "active_cols_mean": 264.625,
+      "max_p99_us": 13.502
+    }
+  },
+  "bp_ewc": {
+    "motor_imitation": 0.7960376874999999,
+    "limb_heal": 0.8254051875,
+    "retention": 0.39109378125,
+    "hop2": 0.21875,
+    "hop3": 0.03125,
+    "backtrack": 0.0,
+    "s128_mastered": 12.4375
+  },
+  "total_wall_seconds": 837.89
+}

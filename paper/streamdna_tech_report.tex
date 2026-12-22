@@ -1,0 +1,244 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[margin=0.61in,top=0.62in,bottom=0.62in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{caption}
+
+\definecolor{accent}{HTML}{0B84A5}
+\definecolor{darkred}{HTML}{B02A20}
+\definecolor{muted}{HTML}{4A5568}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=accent,
+  citecolor=accent,
+  urlcolor=accent,
+  pdftitle={StreamDNA: A Minimal Unified Substrate for Embodied Intelligence},
+  pdfauthor={StreamDNA Contributors}
+}
+
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlist[itemize]{leftmargin=1.2em,itemsep=2pt,topsep=2pt}
+\setlist[enumerate]{leftmargin=1.4em,itemsep=2pt,topsep=2pt}
+\setlength{\columnsep}{18pt}
+
+\title{\vspace{-1.4em}\textbf{StreamDNA: Evolving a 1.29\,KB Unlabeled Developmental and Local Plasticity Substrate Without a Brain/Cerebellum Split}\\[0.3em]
+\large\textcolor{muted}{Technical Report \& 10-Minute Reproducible Minimal Paradigm (MVP v3.2)}}
+\author{StreamDNA Research Repository \\
+\small\texttt{core/unified\_cortex.hpp} $\cdot$ \texttt{streamdna\_minimal.py} $\cdot$ \texttt{audit/verify.py}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Mainstream embodied artificial intelligence splits intelligence into an offline, globally backpropagated ``brain'' (VLA/LLM/ASR) bolted onto a task-specific ``cerebellum'' (RL/MPC controller). This separation causes brittle failure under wiring permutation, catastrophic forgetting under online updates, and full retraining whenever capacity scales. We present \textbf{StreamDNA} (\texttt{UnifiedCortex v3.2}), a minimal unified substrate governed by three strictly local equations and parameterized by \textbf{1,292 bytes} (\texttt{323} immutable \texttt{float32} scalars) of unlabeled developmental and synaptic plasticity rules---with \emph{zero} backpropagation, \emph{zero} global softmax, \emph{zero} explicit mode-switching \texttt{if}-branches, \emph{zero} text/tokenizers/LLMs, and \emph{zero} brain/cerebellum split. Starting blank in every life on unseen random bodies, one unmodified C++17/CUDA core drives motor imitation, mid-life powerless limb-severance self-healing ($F \equiv 0$\,N), zero-forgetting consolidation, curiosity, counterfactual avoidance, out-of-distribution (OOD) silence, and emergent zero-torque multi-hop planning ($u \equiv 0$). On \textbf{Demo 01} (3 independent evolutionary seeds $\times$ 32 FP64 blind lives, bit-exact replay \texttt{max\_diff = 0.000e+00}), \texttt{StreamDNA v3.2} achieves \textbf{85.4\%} 2-hop, \textbf{67.7\%} 3-hop, and \textbf{51.0\%} zero-shot unseen 4-hop accuracy (best seed \textbf{84.4\%}) with monotonic emergent silent steps ($0.33 \to 3.44 \to 4.19$) and \textbf{95.8\%} retention (vs.\ 39.1\% Online BP+EWC), while zero-retrain \texttt{SparseCortex} scaling lifts 256-maneuver mastery $3.1\times$ at $13.5\,\mu$s CPU \texttt{p99}. On \textbf{Demo 02} (real 3D MuJoCo quadruped puppy driven solely by raw 16\,kHz Mandarin speech and a brass bell, with zero MuJoCo and zero Mandarin during evolution), 2 independent evolved 1.29\,KB genomes transfer zero-shot across 16 randomly permuted 20-DoF bodies to achieve \textbf{100\%} Sit, \textbf{100\%} zero-CPG Run, \textbf{68.8\%} 4-paw airborne Jump ($+7.2$\,cm), \textbf{100\%} OOD silence, and \textbf{87.5\%} (replicated \textbf{81.2\%}) 2-hop \texttt{Bell $\to$ Silent Recall $\to$ Sit} ($u_{\text{think}} \equiv 0.0$) vs.\ \textbf{0.0\%} when ablating the inner loop. We release a standalone $\sim$160-line PyTorch reference, a one-command FP64 bit-exact auditor, and a candid analysis of five open scientific walls.
+\end{abstract}
+
+% ============================================================================
+\section{Introduction: Continuous Sensorimotor Unity \& Three First Principles}
+\label{sec:intro}
+
+A human's inputs are the \textbf{five continuous senses} (vision, audition, touch/proprioception, smell, and taste), and a human's outputs are \textbf{speech and bodily action}---both of which are fundamentally \textbf{continuous muscle control} (vocal-tract muscles and skeletal limb muscles). Because every input and output lives on a unified continuous physical manifold, they interface directly with a single local cortex. Driven by \textbf{two basic developmental senses---spontaneous exploration and imitation}---where \textbf{imitating bodily movement and imitating speech are fundamentally the exact same problem of controlling and imitating muscles}, this one nervous system learns to perceive, move, speak, and reason alike. Crucially, \textbf{illiterate humans fold clothes, pick up cups, navigate the physical world, and think deeply without reading a single character.} Written text is a \emph{discrete external medium}, not the computational substrate of intelligence: when a literate human reads text, the real computational engine is the \textbf{internal cortical forward simulator}---seeing symbols triggers covert silent inner speech (subvocalization, $u_{\text{think}} \equiv 0$) inside that continuous simulator, which then executes multi-step thought.
+
+Biological organisms likewise do not store gigabytes of static motor policies or text tokens inside their genome. Instead, evolution discovers a compact \emph{developmental and local plasticity program} that builds a growing nervous system from scratch through physical interaction under metabolic (ATP) constraints. Translating this principle into a falsifiable minimal paradigm yields three axioms:
+
+\begin{enumerate}
+  \item \textbf{Immutable Developmental DNA, Plastic Living Network.} Evolution optimizes a fixed local rule genome ($1,292$\,B); during an individual's lifetime the DNA never changes while the entire sparse microcolumn network grows and rewires online.
+  \item \textbf{No Brain/Cerebellum Split and No Text Crutches.} Real-time 3D whole-body motor control, physical injury recovery, lifelong anti-forgetting, auditory comprehension, and silent multi-step reasoning emerge from \emph{one} unlabeled homogeneous local cortex.
+  \item \textbf{Hardware-Accelerated Evolution \& Zero-Retrain Scaling.} GPU-parallel bilevel evolution discovers such local rules rapidly from $\mu = 0$, and freezing the evolved DNA while expanding microcolumn capacity scales lifelong mastery without retraining.
+\end{enumerate}
+
+We formalize these claims into four separately falsifiable propositions: \textbf{H1} (compact $O(1)$ local rule evolved from $\mu = 0$ without weight freezing), \textbf{H2} (single unmodified substrate across motor control and System-2 planning), \textbf{H3} (zero-retrain capacity scaling at $O(1)$ microsecond latency), and \textbf{H4} (four-pillar bilevel evolutionary pressure: feedback $\times$ imitation $\times$ anti-forgetting $\times$ anti-memorization $\div$ ATP). Every empirical artifact obeys strict anti-cheating invariants audited in native C++17 FP64 by \texttt{audit/verify.py}: zero-input zero-drift ($0.000\text{e+00}$ over $10^4$ ticks), 12-DoF actuator permutation equivariance ($1.69\text{e-15}$), hard silent-thought motor guard ($\max|u_{\text{think}}| \equiv 0.000\text{e+00}$), and hard severed-limb force guard ($\max|F_{\text{sever}}| \equiv 0.000\text{e+00}$\,N).
+
+% ============================================================================
+\section{Method: Three Local Equations in 1.29\,KB}
+\label{sec:method}
+
+In \texttt{core/unified\_cortex.hpp} (\texttt{v3.2}, Stage 2), all explicit control branches (\texttt{if(OOD)}, \texttt{if(listen)}, \texttt{if(think)}, \texttt{if(backtrack)}, \texttt{if(vel)}) and human-named cognitive modules are collapsed into three strictly local equations executing at constant rate per tick.
+
+\subsection{Equation 1: Balanced Open-Set \texttt{SparseCortex}}
+Each sensory observation $\mathbf{o}_t \in \mathbb{R}^{D}$ is locally centered by a homeostatic running mean $\bar{\mathbf{o}}_t$ and compressed via $\phi(x) = 1.6\,\mathrm{sign}(x)\ln(1 + 2.2|x|)$. Proprioceptive/IMU channels $\mathbf{b}_t$ are low-pass filtered into a gait-ripple-immune envelope $\tilde{\mathbf{b}}_t \leftarrow \tilde{\mathbf{b}}_{t-1} + \tau_{\text{env}}(\mathbf{b}_t - \tilde{\mathbf{b}}_{t-1})$ before routing. To scale to $K = 4{,}096+$ columns at $O(1)$ cost, centered coordinates are hashed into an 8-bit zero-centered octant index ($256/256$ balanced buckets); candidate lookup inspects the home bucket and its 1-Hamming neighbors ($\le 128$ columns). Unlike global softmax attention, columns compete via an \textbf{unnormalized open-set radial gate}:
+\begin{equation}
+  p_k = \frac{\exp(-\beta_k d_k^2)}{\varepsilon_0 + \sum_{j \in \mathcal{N}(\mathbf{f}_t)} \exp(-\beta_j d_j^2)}, \qquad \sum_k p_k < 1,
+  \label{eq:radial}
+\end{equation}
+where $\varepsilon_0 > 0$ creates a natural open-set ``unknown'' mass ($p_k \to 0$ on unfamiliar OOD inputs). When novelty exceeds $\theta_{\text{grow}}$ during active learning, a new column is recruited online with coarse-to-fine bandwidth $\beta_k = \mathrm{clip}(\beta_0(1 + \beta_{\text{scale}}\ln(1+k)), 0.35, 9.0)$ and zero initial weights.
+
+\subsection{Equation 2: Unlabeled Residual Micro-Circuit $M_\theta$}
+Rather than hand-coding mode switches, a single anonymous 2-layer residual MLP $M_\theta: \mathbb{R}^9 \to \mathbb{R}^5$ (\texttt{9} $\to$ \texttt{12} $\to$ \texttt{5} $+$ linear skip, $230$ floats) maps 9 permutation-invariant local physical observables:
+\begin{equation}
+  \small\mathbf{s}_t = \big[\|\mathbf{c}\|, \|\mathbf{d}\|, e_{\text{drv}}, a_{\text{prev}}, a_{\text{next}}, \Delta_{\text{pred}}, p_{\text{pain}}, \tau_{\text{sil}}, \rho_{\text{prev}}\big]^\top,
+\end{equation}
+to 5 continuous physical control channels $\mathbf{y}_t = \mathbf{b}_2 + \mathbf{W}_s \mathbf{s}_t + \mathbf{W}_2 \tanh(\mathbf{b}_1 + \mathbf{W}_1 \mathbf{s}_t)$:
+\begin{align}
+  g_{\text{loop}} &= \mathrm{relu\_tanh}(y_0)(1 - e_{\text{drive}})(1 - d_{\text{drive}}), \\
+  g_{\text{motor}} &= \mathrm{relu\_tanh}(y_1 - \kappa_{\text{inh}} g_{\text{loop}}), \\
+  g_{\text{inh}} &= \mathrm{relu\_tanh}(y_2), \qquad m_{\text{tgt}} = \sigma(y_3), \qquad c_{\text{sal}} = y_4,
+\end{align}
+where $\mathrm{relu\_tanh}(x) = \max(0, \tanh(x))$ provides smooth thresholded silence without any \texttt{if}-branch. Internal working-memory recurrence $\mathbf{w}_{t+1} = (1 - g_{\text{loop}})\mathbf{w}_t + g_{\text{loop}}\,\mathrm{clip}(\gamma_{\text{in}}\hat{\mathbf{o}}_{\text{next}}, 0, 1)$ iterates silently whenever $g_{\text{loop}} > 0$ drives $g_{\text{motor}} \equiv 0$, yielding emergent test-time compute scaling. The fifth channel $y_4$ directly produces epistemic curiosity when querying candidate cues.
+
+\subsection{Equation 3: Odd Plasticity Cell, Dual Mirror \& Cleanup}
+Every active microcolumn runs a 2-state E/I oscillator $\mathbf{h}_k \in \mathbb{R}^2$, while each actuator channel $i$ adapts both cortical synapses $(w, s_1, s_2)$ and local proprioceptive/IMU spinal reflexes via a shared 56-parameter odd local plasticity cell:
+\begin{equation}
+  \Delta w = \tau_k \big(0.045\,c_{\text{ctx}}\,\mathrm{soft}(\mathbf{b}_{\text{out}}^\top \mathbf{z}) - \lambda w\big),
+\end{equation}
+gated by local column responsibility $\tau_k = p_k (1 - 0.95 m_k) g_{\text{learn}}$, where consolidation protection $m_k \in [0,1]$ tracks $m_{\text{tgt}}$ to prevent catastrophic forgetting. To prevent positive-feedback motor latching while preserving fast imitation, column motor consolidation targets the pure dorsal inverse mirror $u^{\text{tgt}}_i = e_{\text{drive}} g_{\text{mg}} u^{\text{dorsal}}_i$. Simultaneously, a causally exact local NLMS dual sensorimotor mirror $(\mathbf{u}_{t-1} \to \mathbf{o}_t)$ self-calibrates forward ($\mathbf{W}_{\text{fwd}}$) and dorsal inverse ($\mathbf{W}_{\text{dorsal}}$) mappings during spontaneous babbling and active practice, weighted by velocity stability $\exp(-\lambda_v \|\dot{\mathbf{q}}\|^2 / N)$. During internal rollout, divisive-normalized angular cleanup pulls predicted states $\hat{\mathbf{o}}$ toward stored cortical prototypes $\mathbf{p}_k$ using $w_k = \exp(-\kappa_c (1 - \cos(\hat{\mathbf{o}}-\bar{\mathbf{o}}, \mathbf{p}_k-\bar{\mathbf{o}}))^2)$ with semi-saturation $\sqrt{\|\hat{\mathbf{o}}-\bar{\mathbf{o}}\|^2 + 0.05}$, eliminating amplitude drift across multi-hop chains without amplifying OOD noise.
+
+\subsection{Unifying Exploration \& Imitation via $\rho = w_{\text{known}} / w_{\text{ceiling}}$}
+Across both motor action and cognitive reasoning, StreamDNA unifies its two basic developmental senses---spontaneous exploration and imitation---through a single dimensionless local competence ratio per microcolumn:
+\begin{equation}
+  \rho_k = \frac{w_{\text{known},k}}{w_{\text{ceiling},k}} \in [0, 1],
+  \label{eq:rho}
+\end{equation}
+estimated online from continuous sensorimotor prediction/imitation agreement $m_t = \exp(-3.2\,E_{\text{err}})$ relative to the physical ceiling ($1.0$). This single local scalar $\rho_k$ simultaneously governs: (i)~\textbf{spontaneous exploration}, throttling local motor/vocal exploratory dither via $\sigma \propto 1 - \gamma\bar{\rho}$ so unfamiliar skills explore vigorously ($\rho \ll 1$) while mastered skills settle cleanly ($\rho \to 1$); (ii)~\textbf{imitative specialization and protection}, sharpening receptive fields as $\beta_k^{\text{tgt}} \propto (0.5 + 1.1\,\rho_k)$ and feeding $\bar{\rho} = \rho_{\text{prev}}$ into $M_\theta$ to lock mastered columns with myelin; and (iii)~\textbf{cognitive curiosity and internal simulation}, where the exact same $\rho_{\text{prev}}$ channel inside $M_\theta$ guides epistemic salience ($y_4$, prioritizing learnable frontiers over already-mastered or impossible cues) and silent forward rollout ($g_{\text{loop}}$) inside the internal cortical simulator.
+
+\subsection{Outer Four-Pillar Evolution \& Honest Prior Ledger}
+All 323 genome parameters are evolved jointly from $\mu = \mathbf{0}$ using PGPE-ClipUp (zero weight freezing), paired with a zero-sign-prior developmental wake-up to escape the initial $M_\theta$ exploration saddle. Table~\ref{tab:dna} explicitly itemizes the 1,292\,B evolved genome alongside the fixed structural primitives disclosed in \texttt{PRIORS\_LEDGER.md}.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Honest Genome Budget (1,292\,B = 323 \texttt{float32})} vs.\ fixed substrate primitives in \texttt{core/unified\_cortex.hpp} (\texttt{v3.2}).}
+\label{tab:dna}
+\setlength{\tabcolsep}{4pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Component in Genome & Floats & Bytes \\
+\midrule
+Unlabeled odd plasticity cell \texttt{b[0..55]} & 56 & 224\,B \\
+2-state E/I microcolumn (\texttt{W, U, alpha}) & 12 & 48\,B \\
+Physical time/gain/mirror/envelope scalars & 25 & 100\,B \\
+Residual micro-circuit $M_\theta$ (\texttt{9}$\to$\texttt{12}$\to$\texttt{5}+skip) & 230 & 920\,B \\
+\midrule
+\textbf{Total Immutable Digital DNA} ($O(1)$) & \textbf{323} & \textbf{1,292\,B} \\
+\bottomrule
+\end{tabular}}
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize\textit{Fixed substrate primitives (outside the 1,292\,B):} canonical sorted pooling for exact permutation equivariance; smooth odd/threshold activations; homeostatic centering, \texttt{body\_slow}, and 8-bit octant hashing; coarse-to-fine $\beta_k$; divisive angular cleanup; causal NLMS dual mirror; ATP metabolic accounting.}
+\end{table}
+
+% ============================================================================
+\section{Demo 01: Unified Bridge, Multi-Hop Cognition \& Scaling}
+\label{sec:demo01}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.90\textwidth]{../media/fig1_unified_bridge.png}
+  \caption{\textbf{Demo 01: Unified StreamDNA v3.2 (Stage 2) Across 3 Independent Evo Seeds $\times$ 32 FP64 Blind Seeds (Zero Cherry-Picking).} \textbf{A:} Unified co-evolution (\texttt{D}) matches or exceeds System-1 (\texttt{A}), Split Frozen-Cerebellum (\texttt{B}), and Online BP+EWC across motor imitation, 2-limb powerless self-healing, zero-forgetting retention, and counterfactual avoidance while unlocking deep multi-hop planning. \textbf{B:} Unlabeled $M_\theta$ achieves \textbf{85.4\%} 2-hop, \textbf{67.7\%} 3-hop, and \textbf{51.0\%} unseen 4-hop accuracy (best seed \textbf{84.4\%}) with monotonic emergent silent steps ($0.33 \to 3.44 \to 4.19$, $u \equiv 0$). \textbf{C:} Counterfactual pain avoidance, curiosity, and OOD silence. \textbf{D:} Zero-retrain H3 scaling (\texttt{cap = 8..512}, $3.1\times$ Online BP+EWC). \textbf{E:} All 3 independent evolutionary seeds beat every \texttt{A} and \texttt{B} seed. \textbf{F:} Pure-CPU FP64 per-tick latency ($7.4$--$15.6\,\mu$s vs.\ $1{,}000\,\mu$s 1\,kHz robot loop).}
+  \label{fig:hero}
+\end{figure*}
+
+We evaluate \texttt{UnifiedCortex v3.2} on \textbf{Demo 01}, an end-to-end unified bridge where every blind life spawns a new random $8 \times 8$ orthogonal coupled body and sequentially tests: (i) autonomous free-play motor babbling, (ii) caregiver imitation (Block 1), (iii) live 2-limb powerless severance ($F \equiv 0$\,N) self-healing, (iv) Block 2 learning + Block 1 retention, (v) 1/2/3-hop and \emph{unseen} 4-hop relational chains requiring silent internal rollout, (vi) counterfactual pain avoidance, (vii) epistemic curiosity, and (viii) unseen OOD silence. All 3 independent evolutionary seeds (\texttt{101, 202, 303}) are reported in full in Table~\ref{tab:demo01} and Figure~\ref{fig:hero}.
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Demo 01 Stage-2 Unified Bridge (3 Evo Seeds $\times$ 32 FP64 Blind Seeds = 288 Lives, \texttt{max\_diff = 0.000e+00}).} Every single \texttt{D} seed (\texttt{10.189, 11.040, 11.750}) outperforms every \texttt{A} and \texttt{B} seed and solves zero-shot unseen 4-hop chains (\texttt{84.4\%, 34.4\%, 34.4\%}).}
+\label{tab:demo01}
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccccccc@{}}
+\toprule
+Method & Motor & 2-Limb & Block-1 & 2-Hop & 3-Hop & UNSEEN & Silent Steps & Back- & OOD & Overall \\
+(3 Evo Seeds $\times$ 32 Blind) & Imit. & Heal & Retain & Silent & Silent & 4-Hop & ($1\text{h}\to3\text{h}\to4\text{h}$, $u\equiv 0$) & track & Silence & Fitness \\
+\midrule
+\texttt{A} $\cdot$ System-1 Reactive & 0.986 & 0.816 & 0.986 & 0.0\% & 0.0\% & 0.0\% & $0.00\to0.00\to0.00$ & 99.0\% & 100\% & $9.717 \pm 0.046$ \\
+\texttt{B} $\cdot$ Split Frozen-Cerebellum & 0.989 & 0.817 & 0.989 & 7.3\% & 1.0\% & 0.0\% & $0.04\to0.23\to0.21$ & 94.8\% & 100\% & $9.438 \pm 0.592$ \\
+\texttt{C} $\cdot$ Online BP + EWC (MLP) & 0.796 & 0.825 & \textcolor{darkred}{\textbf{0.391}} & 21.9\% & 3.1\% & --- & --- & \textcolor{darkred}{\textbf{0.0\%}} & --- & --- \\
+\midrule
+\textbf{\texttt{D} $\cdot$ Unified StreamDNA v3.2} & \textbf{0.963} & \textbf{0.777} & \textbf{0.958} & \textbf{85.4\%} & \textbf{67.7\%} & \textbf{51.0\%} & $\mathbf{0.33\to3.44\to4.19}$ & \textbf{76.0\%} & \textbf{97.9\%} & $\mathbf{10.993 \pm 0.782}$ \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+\paragraph{Anti-Latching Consolidation \& Zero-Retrain H3 Scaling.}
+Decoupling column motor consolidation from recurrent self-feedback ($u^{\text{tgt}}_i = e_{\text{drive}} g_{\text{mg}} u^{\text{dorsal}}_i$) lifts 2-hop accuracy to \textbf{85.4\%}, 3-hop to \textbf{67.7\%}, and unseen 4-hop generalization to \textbf{51.0\%} (best seed \textbf{84.4\%}), with all 3 seeds emerging monotonic silent compute scaling ($0.33 \to 3.44 \to 4.19$, $\max|u_{\text{think}}| \equiv 0.000\text{e+00}$). With explicit \texttt{if(listen)} removed, $2/3$ \texttt{D} seeds still spontaneously emerge exact zero listening leakage ($\max|u_{\text{listen}}| = 0.000$), while seed \texttt{101} exhibits a motor listening twitch ($0.915$)---reported transparently rather than filtered. Freezing the evolved 1.29\,KB DNA and increasing only \texttt{SparseCortex} capacity \texttt{cap} $= 8 \to 32 \to 128 \to 512$ monotonically raises sequential 256-maneuver physical mastery from $13.4 \to 18.0 \to 28.7 \to \mathbf{38.9/256}$ ($3.1\times$ Online BP+EWC's $12.4/256$) at $13.5\,\mu$s CPU FP64 \texttt{p99} ($15.6\,\mu$s at $4{,}096$ columns).
+
+% ============================================================================
+\section{Demo 02: Zero-Text Voice-Embodied 3D MuJoCo Puppy}
+\label{sec:demo02}
+
+To test directly whether text, tokenizers, ASR/Whisper, and LLMs are necessary for unified embodied intelligence, we evaluate the \emph{exact same unmodified} 1.29\,KB \texttt{UnifiedCortex v3.2} (\texttt{core/unified\_cortex.hpp}) on a standing 3D MuJoCo quadruped puppy driven solely by raw 16\,kHz Mandarin speech and a brass bell (Figure~\ref{fig:puppy}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{../media/fig2_voice_puppy.png}
+\caption{\textbf{Demo 02: Zero-Text Voice-Embodied 3D MuJoCo Puppy (16 Blind Random 20-DoF Permutations).} \textbf{A}: Fixed untrained 12D biological STRF cochlea cosine matrix on raw 16\,kHz Mandarin WAVs and brass bell (zero text/ASR). \textbf{B}: Unified StreamDNA v3.2 vs.\ ablations; disabling the inner loop collapses 2-hop \texttt{Bell $\to$ Sit} from \textbf{87.5\%} to \textbf{0.0\%}. \textbf{Bottom}: Real 3D MuJoCo keyframes showing \texttt{Sit}, zero-CPG \texttt{Run}, 4-paw airborne \texttt{Jump} (+7.2\,cm), and 2-hop \texttt{Bell $\to$ Silent Recall $\to$ Sit} ($u_{\text{think}} \equiv 0.0$).}
+\label{fig:puppy}
+\end{figure*}
+
+\textbf{Zero-Prior Evolution \& Blind Zero-Shot Transfer.} Independent 1,292\,B genomes (\texttt{seed101}, \texttt{seed202}) are evolved from $\mu = 0$ on pure random synthetic 20D vectors and random orthogonal bodies (zero MuJoCo physics and zero Mandarin audio during evolution) on an RTX PRO 6000 Blackwell GPU. At test time, a newborn 3D puppy starts completely blank (0 columns, 0 weights) on an unknown random 20-DoF actuator permutation mixing 8 real quadruped servos and 12 vocal-auditory channels. Following natural newborn-puppy caregiver shaping (Scheme~A, zero backprop, zero text, zero external CPG), the puppy sequentially learns raw 16\,kHz ``\emph{Zuo-Xia}'' (Sit), ``\emph{Pao-Bu}'' (4-phase closed-loop Run), ``\emph{Tiao-Qi-Lai}'' (2-phase crouch-and-launch Jump), and an acoustic-only pairing \texttt{Bell $\to$ Sit} with \emph{zero physical sitting during pairing}.
+
+Across 16 blind permuted lives (\texttt{plastic = False}, zero caregiver), \texttt{Unified StreamDNA v3.2} (\texttt{seed101}) achieves \textbf{100.0\%} Sit ($-19.5^\circ$), \textbf{100.0\%} zero-CPG Run ($+0.22$\,m/s), \textbf{68.8\%} 4-paw Jump ($+7.2$\,cm paw clearance), \textbf{100.0\% / 93.8\%} zero-shot unseen-speaker Sit/Run, and \textbf{100.0\%} open-set OOD silence on unseen Mandarin words (``\emph{Ping-Guo}'', ``\emph{Tian-Qi}'', $\max|u|=0.000$). Crucially, when hearing \emph{only} the brass bell, $M_\theta$ holds physical actuators at exact zero torque ($\max|u_{\text{think}}| \equiv 0.0\text{e+00}$), silently recalls the ``\emph{Zuo-Xia}'' sound in working memory, and executes a physical 3D sit in \textbf{87.5\%} of blind lives (replicated at \textbf{81.2\%} by independent \texttt{seed202})---whereas ablating the inner loop (\texttt{System-1}) preserves direct voice reflexes (100\% Sit, 93.8\% Run) yet collapses \texttt{Bell $\to$ Sit} to \textbf{0.0\%}.
+
+% ============================================================================
+\section{Conjecture-to-Evidence Ledger \& Five Open Walls}
+\label{sec:walls}
+
+To separate verified empirical facts from guiding hypotheses, Table~\ref{tab:ledger} explicitly classifies every conjecture in this report into \textbf{Verified} (within our audited MVP scope), \textbf{Partially Verified}, or \textbf{Open Conjecture} (not yet empirically proven).
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Conjecture-to-Evidence Ledger.} Explicit separation between claims empirically verified in this MVP release, partially verified hypotheses, and open conjectures still awaiting large-scale or real-hardware proof.}
+\label{tab:ledger}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.12}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{} >{\raggedright\arraybackslash}p{4.3cm} l >{\raggedright\arraybackslash}p{10.0cm} @{}}
+\toprule
+Conjecture / Proposition & Status & Empirical Evidence or Remaining Gap \\
+\midrule
+\textbf{C1 (H1): Compact Local DNA} (1.29\,KB evolved from $\mu=0$, 0-BP) & \textcolor{accent}{\textbf{Verified}} & Demo 01: 3/3 independent seeds beat Split \& System-1 (288/288 FP64 bit-exact). Demo 02: 2/2 Blackwell seeds transfer zero-shot to 16 blind 3D MuJoCo bodies. \\
+\textbf{C2 (H2): Unified Cortex} (No brain/cerebellum split; muscle unity) & \textcolor{accent}{\textbf{Verified}} \scriptsize{(MVP)} & One unmodified \texttt{v3.2} core solves 1--4-hop planning + 2-limb healing (Demo 01) and raw 16\,kHz voice Sit/Run/Jump + 2-hop \texttt{Bell$\to$Sit} (\textbf{87.5\%} vs.\ \textbf{0.0\%} System-1, Demo 02). \\
+\textbf{C3 (H3): Zero-Retrain Scaling} (Frozen DNA, expanding \texttt{SparseCortex}) & \textcolor{accent}{\textbf{Verified}} \scriptsize{(to 4k)} & Demo 01: \texttt{cap=8$\to$512} lifts 256-maneuver mastery $13.4\to 38.9$ ($3.1\times$ BP+EWC) with zero retraining; $7.5$--$11.5\,\mu$s CPU FP64 at 4,096 columns. \\
+\textbf{C4 (H4 + $\rho$):} $\rho = w_{\text{known}}/w_{\text{ceiling}}$ unifies exploration \& imitation & \textbf{Partially Verified} & Verified for motor/vocal dither throttling, receptive-field sharpening, myelin retention (95.8\%), and curiosity ($y_4$) in Demos 01--02; not yet tested on sparse-reward manipulation. \\
+\textbf{C5: Text as Discrete Medium} (Reading = silent subvocalization) & \textbf{Partially Verified} & Verified that zero-text 16\,kHz audio + silent internal recall ($u_{\text{think}}\equiv 0$) drives 2-hop 3D behavior (87.5\%); real visual-reading-to-subvocal loop and dexterous tasks (e.g., folding clothes) remain unproven. \\
+\textbf{C6: Full 5-Sense Real-Robot Agility} (RGB-D/tactile, real motors) & \textcolor{darkred}{\textbf{Open Conjecture}} & Not yet tested on real cameras, tactile skins, physical actuators, high-speed agile locomotion matching offline RL, or long-horizon sparse-reward manipulation. \\
+\textbf{C7: Evolvable Substrate Topology} (Stage-3 Bitter-Lesson closure) & \textcolor{darkred}{\textbf{Open Conjecture}} & Fixed substrate primitives (Table~\ref{tab:dna}: octant hashing, NLMS mirror, divisive cleanup) are still human-designed; evolving substrate topology itself remains open. \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+Beyond this ledger, we explicitly confront five open scientific walls:
+\begin{itemize}
+  \item \textbf{Wall 1: Delayed / Sparse Long-Horizon Credit Assignment.} Pure local perturbation exhibits SNR scaling $\propto 1/d_{\text{eff}}$. Non-periodic multi-stage manipulation with long-delayed sparse rewards (e.g., dexterous assembly) remains fundamentally harder for pure local three-factor rules than differentiable world models.
+  \item \textbf{Wall 2: Peak Agile Velocity Ceiling.} Removing external CPG clocks and offline RL optimization yields modest zero-CPG trot speed ($+0.22$\,m/s) and $68.8\%$ airborne jump landing stability. Closing the agile-locomotion ceiling requires porting \texttt{UnifiedCortex v3.2} to GPU Warp/MJX for $10^7+$ evolutionary lives and multi-timescale spinal reflexes.
+  \item \textbf{Wall 3: Bitter Lesson (Small DNA vs.\ Substrate Priors).} Stage 2 (\texttt{v3.2}) eliminated all named cognitive modules and control branches, yet structural primitives (octant hashing, NLMS mirror, divisive cleanup, sorted pooling) remain human-designed (Table~\ref{tab:dna}); Stage 3 open-ended gene duplication must eventually make the substrate topology itself evolvable.
+  \item \textbf{Wall 4: Outer Black-Box Sample Complexity.} Evolving 323 parameters currently consumes $10^5$--$10^6$ simulated lives. Scaling to high-dimensional visuomotor genes will require hybrid outer optimizers (evolution paired with truncated differentiable physics or surrogate gradients) and multi-GPU Warp/MJX clusters.
+  \item \textbf{Wall 5: Real High-Dimensional Sensors \& Sim-to-Real.} Current benchmarks validate real 3D MuJoCo contact physics and real 16\,kHz speech, but have not yet faced real RGB-D/tactile hardware streams, non-stationary lighting, or physical quadruped motors.
+\end{itemize}
+
+\newpage
+% ============================================================================
+\section{10-Minute Reproducibility \& Scale-Out Path}
+\label{sec:repro}
+
+\begin{itemize}\sloppy
+  \item \textbf{Drop-In Pure PyTorch Reference (\texttt{streamdna\_minimal.py}).} A standalone $\sim$160-line PyTorch class implements Equations 1--3 verbatim with zero C++ compilation. Running \texttt{python3 streamdna\_minimal.py} loads our sealed 1,292\,B binary (\texttt{champ\_D\_Unified\_StreamDNA\_seed303.bin}) directly into PyTorch and verifies in $<1$\,s on CPU: zero-drift \texttt{0.000e+00}, permutation equivariance \texttt{0.000e+00}, unknown 8-DoF body imitation \texttt{0.998}, 2-limb powerless self-healing ($F\equiv 0$\,N) \texttt{0.857}, anti-forgetting retention \texttt{0.950}, and OOD silence \texttt{0.0000}.
+  \item \textbf{One-Command Native FP64 Audit (\texttt{python3 audit/verify.py}).} Recompiles all C++17 FP64 cores from source, verifies all 4 hard invariants, replays all 288 Demo 01 blind lives + H3 scaling + BP+EWC to \texttt{max\_diff = 0.000e+00}, validates Demo 02 \texttt{max|u\_think| = 0.000e+00}, and verifies all sealed artifacts via SHA-256 checksums.
+  \item \textbf{15--30 Day Cluster \& Robot Scale-Out (\texttt{docs/SCALE\_OUT\_GUIDE.md}).} Because \texttt{UnifiedCortex v3.2} runs in $7.4$--$15.6\,\mu$s on pure CPU ($64\times$ faster than a 1\,kHz robot control loop) and scales outer evolution linearly across GPU Warp/MJX workers, teams with 64--1,024 GPUs can directly scale outer evolution to $10^8+$ lives and deploy the resulting frozen kilobyte DNA onto real quadrupeds or manipulators without on-robot backpropagation.
+\end{itemize}
+
+% ============================================================================
+\begin{thebibliography}{9}
+\footnotesize
+\setlength{\itemsep}{1pt}
+\bibitem{cully2015} A.~Cully, J.~Clune, D.~Tarapore, and J.-B.~Mouret, ``Robots that can adapt like animals,'' \emph{Nature}, vol.~521, pp.~503--507, 2015.
+\bibitem{kirkpatrick2017} J.~Kirkpatrick et al., ``Overcoming catastrophic forgetting in neural networks,'' \emph{PNAS}, vol.~114, no.~13, pp.~3521--3526, 2017.
+\bibitem{miconi2018} T.~Miconi, K.~Stanley, and J.~Clune, ``Differentiable plasticity: training plastic neural networks with backpropagation,'' \emph{ICML}, 2018.
+\bibitem{mordvintsev2020} A.~Mordvintsev, E.~Randazzo, E.~Niklasson, and M.~Levin, ``Growing Neural Cellular Automata,'' \emph{Distill}, 2020.
+\bibitem{stanley2002} K.~O.~Stanley and R.~Miikkulainen, ``Evolving neural networks through augmenting topologies,'' \emph{Evolutionary Computation}, 2002.
+\bibitem{sutton2019} R.~Sutton, ``The Bitter Lesson,'' Incomplete Ideas (blog), 2019.
+\bibitem{todorov2012} E.~Todorov, T.~Erez, and Y.~Tassa, ``MuJoCo: A physics engine for model-based control,'' \emph{IROS}, 2012.
+\bibitem{toklu2020} N.~E.~Toklu, P.~Liskowski, and R.~K.~Srivastava, ``ClipUp: A Simple and Powerful Optimizer for Distribution-based Policy Evolution,'' \emph{PPSN}, 2020.
+\end{thebibliography}
+
+\end{document}

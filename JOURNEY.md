@@ -1,0 +1,126 @@
+# Research Journey: How Seven Hard Counterexamples Forced One Unified Architecture
+
+> **Why we keep the full exploration history**
+> Final code shows *what works*; the chain of falsifications shows *why every alternative broke*. Every milestone below is preserved verbatim with SHA-256 checksums and native FP64 replay audits in the companion exploration archive (`basic_mind`).
+
+---
+
+## Turning Point 1 · Abandoning Static Weights for Compact Learning Rules
+*Archive anchors: `59P` (27 B INT8 DNA) & `90P–92P` (9 scalars / 36 B zero-freeze lifelong learner)*
+
+- **Initial hypothesis**: Can a frozen, tiny digital genome make an agent learn *faster* as we scale its runtime capacity (H3), without retraining the genome?
+- **What worked**:
+  - In `59P`, gradient meta-training + algebraic contraction compressed a shared local plasticity rule to **27 bytes (INT8)** that generalized zero-shot to `6.4×` input dimension (`D=20 → 128`) and unseen Boolean families (`C1/C2/C3`), monotonically cutting sample complexity as width scaled `N=16 → 1024`.
+  - In `90P–92P`, a **9-scalar (36 B)** zero-backprop, zero-replay, strictly local `O(N)` self-growing learner beat static random centers (`+0.156 / +0.230`, `95%` hit rate vs `52.5%–57.5%`) and crushed online `EWC` and `4N`-wide `BP` on truly unseen `SO(3)` physics dynamics (`H8/H9`).
+- **Hard counterexample that forced a pivot**:
+  - In `92P`, blank newly spawned experts (`delta=0, v=0`) at `N=1024` suffered a **first-40-step cold-start dilution penalty (`−0.166`)** on `Rot48` that cancelled out their late-stage superiority (`+0.094`), and flat single-layer experts hit a capacity interference ceiling.
+  - Meanwhile, pure open-ended ecological evolution (`61E–64P`) repeatedly collapsed into **passive blind-foraging attractors** even when a strong reproductive solution was proven to exist.
+- **Lesson**: Evolution needs clean, multiplicative **Four-Pillar Bilevel pressures** (Supervised × Imitation × Anti-Forgetting × Anti-Memorization), and the inner substrate must organize sensory-motor manifolds geometrically rather than relying on flat blank tables.
+
+---
+
+## Turning Point 2 · Unifying Motor Control and Knowledge into One Continuous Manifold ($\rho$)
+*Archive anchors: `s15r1–s15r9b` & `av1–av2d` (living embodied stream)*
+
+- **Key insight**: There is no fundamental mathematical boundary between "cerebellar motor control" and "cortical knowledge/language." Both are continuous trajectories governed by **manifold matching ($\rho$)**, local microcolumn recruitment, local synaptic consolidation, and metabolic cost.
+- **Proof of concept**: Using the exact same bias-free odd recurrent plasticity cell (`b[0..59]`, `W[2][2]`, `U[2][3]`, `alpha[2]`, zero channel indices, `< 1e-15` permutation invariance), one line controlled real MuJoCo multi-legged robots (`Quad8 / Crawler6 / unseen Hex12`) while the twin line acquired continuous audiovisual concepts and zero-tokenizer two-agent speech (`85.9%`).
+
+---
+
+## Turning Point 3 · Metabolic Pressure (ATP) Breaks the Rote-Memorization Ceiling
+*Archive anchor: `AV-2e` (`328 B` dual-pathway cortex)*
+
+- **Counterexample**: Without metabolic pressure, an unconstrained network simply spawns one microcolumn per example (`15.6` columns, `ATP = 0.306`) and hits a hard nearest-neighbor rote memorization ceiling (`0.548` on unseen `4×4` compositions, theoretical ceiling `0.63`).
+- **Breakthrough**: Adding **multiplicative ATP pressure** (`col + 40·remodel + 12·dither`) into the outer evolutionary denominator forced the `328 B` genome (`D_ATP_Dual`) to cut active columns by **`2.8×` (`15.6 → 5.5`)** and slash runtime ATP by **`−48.1%`**, while **smashing through the rote ceiling to `0.781` zero-shot compositional generalization** (`p_Holm = 1.21e-8`) and `90.6%` honest OOD silence.
+- **Lesson**: Energy cost is not an engineering nuisance; **internal metabolic compression × external OOD testing** is what forces true compositional generalization instead of lookup tables.
+
+---
+
+## Turning Point 4 · Dense Softmax/Lateral Dilution Forces `SparseCortex` Phase Transition
+*Archive anchors: `AV-4` (dense dilution反例) → `AV-5b` (`33×` sparse phase transition)*
+
+- **Counterexample (`AV-4`)**: When scaling a dense all-to-all microcolumn cortex on 64 nonlinear glyphs from `cap = 32` to `cap = 64/128`, performance **degraded** (`27.7 → 24.3 / 64`) because global denominator accumulation and shared dendritic noise diluted local matches.
+- **Breakthrough (`AV-5b`)**: Replacing dense scan with an **`O(1)` octant spatial bucket index (`SparseCortex`)** caused a dramatic phase transition on a 512-concept single-pass lifelong stream: mastery jumped **`33×`** (`3.7 → 122.3 / 512`, `A` arm `65.9 → 174.6 / 512`), while full `cap = 4,096` tick latency stayed locked at **`4.9–15 μs`** (`> 1,300×` faster than 50 Hz real-time).
+- **Lesson**: At large scale, **local spatial sparsity is not an approximation to dense routing — it is mathematically superior to dense routing** for lifelong non-interference.
+
+---
+
+## Turning Point 5 · Why Pure Scalar Perturbation Fails on 24-DoF Hands — And How Local Mirrors Solve It
+*Archive anchors: `S2-I2` → `S2-H0b` (24-DoF DexHand honest negative) vs `AV-8` (10-muscle real Klatt vocal tract)*
+
+- **Two decisive physical counterexamples**:
+  1. In **`S2-I2`** (MuJoCo locomotion), `LocalGate` significantly boosted post-injury imitation (`+0.22–0.25` cosine, `p ~ 1e-6`), but the 3-axis velocity task never starved capacity (recruiting at most `10` columns), leaving `M=16` and `M=32` bit-identical (`0` scaling gain).
+  2. In **`S2-H0b`** (16–24 DoF Dexterous Hand × 6D twist), fixing recruitment unlocked `64` columns in open-loop checks, yet pure scalar node-perturbation RL under truncated `max(0, cos)` fitness collapsed to **1 active column** and **`0%` directional pass rate** on blind test!
+- **The twin breakthrough (`AV-8`, same day!)**: On a **10-muscle real `16 kHz` Klatt vocal tract** with random `10×10` orthogonal throat rotations and 24-band Mel cochlea, adding a **self-supervised local dorsal sensorimotor mirror** (learned online from spontaneous babbling via local NLMS, zero labels) + **dynamic multi-state E/I columns** jumped pure-vision 6-syllable recognition to **`100.0%`**, consonant-onset recognition to **`100.0%`**, and unseen `Consonant × Vowel` zero-shot echo to **`0.955`** (`0.942` on real 16 kHz waveform, `0.0000` OOD silence).
+- **Lesson**: Scalar blind exploration cannot break high-DoF credit assignment alone; **spontaneous babbling → local sensorimotor mirror** is the missing bridge that unlocks high-DoF continuous control without backpropagation.
+
+---
+
+## Turning Point 6 · Why "Brain + Cerebellum" Joint Evolution Failed — And How PGPE-ClipUp Unblocked It
+*Archive anchors: `AV-6b` (naked Adam collapse) → `AV-6d` & `AV-7` (zero-freeze joint co-evolution)*
+
+- **Counterexample (`AV-6b`)**: Attempting to co-evolve low-level sensorimotor stability and high-level System-2 multi-step reasoning from `0.0` initially failed, tempting the standard conclusion that you *must* pre-train and freeze the cerebellum first.
+- **Root-cause diagnosis**: The failure was **not** architectural incompatibility — it was an outer-optimizer bug: running coordinate-wise Adam with fixed isotropic step size on an underdetermined population (`pop = 64 < dim = 97`) slammed steep low-level plasticity valleys with `±lr` noise.
+- **Breakthrough (`AV-6d` & `AV-7`)**: Switching to **PGPE-ClipUp** (`pop = 192 ≈ 2d` antithetic pairs + per-dimension adaptive $\sigma_i$ + Euclidean trust-region momentum) + **multiplicative developmental gating** (base sensorimotor competence naturally gates high-level fitness) let all `388–400 B` co-evolve from pure `0.0` with **zero freezing**:
+  - `AV-6d`: `1/2/3-hop` **`100%`**, unseen **`4-hop` `75.0%`** (emergent adaptive silent steps `2.00 → 2.63 → 2.97`, `think_max_u ≡ 0.0`), 4-slot relational WM **`89.8%`**, counterfactual silent avoidance **`84.4%`**.
+  - `AV-7`: Unified all primitives + $\rho$-curiosity (`100%` coverage) + `cap=4,096` `SparseCortex` (`4.9 μs`) + live `128×128` RGB & `16 kHz` WAV carrier (`p99 = 0.26 ms`).
+- **Bonus honest discovery (`AV-7`)**: When validation only tested `1..3-hop`, ATP greediness could select a fixed 2-step halting shortcut (dropping unseen `4-hop` to `0%`) — proving that outer evolution must include broad horizon diversity to prevent greedy halting shortcuts.
+
+---
+
+## Turning Point 7 · Zero-Switch Constant-Rate Multimodal Cortex & Solving the High-DoF Forward Bottleneck
+*Archive anchors: `Omni-1` (`448 B` zero-switch 50 Hz) & `S2-S0` (32-regime MuJoCo honest negative) → `streamdna` UnifiedCortex v2*
+
+- **`Omni-1` breakthrough + exact diagnosis**: Removing **all** external mode booleans (`has_vis / has_echo / is_onset / silent_think`) and stacking a homogeneous `OmniSheetL1` (shared across 24×24 RGB vision and 24-Mel hearing) broke 9-pixel 2D translation invariance (**`37.5% → 90.6%`**, `p_Holm = 1.12e-8`), reached **`100.0%` OOD silence**, and jumped `256`-concept lifelong mastery from **`0.0 → 160.0 / 256`** when scaling `SparseCortex` zero-retrain from `W = 32 → 4,096` (`5.4 μs`). Simultaneously, `Omni-1` pinpointed why silent multi-hop chains stalled on 10-muscle vocal tracts (`0.00` hops): the `M_FWD` RBF forward bank suffers the **curse of dimensionality in 8D–10D motor space**.
+- **`S2-S0` confirmation**: Even under signed-velocity scoring and 32 real MuJoCo slope×heading survival regimes, pure scalar perturbation without a local sensorimotor mirror again collapsed to `1` column across `M = 4..64`.
+- **Full Convergence in This MVP (`core/unified_cortex.hpp` v2)**: We unified **both** lessons directly into a single `448 B` zero-switch header:
+  1. **Zero external mode switches** (`step(cue, demo, obs, body, m_pos, m_vel, noise, plastic, out_u)`),
+  2. **Symmetric dual local NLMS sensorimotor mirrors** — inverse `dorsal_W[N_ACT][D_CUE]` (for high-DoF motor imitation & injury recovery) paired with forward `fwd_W[D_CUE][N_ACT]` (solving the 8D/10D RBF curse of dimensionality for autonomous multi-step silent rollout `u ≡ 0`),
+  3. **Tested across 3 independent evolutionary seeds** against both **split-frozen brain/cerebellum** and **online BP+EWC** baselines in [`demos/01_unified_bridge/`](demos/01_unified_bridge/).
+
+---
+
+### Turn 8 · `v2.1` De-Crutching: Removing All Six Remaining Branches & Catching Two Hidden Bugs (`10.7 → 211.0 / 256` Physical Scaling)
+- **What we challenged**: Even after `v1` (`448 B`) removed external mode switches, inspecting `core/unified_cortex.hpp` and `bridge_env.hpp` exposed **six remaining engineering crutches**: (1) explicit `if (OOD)`, (2) explicit `if (auto_listen) return 0`, (3) explicit `if (should_think)` / `if (pain > thresh)` / `bool has_inhib`, (4) hardcoded `0.45` centering, `0.55` octant hash threshold, `if (vel2 < 0.20)`, and `cooldown = 12`, (5) environment-driven babbling & direct external `update_dorsal_mirror()`/`update_forward_model()` calls, and (6) environment-driven pokes to `brain.inhib_u` in Phase 4.
+- **Two buried bugs exposed by removing those crutches**:
+  1. The hardcoded `0.55` hash split caused `transduce_cue(cue) >= 0.59` on *every* dimension, cramming all 256 random H3 skills into bucket `255` and artificially capping v1 H3 at `9.2/256`. Replacing it with homeostatic local `obs_mean[j]` + zero-centered octant hashing (`f[j] >= 0`) populated **`256/256` buckets** and skyrocketed zero-retrain physical H3 scaling to **`10.7 → 35.1 → 115.5 → 211.0 / 256`** (`16.8×` Online BP+EWC, `16.0 μs` p99)!
+  2. Updating `fwd_W` / `dorsal_W` with `(out_u[t], obs_raw[t])` paired each bout's brand-new random action with the *previous* bout's settled observation at maximum weight `w_steady = 1.0`. Switching to causally exact `(prev_u[t-1] → obs_raw[t])` lifted motor imitation to `0.952`, 2-limb healing to `0.815`, anti-forgetting retention to `0.952` (zero forgetting), and zero-poke counterfactual avoidance to **`96.9% ± 0.0%`** across all 3 seeds — while emerging `0.00e+00` listening silence and `100%` OOD silence with zero `if` branches.
+- **Honest remaining gap**: Removing `if (should_think)` in favor of a single linear 9-weight `bg_loop` neuron lowered 3-hop planning from `42.7%` (`v1`) to `0.0%` (`hop2 = 35.4%`, up to `46.9%`; `unseen 4-hop = 8.3%`, up to `15.6%`), mirroring `Omni-2` and setting a crisp empirical target for **Stage 2 (unlabeled multi-layer local micro-circuit DNA)**.
+
+---
+
+### Turn 9 · Campaign A (`v3.1` Stage 2): Unlabeled Residual Micro-Circuit $M_\theta$ + Divisive Cleanup + Pattern-Collision Fix
+- **What we challenged**: Replacing human-named control modules (`bg_go`, `bg_loop`, `myelin_thresh`, `bt_slope`, `cur_w_*`) with **one unlabeled homogeneous `9 → 12 → 5 + skip` residual micro-circuit $M_\theta$** (`1,292 B = 323 float32`) so functional compartmentalization emerges from `mu = 0.0` rather than human annotations — while restoring multi-hop silent planning without ANY `if(think)` branch.
+- **Three precise scientific discoveries along the way**:
+  1. **2nd-order hidden-layer saddle point**: In a pure 2-layer MLP without skip connections, the hidden layer saturates on `(cue_mag, demo_mag, preview_act, pain)` during primary maturation (Gen 0–65), blocking `next_act` from reaching `y[0]` upon wake-up. Adding an unlabeled linear residual skip `W_s · s` eliminates the saddle.
+  2. **Gain-invariant divisive associative cleanup**: Linear `fwd_W` predicted the right direction (`cos = 0.955`) at ~65% amplitude; Euclidean cleanup snapped only 34% of the way. Quadratic angular divisive normalization (`exp(-cleanup_sharp * (1 - cos)^2)` with semi-saturation `+0.05`) raised intermediate `cos(cl)` to `0.987–0.998` and separated intermediate vs terminal `next_act` by **32–51×** without amplifying OOD noise.
+  3. **Hidden `pat[4]` / `pat[6]` peak-pair collision**: A 2-second existence test exposed that `make_pattern(4)` (`(4, 6)`) and `make_pattern(6)` (`(6, 4)`) collided (`cos = +0.85`), causing terminal 1-hop `pat[4]` to falsely look like Phase-2 cue `pat[6]`! Eliminating the peak-pair collision immediately turned silent planning into a clean `+1.2` fitness gradient.
+- **Audited `v3.1` Result**: All 3 independent evolutionary seeds of `D_Unified_StreamDNA` (`10.195 ± 0.556`, up to `10.806`) outperformed all 3 seeds of `A_System1` (`9.636 ± 0.027`) and `B_Split` (`9.121 ± 0.054`) as well as `Online BP+EWC` (`retention = 0.391`, `backtrack = 0.0%`, `H3 = 12.4/256`). Emergent zero-torque silent planning (`st_1h = 0.00 → st_3h = 0.66 → st_4h = 0.67`, `think_max_u ≡ 0.0`, `seed 101`: `50.0%` 2-hop / `34.4%` 3-hop / `12.5%` unseen 4-hop), `0.983` motor imitation, `0.983` zero-forgetting retention, `96.9%` backtrack, `100%` OOD silence, `0.00e+00` listening silence, and up to `106.2/256` H3 physical scaling all co-emerged in ONE single unlabeled core.
+
+---
+
+### Turn 10 · Campaign B — Real MuJoCo 4.2.0 Head-to-Head vs Strong PPO & SAC (`v3.2`)
+- **Initial Counterexample (Positive-Feedback Motor Latching in 3D Physics)**: When we first connected `core/unified_cortex.hpp` (`v3.1`) directly to real MuJoCo 4.2.0 3D quadrupeds without changing a line, `target_u = u_plan` (which included `col_u` itself) created a positive-feedback loop that latched `col_u` to `±0.999` within 5 ticks, starving the synaptic weights `syn` to `0.000` (`healthy = 0.00 m/s`).
+- **Universal Biological Fix (`v3.2`, still `1,292 B`)**: Decoupled `target_u = echo_drive * g.motor_gain * u_dorsal` (breaking self-latching), enabled plastic spinal reflexes (`c.prop` + `c.body_syn[D_BODY]`) via `s2i2`-aligned `g.change()`, and zero-floored `motor_gain`/`col_out_gain`.
+- **Unexpected Double Win**: Not only did `v3.2` immediately unlock real MuJoCo 4.2.0 quadruped locomotion (`100%` upright survival, `100%` permutation invariance `S1: +0.08 m/s`, `F_sever ≡ 0.000e+00 N·m`), re-running Demo 03 with the **exact same unmodified `v3.2` core** caused multi-hop reasoning to **skyrocket** (`3/3` seeds solving zero-shot unseen 4-hop: `hop2 = 85.4%`, `hop3 = 67.7%`, **`hop4_unseen = 51.0%`**, best seed `84.4%`, emergent silent thinking `0.33 → 3.44 → 4.19`, `fitness = 10.993 ± 0.782` vs `A 9.717`, `B 9.438`, `288/288` FP64 bit-exact `max_diff = 0.000e+00`)!
+- **Honest Campaign B Benchmark Findings (16 blind seeds × 6 stresses vs PPO 300k & SAC 90k)**:
+  1. *Honest Wall #2 confirmation*: On clean static nominal terrain (`S0`), offline backprop `PPO-Frozen` (`1.12 m/s`) and `SAC-Frozen` (`0.69 m/s`) clearly outrun local-plasticity `StreamDNA-256B` (`0.18 m/s`).
+  2. *Online Backprop Fine-Tuning Failure*: Turning on live gradients during 15s mid-run amputation (`PPO-OnlineFT`, `SAC-OnlineFT`) actively *worsens* 3-leg recovery (`PPO: 0.39 → 0.22 m/s`, `SAC: 0.16 → 0.02 m/s`) and causes forgetting on restoration.
+  3. *Complementary Stress & Transfer Profile*: Under unmodeled wire permutation (`S1`), Sim-to-Real `40ms` delay+noise+`0.5×` friction (`S2`), `5 Hz` feedback decimation (`S3b`), and unseen `2.5×` heavier `7 kg` morphology (`S4`), static PPO/SAC trained on nominal 50 Hz conditions lose stability (`0–50%` upright or `≤0.00 m/s`), while `StreamDNA-256B` sustains **`88–100%` upright posture and modest positive crawl progress across all 6 stresses**.
+  4. *Outer Evolution Scaling Gap (Wall #4)*: `80k` CPU lives (`v3.2`) already discovers `95–100%` upright survival and wire-permutation invariance, while `1.64M` GPU Warp lives (`256 B`, `20×` budget) delivers `2.6×` higher speed and generalizes positively to `5 Hz` and `7 kg` transfer — proving outer GPU scale is the primary lever.
+
+---
+
+## Turn 11 · Demo 02: Text Is Not Required — Unified Brain + Cerebellum on Real 16 kHz Mandarin Voice & 3D MuJoCo Puppy
+
+- **Why we pivoted here**: Even after Stage-2 (`Demo 01`), a skeptic could still ask: *"Are you just a new motor controller, or does one 1.29 KB nervous system genuinely grow auditory comprehension and 3D whole-body motor control together — with zero text, zero Whisper, zero LLM, and zero CPG?"*
+- **What we built ([`demos/02_voice_embodied_puppy/`](demos/02_voice_embodied_puppy/))**:
+  - Kept [`core/unified_cortex.hpp`](core/unified_cortex.hpp) (`v3.2`, `1,292 B`) **100% unmodified** and evolved fresh `1,292 B` genomes from `mu = 0.0` on pure random synthetic 20D vectors on RTX PRO 6000 Blackwell (**zero MuJoCo, zero Mandarin speech during evolution**; multi-skill 9-column density + 4-phase cyclic gait + 2-phase ballistic jump + full-amplitude 2-hop recall + OOD silence).
+  - Transferred zero-shot to a standing 3D MuJoCo quadruped puppy (`puppy_quad.xml`) born blank on `16` random 20-DoF actuator permutations (mixing 8 physical leg servos + 12 vocal-auditory channels), fed only raw `16 kHz` real Mandarin WAVs through a fixed, untrained 12D biological STRF cochlea.
+- **Three counterexamples we hit & resolved honestly**:
+  1. Single-syllable `"跑"` vs `"跳"` overlapped at `cos = 0.90` in coarse 4-band Mel → switched to natural 2–3 syllable dog commands (`坐下`, `跑步`, `跳起来`) + double-centered `4×3` STRF cochlea (`unseen` vs `train` `+0.98..+1.00`, OOD `苹果` `-0.14..+0.27`).
+  2. Symmetrical 4-leg jump crouch/launch caused a forward CoM pitch somersault due to head mass → CoM-balanced front/back crouch & launch produced clean `paw +7.2 cm` four-paw airborne leaps with `R22 = 1.00` upright landings.
+  3. Skipping body reset before acoustic-only Phase 4 (`bell → sit`) fed residual bent-leg proprioception into `fwd_W`, attenuating 2-hop recall → resetting standing posture + re-evolving with squared full-amplitude 2-hop reward lifted `Bell → Sit` from `0% → 87.5%`!
+- **Headline 16-blind-seed MuJoCo proof (`champ_voice_puppy_v2_seed101.bin` & independent `seed202.bin`, `1,292 B`)**:
+  - **`坐下` (Sit)**: **`100.0%`** (`-19.5°`) | **`跑步` (Zero-CPG Trot)**: **`100.0%`** (`+0.22 m/s`) | **`跳起来` (4-Paw Leap)**: **`68.8%`** (`paw +7.2 cm`) | **Unseen Speaker**: **`100% / 93.8%`** | **OOD (`苹果`/`天气不错`)**: **`100.0%`** (`max|u| = 0.000`).
+  - **2-Hop Brain+Cerebellum Proof (`ONLY 铃声 → 3D 坐下`, zero physical bell-sit training)**: **`87.5%`** (replicated **`81.2%`** on `seed202`; `st = 0.9`, **`max|u_think| ≡ 0.0e+00`**) vs **`0.0%`** for `System-1` without the inner loop — captured with synchronized real `16 kHz` Mandarin speech & brass bell audio in [`media/demo_voice_puppy.mp4`](media/demo_voice_puppy.mp4) and [`media/fig2_voice_puppy.png`](media/fig2_voice_puppy.png).

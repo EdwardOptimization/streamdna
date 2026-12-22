@@ -1,0 +1,41 @@
+# Honest Description-Length & Inductive-Bias Ledger
+
+> **Why this file exists**
+> Claiming "a 1.29 KB brain" without disclosing the fixed dynamical interpreter that runs those bytes is scientifically dishonest. Every bit of evolved DNA and every structural primitive in `core/unified_cortex.hpp` (`v3.2`, Stage 2) is itemized here.
+
+---
+
+## 1. Evolved Digital DNA (`1,292 bytes` = `323 × float32`, Stage-2 Unlabeled Residual Cortex `v3.2`)
+
+All 323 scalars are evolved jointly from `mu = 0.0` via Four-Pillar Bilevel PGPE-ClipUp with **zero pre-loaded base, zero frozen genes, zero external mode switches, zero `if(listen)/if(think)/if(OOD)/if(backtrack)` branches, and zero human-named cognitive control modules**:
+
+| Gene Indices | Count | Bytes (FP32) | Role in `core/unified_cortex.hpp` |
+|---|---:|---:|---|
+| `0..55` | 56 | 224 B | **Unlabeled** odd recurrent local plasticity cell (`b[0..59]`, skipping `52..55`), adaptive exploration & biological time constants |
+| `56..67` | 12 | 48 B | Local 2-state E/I microcolumn recurrent weights (`W[2][2]`, `U[2][3]`, `alpha[2]`) |
+| `68..92` | 25 | 100 B | Minimal physical time/gain/mirror scalars (`lr_V`, `gamma_V`, `eps0`, `theta_grow`, `myelin_rate`, `loop_inhib`, `inner_gain`, `fwd_lr`, `vel_damp`, `beta_scale`, `bt_inhib_gain`, `bt_pain_lr`, `inhib_decay`, `bt_ctx_gain`, `babble_supp`, `dorsal_lr/gain/decay`, `consol_lr`, `echo_in`, `motor_gain`, `babble_amp`, `col_out_gain`, `cleanup_sharp`, `tau_env`) |
+| `93..322` | 230 | 920 B | **Unlabeled homogeneous residual micro-circuit $M_\theta$ (`9 → 12 → 5 + linear skip`)**: replaces ALL human-named `bg_go`, `bg_loop`, `myelin_thresh`, `bt_slope`, and `cur_w_*` curiosity formulas — evolution self-organizes functional roles across 5 physical channels (`mental loop`, `motor thalamus`, `lateral inhibition`, `consolidation protection`, `epistemic salience`) |
+| **Total** | **323** | **1,292 B** | **Complete Stage-2 unlabeled developmental & plasticity genome ($O(1)$ vs body DoF & cortex cap)** |
+
+---
+
+## 2. Fixed Structural Primitives in the Substrate (`core/unified_cortex.hpp` v3.2)
+
+The following biological/geometric inductive biases are **built into the substrate interpreter** and are **NOT** counted inside the 1,292 bytes:
+
+1. **Canonical permutation-equivariant pooling**: Sorting actuator responses, exploration states, and forward-model inner products guarantees exact channel-order invariance (`<= 8.6e-16` in FP64) without anatomical indices.
+2. **Smooth odd & thresholded nonlinearities**: `soft(x) = x / sqrt(1 + x^2)`, `gate(x) = 0.5 + 0.5 tanh(x)`, `relu_tanh(x) = max(0, tanh(x))`, and `symlog(x) = sign(x) log(1 + |x|)`.
+3. **Homeostatic self-centering, proprioceptive gait envelope & balanced `SparseCortex` O(1) octant hashing**: Local running mean `obs_mean[j]` centers sensory streams around `0.0`; `body_slow` (`tau_env`) filters periodic gait ripples before routing; an 8-bit zero-centered octant hash populates `256/256` buckets uniformly (`8.9–18.5 μs` CPU FP64 at `4,096` columns).
+4. **Coarse-to-fine multi-scale bandwidth**: Newly recruited columns sharpen smoothly as `initial * (1 + beta_scale * log1p(k))`, eliminating any privileged hardcoded trunk slot.
+5. **Divisive-normalized cortical associative cleanup**: Quadratic angular attraction `exp(-cleanup_sharp * (1 - cos)^2)` with semi-saturation `nr = sqrt(||rx||^2 + 0.05)` gives gain/volume-invariant mental recall without amplifying zero OOD noise.
+6. **Causally exact local NLMS dual sensorimotor mirror `(prev_u[t-1] → obs_raw[t])` + plastic spinal reflexes**: Spontaneous free-play motor babbling inside `step()` and active imitation continuously update `dorsal_W` and `fwd_W` weighted by smooth velocity stability `exp(-vel_damp * vel2 / n_act)` with anti-latching `target_u = echo_drive * g.motor_gain * u_dorsal`, while plastic `c.prop` and `c.body_syn[D_BODY]` spinal weights adapt locally via `g.change()` with zero external labels and zero external calls.
+7. **Multiplicative ATP metabolic accounting**: Active firing (`col`) + synaptic remodeling (`40 * remodel`) + exploratory torque/dither (`12 * dither`), fed only to the **outer** evolutionary fitness denominator.
+
+---
+
+## 3. Current Scope & Roadmap to Stage 3
+
+- **Demo 01 (`demos/01_unified_bridge/`)**: Verified across `3` independent evolutionary seeds × `32` FP64 blind lives (`288/288` bit-exact replay) + zero-retrain H3 scaling (`cap = 8 → 512`, `3.1×` Online BP+EWC) + `4,096`-col `7.5–11.5 μs` CPU FP64 latency.
+- **Demo 02 (`demos/02_voice_embodied_puppy/`)**: Verified zero-shot transfer of `2` independent `1,292 B` genomes (zero MuJoCo & zero Mandarin in evolution) to real `16 kHz` Mandarin voice & brass-bell 2-hop 3D MuJoCo quadruped control (`100%` Sit, `100%` zero-CPG Run, `68.8%` 4-paw Jump, `87.5%` / `81.2%` `Bell → Sit` vs `0.0%` System-1, `u_think ≡ 0.0`).
+- **Standalone Reference & Technical Report**: Pure-PyTorch [`streamdna_minimal.py`](streamdna_minimal.py) (~160 lines core, loads sealed `1,292 B` binary in `<1s`) and 6-page arXiv-style [`paper/streamdna_tech_report.pdf`](paper/streamdna_tech_report.pdf) with full Conjecture-to-Evidence Ledger (Table 3).
+- **Stage 3 (Open Conjecture)**: Replace the fixed `323`-float template with variable-length gene duplication & divergence, and scale outer evolution on multi-GPU Warp/MJX clusters to `10M+` lives on real high-dimensional RGB-D/tactile robotics.

@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.pyo
+*.so
+*.pt
+*.o
+*.out
+build/
+tmp/
+*.log
+.DS_Store
+*password*
+*secret*

@@ -1,0 +1,91 @@
+# StreamDNA · Minimal Unified Substrate for Embodied Intelligence
+
+> **Three First Principles**
+> 1. **Evolution discovers *developmental & local plasticity rules* (`1.29 KB` immutable unlabeled DNA), not static task weights.** What changes during life is the *entire growing network*, never the DNA.
+> 2. **No brain / cerebellum split — and no text / LLM / Whisper / CPG crutches.** Auditory comprehension, multi-step silent reasoning, motor imitation, limb-severance self-healing, anti-forgetting consolidation, curiosity, counterfactual avoidance, and OOD silence all emerge from **one single unmodified local cortex** ([`core/unified_cortex.hpp`](core/unified_cortex.hpp), `v3.2`).
+> 3. **If nature evolved this via physical selection, machines can evolve it orders of magnitude faster and scale capacity without retraining.**
+
+![Demo 02: Zero-Text Real 16 kHz Voice-Embodied 3D MuJoCo Puppy](media/demo_voice_puppy.gif)
+
+*Watch with synchronized real `16 kHz` Mandarin speech & brass bell audio: [`media/demo_voice_puppy.mp4`](media/demo_voice_puppy.mp4).*  
+*Born completely blank on an unknown random 20-DoF actuator permutation with **zero text, zero Whisper, zero LLM, zero CPG, and zero backprop**, the exact same unmodified `1,292 B` `UnifiedCortex v3.2` obeys real `16 kHz` Mandarin commands (`坐下` `100%`, zero-CPG `跑步` `100%`, 4-paw `跳起来` `68.8%`, unseen speaker `100% / 93.8%`, OOD `苹果` `100%` silence) and solves **2-hop `铃声 → 坐下` (`87.5%` vs `0.0%` without inner loop, `u_think ≡ 0.0`)**.*
+
+---
+
+## Three Core Equations (`v3.2` · One Unlabeled Residual Local Cortex)
+
+In **`v3.2` (`1,292 B = 323 float32`)**, all explicit control branches (`if(OOD)`, `if(listen)`, `if(think)`, `if(backtrack)`, `if(vel)`), external babbling/mirror/inhibition calls, and human-named cognitive modules are collapsed into **three strictly local equations** — running **100% unmodified** across both Demo 01 and Demo 02:
+
+1. **Balanced Open-Set `SparseCortex`** — Homeostatic local centering `obs_mean[j]` + `S2-S2` low-pass proprioceptive envelope `body_slow` + zero-centered `256/256`-bucket octant spatial hash (`O(1)` up to `4,096+` columns at `7.4–15.6 μs` CPU FP64) with unnormalized radial gating $p_k = \frac{\exp(-\beta_k d_k^2)}{\varepsilon_0 + \sum_j \exp(-\beta_j d_j^2)}$ (no global Softmax).
+2. **One Unlabeled Homogeneous Residual Micro-Circuit $M_\theta$ (`9 → 12 → 5 + skip`, `230` anonymous floats)** — Maps 9 permutation-invariant local physical observables to 5 continuous physical channels (`mental loop`, `motor thalamus`, `lateral inhibition`, `consolidation protection`, `epistemic salience`) evolved jointly from `mu = 0.0` with zero freezing.
+3. **Unlabeled Odd Synaptic Plasticity Cell `b[0..55]` + Plastic Spinal Reflexes + Causally Exact Local NLMS Dual Mirror `(prev_u[t-1] → obs_raw[t])`** — Anti-latching dorsal motor consolidation + plastic proprioceptive/IMU reflexes + divisive-normalized cortical associative cleanup.
+
+---
+
+## Verified Flagship Results (Native C++17 FP64 & Real 3D MuJoCo)
+
+### 1. Demo 01 · Stage-2 Unlabeled Unified Bridge (`3` Independent Evo Seeds × `32` FP64 Blind Seeds)
+*Exact same unmodified [`core/unified_cortex.hpp`](core/unified_cortex.hpp) (`v3.2`, `1,292 B`), unknown random `8×8` orthogonal body per life, zero `if`-branches, zero named control modules, bit-exact `288/288` FP64 replay (`max_diff = 0.000e+00`):*
+
+![Demo 01: Unified StreamDNA v3.2 Bridge Results](media/fig1_unified_bridge.png)
+
+| Method (`3` Evo Seeds × `32` Blind FP64 Lives) | Motor Imit. | 2-Limb Heal (`F≡0N`) | Block-1 Retain | 1-Hop | 2-Hop | 3-Hop | UNSEEN 4-Hop | Silent Steps (`1h→3h→4h`, `u≡0`) | Counterf. Avoid | Curiosity (`y[4]`) | OOD Silence | Overall Fitness |
+|---|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|
+| `A · System-1 Reactive` | `0.986` | `0.816` | `0.986` | `100%` | `0.0%` | `0.0%` | `0.0%` | `0.00 → 0.00 → 0.00` | `99.0%` | `97.3%` | `100%` | `9.717 ± 0.046` |
+| `B · Split Frozen-Cerebellum` | `0.989` | `0.817` | `0.989` | `100%` | `7.3%` | `1.0%` | `0.0%` | `0.04 → 0.23 → 0.21` | `94.8%` | `95.5%` | `100%` | `9.438 ± 0.592` |
+| `C · Online BP + EWC` (64-hid MLP) | `0.796` | `0.825` | **`0.391`** *(forgets)* | — | `21.9%` | `3.1%` | — | — | **`0.0%`** | — | — | — |
+| **`D · Unified StreamDNA v3.2` (`1.29 KB`)** | **`0.963`** | **`0.777`** | **`0.958`** *(0 forgetting)* | **`100%`** | **`85.4%`** | **`67.7%`** | **`51.0%`** *(best `84.4%`)* | **`0.33 → 3.44 → 4.19`** *(all 3 seeds scale)* | **`76.0%`** *(seed303 `90.6%`)* | **`68.0%`** *(seed303 `78.9%`)* | **`97.9%`** *(2/3 `100%`)* | **`10.993 ± 0.782`** *(3/3 beats A & B)* |
+
+> **Zero-Retrain Physical H3 Scaling**: Freezing the evolved `1.29 KB` DNA and scaling only `SparseCortex` capacity `cap = 8 → 32 → 128 → 512` lifts sequential 256-maneuver physical mastery from **`13.4 → 18.0 → 28.7 → 38.9/256`** (`3.1×` Online BP+EWC `12.4/256`, zero retraining) at **`13.5 μs`** CPU FP64 `p99` (`15.6 μs` at `4,096` columns).
+
+---
+
+### 2. Demo 02 · Zero-Text Voice-Embodied 3D MuJoCo Puppy (Unified Brain + Cerebellum)
+*Proves that text, tokenizers, Whisper/ASR, and LLMs are **not** required for unified embodied intelligence. Evolved from `mu = 0.0` on pure random synthetic 20D vectors (**zero MuJoCo, zero Mandarin speech during evolution**), then transferred zero-shot to `16` blind randomly permuted 20-DoF real 3D MuJoCo quadruped lives ([protocol & Scheme A disclosure](demos/02_voice_embodied_puppy/README.md), [real-audio MP4](media/demo_voice_puppy.mp4)):*
+
+![Demo 02: Zero-Text Voice-Embodied 3D MuJoCo Puppy](media/fig2_voice_puppy.png)
+
+| Blind 3D MuJoCo Test (`plastic = False`, Zero Caregiver) | Unified v3.2 (`seed101`) | Independent `seed202` | Ablation: No Myelin | Ablation: System-1 (No Loop) |
+|---|---:|---:|---:|---:|
+| Real `16 kHz` Mandarin **`坐下` (Sit)** | **`100.0%`** (`-19.5°`) | **`100.0%`** | `100.0%` | `100.0%` |
+| Real `16 kHz` Mandarin **`跑步` (Zero-CPG Trot)** | **`100.0%`** (`+0.22 m/s`) | **`100.0%`** | `100.0%` | `93.8%` |
+| Real `16 kHz` Mandarin **`跳起来` (4-Paw Airborne Leap)** | **`68.8%`** (`paw +7.2 cm`) | `56.2%` (`+6.8 cm`) | `50.0%` | `56.2%` |
+| **Unseen Speaker Voice (`变声`)** `坐下 / 跑步` | **`100.0% / 93.8%`** | **`100.0% / 100.0%`** | `100% / 94%` | `100% / 100%` |
+| **2-Hop Brain+Cerebellum: ONLY `铃声` → Silent Recall → `坐下`** | **`87.5%`** (`st=0.9`, **`u_think ≡ 0.0`**) | **`81.2%`** (`u_think ≡ 0.0`) | `81.2%` | **`0.0%`** (`st=0.0`) |
+| **Unseen OOD Speech (`苹果`, `天气不错`)** | **`100.0%`** (`max\|u\| = 0.000`) | **`100.0%`** | `100.0%` | `100.0%` |
+
+---
+
+## 10-Minute Quickstart & Bit-Exact Verification
+
+```bash
+# 0. Drop-in pure PyTorch reference (~160 lines core, zero C++ build, loads sealed 1,292 B binary in <1s):
+python3 streamdna_minimal.py
+
+# 1. Verify all 4 hard invariants + bit-exact FP64 replay of all 288 Demo 01 blind lives + H3 + BP-EWC + Demo 02 + SHA-256:
+python3 audit/verify.py
+
+# 2. Run the 16-blind-seed real 3D MuJoCo voice-embodied puppy benchmark (~25s on CPU):
+python3 demos/02_voice_embodied_puppy/run_voice_puppy.py
+
+# 3. Read the compiled 5-page arXiv-style Technical Report PDF:
+#    paper/streamdna_tech_report.pdf  (source: paper/streamdna_tech_report.tex)
+```
+
+---
+
+## Repository Map
+
+| Path | Purpose |
+|---|---|
+| [`streamdna_minimal.py`](streamdna_minimal.py) | **Standalone pure-PyTorch reference** (~160 lines core, loads sealed `1,292 B` binary in `<1s`, zero C++ compile) |
+| [`core/unified_cortex.hpp`](core/unified_cortex.hpp) | **Single header-only C++17/CUDA `UnifiedCortex v3.2`** (`1,292 B` unlabeled residual $M_\theta$, odd plasticity cell, causal NLMS dual mirror, divisive cleanup, balanced `SparseCortex`) |
+| [`bilevel/pgpe_clipup.py`](bilevel/pgpe_clipup.py) | Four-Pillar Bilevel PGPE-ClipUp outer evolution engine |
+| [`demos/01_unified_bridge/`](demos/01_unified_bridge/) | **Demo 01**: Stage-2 unified cognitive + motor bridge (`288/288` FP64 bit-exact, 1–4-hop silent planning, 2-limb self-healing, H3 scaling) |
+| [`demos/02_voice_embodied_puppy/`](demos/02_voice_embodied_puppy/) | **Demo 02**: Zero-text real `16 kHz` Mandarin voice & brass-bell 2-hop 3D MuJoCo puppy (real-audio MP4/GIF, Fig 2) |
+| [`audit/verify.py`](audit/verify.py) | Standalone C++17 FP64 bit-exact auditor & SHA-256 manifest checker |
+| [`paper/streamdna_tech_report.pdf`](paper/streamdna_tech_report.pdf) | **Compiled arXiv-style Technical Report PDF** ([LaTeX source](paper/streamdna_tech_report.tex)) |
+| [`CONJECTURE.md`](CONJECTURE.md) | Formal H1–H4 propositions & hard falsification criteria |
+| [`JOURNEY.md`](JOURNEY.md) | Research thinking & counterexamples across the evolution of StreamDNA |
+| [`PRIORS_LEDGER.md`](PRIORS_LEDGER.md) | Honest separation of `1,292 B` evolved DNA vs fixed structural primitives |
+| [`docs/SCALE_OUT_GUIDE.md`](docs/SCALE_OUT_GUIDE.md) | 15–30 day blueprint for cluster scaling (64–1,024 GPUs) & 1 kHz robot deployment |
