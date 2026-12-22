@@ -124,3 +124,16 @@
 - **Headline 16-blind-seed MuJoCo proof (`champ_voice_puppy_v2_seed101.bin` & independent `seed202.bin`, `1,292 B`)**:
   - **`坐下` (Sit)**: **`100.0%`** (`-19.5°`) | **`跑步` (Zero-CPG Trot)**: **`100.0%`** (`+0.22 m/s`) | **`跳起来` (4-Paw Leap)**: **`68.8%`** (`paw +7.2 cm`) | **Unseen Speaker**: **`100% / 93.8%`** | **OOD (`苹果`/`天气不错`)**: **`100.0%`** (`max|u| = 0.000`).
   - **2-Hop Brain+Cerebellum Proof (`ONLY 铃声 → 3D 坐下`, zero physical bell-sit training)**: **`87.5%`** (replicated **`81.2%`** on `seed202`; `st = 0.9`, **`max|u_think| ≡ 0.0e+00`**) vs **`0.0%`** for `System-1` without the inner loop — captured with synchronized real `16 kHz` Mandarin speech & brass bell audio in [`media/demo_voice_puppy.mp4`](media/demo_voice_puppy.mp4) and [`media/fig2_voice_puppy.png`](media/fig2_voice_puppy.png).
+
+---
+
+## Turn 12 · Demo 03 (Conjecture C5 Proof): Visual Reading → Silent Subvocalization → 3D Physical Action (Zero Re-Evolution!)
+
+- **The Conjecture (C5)**: Written text is only a discrete external medium; reading works because visual perception triggers **covert silent inner speech ("默念", `u_think ≡ 0.0`)** inside the continuous internal cortical simulator.
+- **Zero-Re-Evolution Stress Test ([`demos/03_visual_reading_simulator/`](demos/03_visual_reading_simulator/))**:
+  - Took the **exact already-sealed `1,292 B` binary** from Demo 02 (`champ_voice_puppy_v2_seed101.bin`, never saw a pixel or character in evolution!) and instantiated `UnifiedCortex<20, 32, 0>` (12D fixed untrained biological V1 oriented-edge retina from a real MuJoCo `head_cam` + 12D STRF cochlea + 8D proprioception; 20D randomly permuted limb+vocal muscles).
+  - Phase 1–3: Illiterate puppy learns Sit / Run / Jump from `16 kHz` speech alone (blank easel). Phase 4: Reading lessons pair physical 3D Chinese flashcards (`坐`, `跑`, `跳`) ONLY with speech sounds (zero physical action during reading!).
+- **Headline 16-blind-seed `0 dB` silent-room proof**:
+  - **Unified v3.2 (`1,292 B`)**: Direct voice `"坐下"` `100.0%` | Read `坐` **`81.2%`** | Read `跑` **`87.5%`** (`+0.17 m/s`) | Read `跳` **`81.2%`** (`+5.8 cm`) | Unseen tilted/blurred `坐` **`75.0%`** | OOD `猫` **`100.0%`** (`max|u|=0.000`) | **`max|u_think| ≡ 0.0e+00`** | `11.0` SparseCortex cols.
+  - **Ablation `NoMyelin`**: drops on all 4 reading tests (`62.5% / 75.0% / 56.2% / 62.5%`).
+  - **Ablation `System-1` (no inner simulator)**: direct voice `"坐下"` stays **`100.0%`**, while **all 4 visual reading tests collapse to `0.0% / 0.0% / 0.0% / 0.0%`** — black-and-white causal proof of C5 ([PiP video](media/demo_visual_reading.mp4), [Fig 3](media/fig3_visual_reading.png)).

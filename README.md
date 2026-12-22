@@ -56,6 +56,24 @@ In **`v3.2` (`1,292 B = 323 float32`)**, all explicit control branches (`if(OOD)
 
 ---
 
+### 3. Demo 03 · Conjecture C5 Proof: Visual Reading → Silent Subvocalization → 3D Action (`0 dB` Silence, Zero Re-Evolution!)
+*Proves that written text is only a **discrete external medium**: reusing the **exact already-sealed `1,292 B` binary** from Demo 02 (zero re-evolution, zero OCR, zero VLM/CNN), the puppy's real MuJoCo `head_cam` reads physical 3D Chinese flashcards (`坐`, `跑`, `跳`, unseen tilted `坐`, OOD `猫`) in a `0 dB` silent room. During reading lessons, flashcards are paired ONLY with spoken words (zero physical action). At blind test time, seeing a card triggers covert silent inner speech (`max|u_think| ≡ 0.0`) inside the continuous internal simulator, driving all 3D actions ([protocol](demos/03_visual_reading_simulator/README.md), [PiP head_cam MP4](media/demo_visual_reading.mp4)):*
+
+![Demo 03: Zero-OCR Silent-Room Visual Reading 3D Puppy](media/demo_visual_reading.gif)
+
+![Demo 03 Flagship Figure](media/fig3_visual_reading.png)
+
+| Blind `0 dB` Silent-Room Test (`16` Random 20-DoF Bodies) | Unified v3.2 (`1,292 B`, 0-Retrain) | Ablation: No Myelin | Ablation: System-1 (No Inner Simulator) |
+|---|---:|---:|---:|
+| Direct Spoken `"坐下"` (Blank Board, Illiterate Reflex) | **`100.0%`** | `100.0%` | **`100.0%`** |
+| **0 dB · Sees `坐` Card → Silent Subvocal → 3D Sit** | **`81.2%`** (`u_think ≡ 0.0`) | `62.5%` | **`0.0%`** |
+| **0 dB · Sees `跑` Card → Silent Subvocal → Zero-CPG Run** | **`87.5%`** (`+0.17 m/s`) | `75.0%` | **`0.0%`** |
+| **0 dB · Sees `跳` Card → Silent Subvocal → 4-Paw Jump** | **`81.2%`** (`+5.8 cm`) | `56.2%` | **`0.0%`** |
+| **0 dB · Sees UNSEEN Tilted `坐` Card → 3D Sit** | **`75.0%`** (`u_think ≡ 0.0`) | `62.5%` | **`0.0%`** |
+| **0 dB · Sees UNSEEN OOD `猫` Card → Honest Silence** | **`100.0%`** (`max\|u\| = 0.000`) | `100.0%` | `100.0%` |
+
+---
+
 ## 10-Minute Quickstart & Bit-Exact Verification
 
 ```bash
@@ -83,6 +101,7 @@ python3 demos/02_voice_embodied_puppy/run_voice_puppy.py
 | [`bilevel/pgpe_clipup.py`](bilevel/pgpe_clipup.py) | Four-Pillar Bilevel PGPE-ClipUp outer evolution engine |
 | [`demos/01_unified_bridge/`](demos/01_unified_bridge/) | **Demo 01**: Stage-2 unified cognitive + motor bridge (`288/288` FP64 bit-exact, 1–4-hop silent planning, 2-limb self-healing, H3 scaling) |
 | [`demos/02_voice_embodied_puppy/`](demos/02_voice_embodied_puppy/) | **Demo 02**: Zero-text real `16 kHz` Mandarin voice & brass-bell 2-hop 3D MuJoCo puppy (real-audio MP4/GIF, Fig 2) |
+| [`demos/03_visual_reading_simulator/`](demos/03_visual_reading_simulator/) | **Demo 03 (C5 Proof)**: Zero-OCR `0 dB` silent-room 3D flashcard reading (`坐`/`跑`/`跳`/`猫`) via silent subvocalization (PiP MP4/GIF, Fig 3) |
 | [`audit/verify.py`](audit/verify.py) | Standalone C++17 FP64 bit-exact auditor & SHA-256 manifest checker |
 | [`paper/streamdna_tech_report.pdf`](paper/streamdna_tech_report.pdf) | **Compiled arXiv-style Technical Report PDF** ([LaTeX source](paper/streamdna_tech_report.tex)) |
 | [`CONJECTURE.md`](CONJECTURE.md) | Formal H1–H4 propositions & hard falsification criteria |

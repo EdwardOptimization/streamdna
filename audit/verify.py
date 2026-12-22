@@ -142,6 +142,24 @@ def main() -> int:
             f"| max|u_think|={d2['bell_max_silent_u_absmax']:.1e}"
         )
 
+    # 6b. Verify Demo 03 (Conjecture C5: Visual Reading -> Silent Subvocalization -> 3D Action)
+    res3 = ROOT / "results" / "03_visual_reading_simulator"
+    if (res3 / "summary.json").exists():
+        s3 = json.loads((res3 / "summary.json").read_text(encoding="utf-8"))
+        dna3 = ROOT / s3["dna_source"]
+        assert dna3.stat().st_size == 1292, f"Expected 1292 B Demo 03 DNA, got {dna3.stat().st_size}"
+        d3 = s3["arms"]["D_Unified_StreamDNA_v3.2"]
+        s1_3 = s3["arms"]["Ablation_System1_NoLoop"]
+        assert d3["max_silent_u_absmax"] == 0.0, f"Demo 03 silent guard violated: {d3['max_silent_u_absmax']}"
+        assert d3["read_sit"] > 0.70 and d3["read_run"] > 0.70 and d3["read_jump"] > 0.70
+        assert s1_3["read_sit"] == 0.0 and s1_3["read_run"] == 0.0 and s1_3["read_jump"] == 0.0
+        print(
+            f"[AUDIT] Demo 03 C5 Reading  : 1292B (0-retrain) | Read(Sit/Run/Jump)="
+            f"{100*d3['read_sit']:.1f}/{100*d3['read_run']:.1f}/{100*d3['read_jump']:.1f}% "
+            f"vs Sys1=0.0% | Unseen={100*d3['read_unseen_sit']:.1f}% | OOD={100*d3['read_ood']:.0f}% "
+            f"| max|u_think|={d3['max_silent_u_absmax']:.1e}"
+        )
+
     # 7. Verify pure-PyTorch minimal reference & compiled Technical Report PDF if present
     min_py = ROOT / "streamdna_minimal.py"
     if min_py.exists():
