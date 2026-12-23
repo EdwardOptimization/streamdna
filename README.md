@@ -131,6 +131,24 @@ In **`v3.2` (`1,292 B = 323 float32`)**, all explicit control branches (`if(OOD)
 
 ---
 
+### 8. Demo 08 · Stage-4: Pure Bitter-Lesson Distributed Multi-Layer Online-Plastic Predictive Cortex (`256 B` DNA)
+*Directly resolves the Stage-3B review critique (where upper layers shared frozen NCA weights): replaces frozen weight-sharing with **true multi-layer online-plastic hierarchical predictive coding** ([`core/stream_hierarchy.hpp`](core/stream_hierarchy.hpp), [protocol](demos/08_stage4_hierarchical_plasticity/README.md)) under strict **Option A** (zero spatial weight sharing across `25 → 9 → 1` `50%/66%` overlapping columns, zero weight transport between separate $W_{\text{bu}}$ and $W_{\text{td}}$, zero mode switches, zero `||x||` division, zero backprop/NLMS). Every layer grows its own distinct distributed abstractions (`Strokes → XOR-Parts → XOR-Objects`) online via the exact same shared `160 B` SiLU cell `L_phi`:*
+
+![Demo 08: Stage-4 Pure Bitter-Lesson Distributed Multi-Layer Online-Plastic Predictive Cortex](media/fig8_stage4_hierarchical_plasticity.png)
+
+| Blind FP64 Audit (`3` Seeds × `32` Rotated `12×12×4` Double-XOR Worlds = `96` Lives) | Base Retain (`O0–O5`) | 3-Shot Novel XOR (`O6–O7`) | 25% Whole-Quad Occlusion | Occluded `6×6` Pixel $R^2$ |
+|---|---:|---:|---:|---:|
+| **`Stage-4` Online Representation Depth (`L = 1 → 2 → 3`, Frozen `256 B` DNA)** | **`18.7 → 62.7 → 77.1%`** *(±2.1%)* | **`18.6 → 86.1 → 85.1%`** *(±2.7%)* | **`17.5 → 63.0 → 73.6%`** *(±1.1%)* | **`+0.031 → +0.653 → +0.768`** |
+| **Head-to-Head: Sealed `Stage-3B Frozen NCA` (`L = 12`, `768 B`)** | **`16.7%`** (`-60.4 pp`) | **`0.0%`** (`-85.1 pp`) | **`12.5%`** (`-61.1 pp`) | **`0.000`** (`-0.768`) |
+| Causal Ablation: `Frozen-L2` (middle-layer plasticity off) | `76.6%` | **`47.9%`** (`-37.2 pp`) | **`55.9%`** (`-17.7 pp`) | **`+0.031`** (`-0.737`) |
+| Causal Ablation: `No-TopDown` ($\beta_{\text{td}} \equiv 0$) | `71.8%` | `86.1%` | **`50.3%`** (`-23.3 pp`) | **`+0.031`** (`-0.737`) |
+| Causal Ablation: `Flat Wide L=1` (`4×` wider, `96h` global) | **`51.3%`** (`-25.8 pp`) | `68.9%` (`-16.2 pp`) | **`32.6%`** (`-41.0 pp`) | **`+0.028`** (`-0.740`) |
+| Causal Ablation: `No-Plasticity` (all synapses frozen) | `13.7%` | `27.3%` | `15.9%` | `0.000` |
+
+> **Emergent Unsupervised Hierarchy (`3 × 3` Black-Box Selectivity, ZERO Labels in Phase 1A)**: `L1 (25 cols)` decodes Strokes (`82.9%`) but not Objects (`34.4%`); `L2 (9 cols)` leaps to `89.1%` XOR-Parts (dropping to `68.3%` when L2 is frozen); `L3 (global)` reaches `88.7%` XOR-Objects and drives zero-weight-transport top-down pixel completion (`R² = +0.768`, Fig 8D).
+
+---
+
 ## 10-Minute Quickstart & Bit-Exact Verification
 
 ```bash
@@ -166,6 +184,8 @@ python3 demos/02_voice_embodied_puppy/run_voice_puppy.py
 | [`demos/06_stage3b_depth_scaling/`](demos/06_stage3b_depth_scaling/) | **Demo 06 (Stage-3B)**: Backprop-free Depth Scaling Law on raw `12×12×4` noisy occluded pixels (`768 B` frozen DNA stacked `L=1→12`, 4-shot `52.1→93.0%`, UNSEEN long `50.0→80.8%`, `2/3` seeds `92.4–93.2%`, Fig 6) |
 | [`core/dream_cortex.hpp`](core/dream_cortex.hpp) | **Stage-3C Counterfactual Dream Mode cortex** (`512 B` DNA, conserved `160 B` SiLU `L_phi` local world model + unlabeled bilaterally-invariant `10→6→3` SiLU recurrent Dream Critic `D_psi`, exact `u_think ≡ 0.0`) |
 | [`demos/07_stage3c_dream_mode/`](demos/07_stage3c_dream_mode/) | **Demo 07 (Stage-3C)**: Zero-shot real 3D MuJoCo `5 Hz` sparse cliff-canyon navigation (ZERO MuJoCo during evo, ZERO Scheme A, ZERO NLMS: `H=1→8` `12.5→77.1%`, unseen `2.5×` heavy `7.2 kg` `88.9%` vs Fair `No-Dream` `8.3%` and `No-World-Model` `0.0%`, Fig 7) |
+| [`core/stream_hierarchy.hpp`](core/stream_hierarchy.hpp) | **Stage-4 pure Bitter-Lesson multi-layer online-plastic predictive cortex** (`256 B` DNA, Option-A zero spatial weight sharing & zero weight transport across `25→9→1` overlapping columns, self-gating residual, continuous surprise-myelin, shared `160 B` SiLU `L_phi`) |
+| [`demos/08_stage4_hierarchical_plasticity/`](demos/08_stage4_hierarchical_plasticity/) | **Demo 08 (Stage-4)**: Multi-layer online-plastic hierarchical representation learning (`L=1→2→3` Base `18.7→77.1%`, 3-Shot Novel XOR `18.6→85.1%`, 25% Quad Occlusion `17.5→73.6%`, pixel completion `R² = +0.768`, crushing Stage-3B Frozen NCA `0%` & Frozen-L2/No-TD/Flat-Wide, Fig 8) |
 | [`audit/verify.py`](audit/verify.py) | Standalone C++17 FP64 bit-exact auditor & SHA-256 manifest checker |
 | [`paper/streamdna_tech_report.pdf`](paper/streamdna_tech_report.pdf) | **Compiled arXiv-style Technical Report PDF** ([LaTeX source](paper/streamdna_tech_report.tex)) |
 | [`CONJECTURE.md`](CONJECTURE.md) | Formal H1–H4 propositions & hard falsification criteria |

@@ -262,6 +262,34 @@ def main() -> int:
             f"(vs NoDream={100*nd7['pass_mean']:.1f}%, NoWM={100*nw7['pass_mean']:.1f}%) | max|u_think|=0.0e+00"
         )
 
+    # 6g. Verify Demo 08 Stage-4 Pure Bitter-Lesson Hierarchical Predictive Cortex if present
+    d8_res = ROOT / "results" / "08_stage4_hierarchical_plasticity" / "summary.json"
+    if d8_res.exists():
+        for sd in (101, 202, 303):
+            b8 = ROOT / "results" / "08_stage4_hierarchical_plasticity" / f"champ_s4_hier_seed{sd}.bin"
+            assert b8.exists() and b8.stat().st_size == 256, f"Missing/bad 256B Stage-4 bin: {b8}"
+        s8 = json.loads(d8_res.read_text(encoding="utf-8"))
+        a8 = s8["arms"]
+        l1, l2, l3 = a8["L1_strokes"], a8["L2_parts"], a8["L3_full_td"]
+        ntd8, fl28 = a8["ablation_no_td"], a8["ablation_frozen_l2"]
+        fw8, nca8 = a8["ablation_flat_wide_4x"], a8["ablation_stage3b_frozen_nca"]
+        assert l3["base_mean"] > l2["base_mean"] > l1["base_mean"]
+        assert l3["qocc_mean"] > l2["qocc_mean"] > l1["qocc_mean"]
+        assert l3["base_mean"] - nca8["base_mean"] >= 0.50
+        assert l3["novel_mean"] - nca8["novel_mean"] >= 0.70
+        assert l3["novel_mean"] - fl28["novel_mean"] >= 0.25
+        assert l3["qocc_mean"] - ntd8["qocc_mean"] >= 0.15
+        assert l3["base_mean"] - fw8["base_mean"] >= 0.20
+        assert l3["r2_mean"] >= 0.65 and ntd8["r2_mean"] <= 0.15 and fl28["r2_mean"] <= 0.15
+        pm8 = l3["probe_matrix_3x3_mean"]
+        assert pm8[0][0] >= 0.80 and pm8[1][1] >= 0.80 and pm8[2][2] >= 0.80
+        print(
+            f"[AUDIT] Demo 08 Stage-4     : 3x256B Option-A Distributed Multi-Layer PC (0-Share, 0-WT, 0-Mode) | "
+            f"L1->L2->L3 Base={100*l1['base_mean']:.1f}->{100*l2['base_mean']:.1f}->{100*l3['base_mean']:.1f}% | "
+            f"3ShotNov={100*l3['novel_mean']:.1f}% (vs S3B-NCA={100*nca8['novel_mean']:.1f}%, FrozenL2={100*fl28['novel_mean']:.1f}%) | "
+            f"QuadOcc={100*l3['qocc_mean']:.1f}% (R2={l3['r2_mean']:+.3f} vs NoTD={ntd8['r2_mean']:+.3f})"
+        )
+
     # 7. Verify pure-PyTorch minimal reference & compiled Technical Report PDF if present
     min_py = ROOT / "streamdna_minimal.py"
     if min_py.exists():
