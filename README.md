@@ -86,6 +86,22 @@ In **`v3.2` (`1,292 B = 323 float32`)**, all explicit control branches (`if(OOD)
 
 ---
 
+### 5. Demo 05 · Stage-3A: Universal Isomorphic `StreamBlock` (`512 B` DNA — Zero RBF / Zero Octant Hash / Zero Hand-Split Zones)
+*Demolishes flat Gaussian RBF columns, 8-bit octant hashing, hand-written `cleanup_manifold`, and hand-split cortical regions (`SlowIsoSheet` / modality slots), replacing them with **ONE stackable dot-product cortical sheet** ([`core/stream_block.hpp`](core/stream_block.hpp)) using continuous morphogen gradients $\alpha(c_i)$ (ZERO sign prior!), facilitating SST Martinotti divisive shunting, local PV divisive competition, and Rao-Ballard predictive coding updated exclusively by our evolved `160 B` SiLU cell ([protocol](demos/05_stage3a_isomorphic_streamblock/README.md)):*
+
+![Demo 05: Stage-3A Universal Isomorphic StreamBlock](media/fig5_stage3a_streamblock.png)
+
+| Blind FP64 Audit (`3` Evo Seeds × `32` Randomly Rotated 24D Worlds = `96` Lives) | 3.0s 4-Obj Stream | UNSEEN 4.5s Stream | UNSEEN `(Color, Shape)` | OOD Silence (0-RBF) | Silent Hops (`u_think ≡ 0.0`) | Emergent $\tau_{\max}/\tau_{\min}$ |
+|---|---:|---:|---:|---:|---:|---:|
+| **`Stage-3A Isomorphic StreamBlock` (`512 B`, `N=64`)** | **`91.3%`** | **`89.1%`** | **`90.8%`** | **`99.5%`** | `0.50` (`0.0e+00`) | **`652.9×`** *(mirror seeds!)* |
+| Fair Ablation: `FlatTau` (no morphogen $\tau(c)$ slope) | `50.0%` | `50.0%` | `50.0%` | `100.0%` | `0.00` | `1.0×` |
+| Fair Ablation: `System-1` Open-Loop (no silent critique) | `49.8%` | `49.8%` | `49.5%` | `99.5%` | `0.00` | `652.9×` |
+| **Zero-Retrain Width Scaling (`N = 32 → 64 → 128`, frozen `512 B` DNA)** | **`83.8 → 92.4 → 98.4%`** | **`82.4 → 90.8 → 98.4%`** | **`80.2 → 93.7 → 97.9%`** | `100.0%` | `u_think ≡ 0.0` | `652.9×` |
+
+> **Spontaneous Mirror-Image Symmetry Breaking (Zero Sign Prior Proof)**: Across independent evolutionary seeds initialized symmetrically at `mu = 0.0`, `seed=101` spontaneously evolved **slow-left → fast-right** (`c=0: 13,333 ms → c=1: 20 ms`), while `seed=202` and `seed=303` spontaneously evolved the exact mirror image **fast-left → slow-right** (`c=0: 20 ms → c=1: 13,333 ms`) — all 3/3 achieving `88–94%` (`98.4%` at `N=128`) and `98.4–100%` open-set OOD silence via pure Rao-Ballard predictive surprise (zero RBF).
+
+---
+
 ## 10-Minute Quickstart & Bit-Exact Verification
 
 ```bash
@@ -114,7 +130,9 @@ python3 demos/02_voice_embodied_puppy/run_voice_puppy.py
 | [`demos/01_unified_bridge/`](demos/01_unified_bridge/) | **Demo 01**: Stage-2 unified cognitive + motor bridge (`288/288` FP64 bit-exact, 1–4-hop silent planning, 2-limb self-healing, H3 scaling) |
 | [`demos/02_voice_embodied_puppy/`](demos/02_voice_embodied_puppy/) | **Demo 02**: Zero-text real `16 kHz` Mandarin voice & brass-bell 2-hop 3D MuJoCo puppy (real-audio MP4/GIF, Fig 2) |
 | [`demos/03_visual_reading_simulator/`](demos/03_visual_reading_simulator/) | **Demo 03 (C5 Proof)**: Zero-OCR `0 dB` silent-room 3D flashcard reading (`坐`/`跑`/`跳`/`猫`) via silent subvocalization (PiP MP4/GIF, Fig 3) |
-| [`demos/04_stage25_evolved_mirror/`](demos/04_stage25_evolved_mirror/) | **Demo 04 (Stage-2.5 Blade #1)**: Pure zero-crutch evolved `160 B` local cell replaces hand-written NLMS (`3/3` beat NLMS; zero-NLMS 3D reading, Fig 4) |
+| [`core/stream_block.hpp`](core/stream_block.hpp) | **Stage-3A universal stackable isomorphic `StreamBlock`** (`512 B` DNA, continuous morphogen $\tau(c)$, facilitating SST shunting, local PV competition, Rao-Ballard predictive coding via evolved `160 B` SiLU cell; zero RBF / zero octant hash / zero NLMS) |
+| [`demos/04_stage25_evolved_mirror/`](demos/04_stage25_evolved_mirror/) | **Demo 04 (Stage-2.5 Blade #1)**: Pure zero-crutch evolved `160 B` local cell & single `1,452 B` zero-NLMS phylogenetic genome beating NLMS on real 3D reading (Fig 4) |
+| [`demos/05_stage3a_isomorphic_streamblock/`](demos/05_stage3a_isomorphic_streamblock/) | **Demo 05 (Stage-3A)**: Universal isomorphic `StreamBlock` (`512 B` DNA, `91.3% / 89.1% / 90.8%` across 96 rotated 24D worlds, `98.4%` zero-retrain at `N=128`, spontaneous mirror-image `652.9×` $\tau(c)$ gradient, Fig 5) |
 | [`audit/verify.py`](audit/verify.py) | Standalone C++17 FP64 bit-exact auditor & SHA-256 manifest checker |
 | [`paper/streamdna_tech_report.pdf`](paper/streamdna_tech_report.pdf) | **Compiled arXiv-style Technical Report PDF** ([LaTeX source](paper/streamdna_tech_report.tex)) |
 | [`CONJECTURE.md`](CONJECTURE.md) | Formal H1–H4 propositions & hard falsification criteria |

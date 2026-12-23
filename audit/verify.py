@@ -198,6 +198,26 @@ def main() -> int:
             f"(mean={100*j3['read_mean']:.1f}% > NLMS 81.2%) vs Sys1=0.0% | max|u_think|=0.0e+00"
         )
 
+    # 6d. Verify Demo 05 (Stage-3A: Universal Isomorphic StreamBlock, 512 B DNA, Zero RBF/Hash/SlowIsoSheet/NLMS)
+    res5 = ROOT / "results" / "05_stage3a_isomorphic_streamblock"
+    if (res5 / "summary.json").exists():
+        s5 = json.loads((res5 / "summary.json").read_text(encoding="utf-8"))
+        for sd in s5["evo_seeds"]:
+            assert (res5 / f"champ_s3a_isomorphic_seed{sd}.bin").stat().st_size == 512
+            assert (res5 / f"champ_s3a_flattau_seed{sd}.bin").stat().st_size == 512
+        mi, mf, ms = s5["mean_isomorphic"], s5["mean_flattau"], s5["mean_system1"]
+        assert mi["acc_3s"] >= 0.80 and mi["acc_45s"] >= 0.75 and mi["acc_unseen_comp"] >= 0.75
+        assert mi["ood_silence"] >= 0.95 and mi["max_silent_u"] == 0.0 and mi["tau_ratio"] >= 5.0
+        assert mi["acc_3s"] - mf["acc_3s"] >= 0.20 and mi["acc_3s"] - ms["acc_3s"] >= 0.30
+        ws = s5["width_scaling_frozen_dna"]
+        assert ws["128"]["acc_3s"] > ws["64"]["acc_3s"] > ws["32"]["acc_3s"]
+        print(
+            f"[AUDIT] Demo 05 Stage-3A    : 3x512B Isomorphic StreamBlock | 3.0s={100*mi['acc_3s']:.1f}% "
+            f"4.5s={100*mi['acc_45s']:.1f}% Comp={100*mi['acc_unseen_comp']:.1f}% OOD={100*mi['ood_silence']:.1f}% "
+            f"(vs FlatTau={100*mf['acc_3s']:.1f}%, Sys1={100*ms['acc_3s']:.1f}%) | tau={mi['tau_ratio']:.1f}x "
+            f"| N=32->128: {100*ws['32']['acc_3s']:.1f}->{100*ws['128']['acc_3s']:.1f}% | u_think=0.0e+00"
+        )
+
     # 7. Verify pure-PyTorch minimal reference & compiled Technical Report PDF if present
     min_py = ROOT / "streamdna_minimal.py"
     if min_py.exists():
