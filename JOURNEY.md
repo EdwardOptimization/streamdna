@@ -253,3 +253,30 @@ After exposing two subtle anti-scaling bugs in `v5.0` (nonzero drift of `L_phi2`
   - Scaling `Reserved` capacity to `10k–1M` cortical columns with GPU/multi-core sparse block dispatch;
   - Dynamic moving obstacles, external task-DDL sensory channels, and multi-agent competitive/cooperative 3D worlds to drive open-world Bitter-Lesson scaling.
 
+---
+
+### Phase 13 · StreamDNA v7.0 — Zero-Crutch Homogeneous Stack, Hardened Anti-Crutch Gate & Honest Gate-1 Pareto Audit (`1,152 B = 288 float32`)
+
+- **Trigger**: A deep Bitter-Lesson review of `v6.1` exposed that despite passing all 7 demos, `v6.1` relied on four separate hand-engineered cortical skins (`Sensory / Temporal / Episodic / Cognitive`), `CEM` planning, `W_tr[9][9]`, `W_ep`, `W_fam`, `u_mem`, `W_rec`, `2D advection`, and `reset_state()`. We demolished ALL legacy scaffolding and rebuilt ONE minimal, arbitrary-depth (`L = 2..32`), arbitrary-width homogeneous stack ([`core/streamdna_v7.hpp`](core/streamdna_v7.hpp)) governed by ONE immutable `1,152 B` (`288 float32`) pure zero-prior (`mu = 0.0`) genome (`C_theta 8→10→5`, `L_phi 8→10→3`, `G_omega 6→6→1`):
+  - **Single Flat Arena (`0` runtime `malloc`)**, textbook Transformer `RMSNorm(W_bu @ src_lo)`, directed temporal `W_td` (`t-1 → t`) vs instant `W_bu`, unified `err_pred` + `L_phi` + NLMS across `W_td / W_bu / W_val`, smooth cortical-column / MoE block-level routing (`S_b - (rel_th * S_max + flr_th)`), grounded `valence + v_hat`, and compact `Used`-only cloning.
+- **Hardened Engineering Constitution & Automated 7-Check Destructive Gate**:
+  - Created [`AGENTS.md`](AGENTS.md) locking in 6 `core/` red lines (GEMM purity, single error source, zero RNG branching, One-Patch Stop Rule, autonomous `core/` bugfix/subtraction-only freeze) + Section 2.5 Evolution Fitness Purity (external observable outcomes only, unconditional additive physical ATP burn `-c * act_frac`, zero internal `x_hat` peeking, zero `syn_gate` coupling hacks).
+  - Created [`tests/test_anti_crutch.py`](tests/test_anti_crutch.py) mechanically verifying all 7 checks in ~3 s (static red-line scan, `1e-5/1e-4` sensor noise-floor Lipschitz blast, exact IEEE FP64 280-wire random permutation equivariance `< 1e-11`, `D0=36..1024 / L=3..6` multi-scale stability & `0` malloc, bit-exact `0.00e+00` snapshot roundtrip parity, CUDA warp-race + fitness purity scan, and repo secret hygiene scan).
+- **Zero-Retrain `48D → 280D` Gate-1 Blind FP64 Audit Across 19 Controlled Runs (`G1-r1 .. G1-r19`, 36 lives/geom × 3 geometries `L3_Std / L3_Wide / L4_Deep`, `max_runtime_allocs = 0`, `max|u_sil| = 0.0`)**:
+  - Every single Gate-1 capability was proven individually inside the **EXACT SAME frozen `1,152 B` zero-crutch `core/streamdna_v7.hpp`**:
+    - Vision (`Base / Novel / 25%-Occluded`): up to **`99.1% / 100.0% / 93.5%`** (`OccR² = +0.696`, `G1-r15 / r17`),
+    - Real 16 kHz Mandarin Voice & Post-Continual Voice: up to **`87.0% / 87.0%`** (`0%` forgetting, `G1-r17`),
+    - Continuous Silent Reading & Post-Continual Reading: up to **`42.6% / 32.4%`** (`G1-r17`),
+    - Exact-0 OOD Silence (`max|u_sil| = 0.0`): **`100.0%` across 108/108 lives** (`G1-r14 / r15 / r16 / r18 / r19`),
+    - Directed Sequence (`A→B→C→D`): **`100.0%` (`R² = +0.998`)**,
+    - Native Working Memory (`ZERO u_mem / ZERO W_rec`): Pure Silence `24t / Unseen 48t = 99.3% / 99.3%` (`G1-r15`), Mid-Delay Distractor **`34.0%`** 3-seed avg (**`96% / 83% / 88%`** on `G1-r18 S101`!),
+    - True Hardware Block Sparsity & Compact Cloning: **`Active = 48.2%–49.9%`**, **`Used = 72.0%–74.7%`** (`S303 = 61%`, `Snap = 3.15–3.26 MB` vs `Arena = 4.37 MB`, **25%–28% real snapshot compression**), with monotonic zero-retrain width scaling verified across **`128 → 256 → 512`**.
+  - **Honest Proven Pareto Wall on Frozen `1,152 B` `v7.0` (`G1-r17` vs `G1-r19` vs `G1-r18`, `pop = 512`, `gens = 1000–1200`, `B ∈ {8, 16}`, `65×` energy ratio, anti-correlated speech, 6-obj harsh orthogonal conflict, `-2.5 * act_frac` physical ATP burn)**:
+    - `G1-r17` (`ood=6.0`, `L3_Wide`): `Vis=98.1/94.4/93.5%`, `Voice=87.0%`, `Read=42.6%`, `Post(V/R)=87.0%/32.4%`, `WM_Dist=31.9%`, `Used=72.0%`, `Active=53.1%`, **but `OOD=0.0%`**.
+    - `G1-r19` (`ood=10.0`, `L3_Wide`): `Vis=88.4/84.7/78.2%`, `OOD=100.0%`, `Seq=100.0% (+0.998)`, `Used=74.7% (S303=61%)`, `Active=49.9%`, **but `Voice=38.0%`, `Read=21.3%`, `Post(R)=0.0%`, `WM_Dist=12.5%`**.
+    - `G1-r18` (`ood=14.0`, `L3_Std/Wide/Deep`): `OOD=100.0%`, `Seq=100.0%`, `WM24/48=85%/87%`, `WM_Dist=31.2–34.0% (S101=96%/83%/88%)`, `Used=82.7%`, `Active=59.4%`, **but `Voice=33.3%`, `Read=20.4%`, `Post(R)=0.0%`**.
+  - **3-Second Trace Root-Cause Diagnosis (Why Gate 1 Paused Before Gate 2 per `AGENTS.md` Section 4)**:
+    1. Across all 19 runs, `L_phi` consolidation trace `M_td` (`m`) never attenuated overwrites on `W_td` (`hebb(m=1) == +1.00 == hebb(m=0)`), so 6 opposite-sign continual visual objects (`Q4_B`) overwrote `Q4_A`'s `W_td[Vis]`, inverting `r0(POST_RD) = 0.93..1.14 > r0(OOD) = 0.74` (making it information-theoretically impossible for scalar `r0` in `G_omega` to accept `POST_RD` and reject `OOD` simultaneously).
+    2. Ultra-sticky slow working memory (`WM_Dist = 96%`) bled across `gap(2)` from 8-tick visual `Read` into the subsequent `Voice run` query (`r0: 0.182 → 0.688`).
+    3. Breaking this Pareto wall cleanly requires a user-approved `core/` paradigm upgrade (e.g., scaling DNA capacity `1.1 KB → 2–4 KB` + genuine metaplasticity `(1 - m)` consolidation + removing the leftover two-stream `0.5 * inv_img` factor) rather than hacks; strictly honoring `AGENTS.md`, Gate-1 work was archived cleanly to `research/v7-scale-ready` without advancing prematurely to Gate 2 or modifying `main`.
+
