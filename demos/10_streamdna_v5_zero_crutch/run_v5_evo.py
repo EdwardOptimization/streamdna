@@ -63,8 +63,8 @@ def eval_pop(lib: ctypes.CDLL, pop: np.ndarray, gseed: int) -> tuple[np.ndarray,
     return fits.mean(axis=1), mets.mean(axis=1)
 
 
-def load_lphi2() -> np.ndarray:
-    p = OUT_DIR / "champ_lphi2_224b_seed303.bin"
+def load_lphi2(seed: int) -> np.ndarray:
+    p = OUT_DIR / f"champ_lphi2_224b_seed{seed}.bin"
     arr = np.fromfile(p, dtype=np.float32)
     assert arr.shape == (56,), f"Expected 56 floats in {p}, got {arr.shape}"
     return arr.copy()
@@ -167,10 +167,10 @@ def evolve_seed(lib: ctypes.CDLL, seed: int, lphi2: np.ndarray) -> np.ndarray:
 def main() -> None:
     t0 = time.time()
     lib = compile_cuda()
-    lphi2 = load_lphi2()
     for sd in SEEDS:
+        lphi2 = load_lphi2(sd)
         evolve_seed(lib, sd, lphi2)
-    print(f"\n[ALL 3 STREAMDNA v5.0 SEEDS COMPLETE in {time.time()-t0:.1f}s]", flush=True)
+    print(f"\n[ALL 3 STREAMDNA v5.1 SEEDS COMPLETE in {time.time()-t0:.1f}s]", flush=True)
 
 
 if __name__ == "__main__":

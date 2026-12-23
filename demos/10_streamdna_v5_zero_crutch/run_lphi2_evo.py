@@ -104,7 +104,7 @@ def evolve_seed(lib: ctypes.CDLL, seed: int) -> np.ndarray:
             m = mets[bi]
             print(
                 f"  [Lphi2 S{seed} g={g:03d} {time.time()-t0:4.1f}s] fit={fits[bi]:+5.2f} (ctr={fits[0]:+5.2f}) | "
-                f"Clean={m[0]:+.2f} Spike={m[1]:+.2f} RetA={m[2]:+.2f} FrshC={m[3]:+.2f} PC={m[4]:+.2f} | m_sep={m[5]:+.2f}",
+                f"Clean={m[0]:+.2f} Spike={m[1]:+.2f} RetA={m[2]:+.2f} FrshC={m[3]:+.2f} Lng400={m[4]:+.2f} | m_sep={m[5]:+.2f}",
                 flush=True,
             )
 
@@ -115,7 +115,7 @@ def evolve_seed(lib: ctypes.CDLL, seed: int) -> np.ndarray:
     m = mc[wi]
     print(
         f"  [DONE Lphi2 S{seed}] fresh={fc[wi]:+.2f} | Clean={m[0]:+.3f} Spike={m[1]:+.3f} "
-        f"RetA={m[2]:+.3f} FrshC={m[3]:+.3f} PC={m[4]:+.3f} | m_sep={m[5]:+.3f}",
+        f"RetA={m[2]:+.3f} FrshC={m[3]:+.3f} Lng400={m[4]:+.3f} | m_sep={m[5]:+.3f}",
         flush=True,
     )
     out = OUT_DIR / f"champ_lphi2_224b_seed{seed}.bin"

@@ -197,18 +197,21 @@ __global__ void eval_v5_kernel(
   }
 
   // Phase 5: Childhood Play in Safe Random Obstacle Nursery (ZERO canyon seen!)
-  // Unknown random 2x2 orthogonal continuous muscle rotation per blind life!
+  // Unknown random 2x2 orthogonal continuous muscle rotation + generic physical L/R asymmetry
+  // & ground-slippage jitter per blind life (ZERO MuJoCo during evolution!)
   float ang = 6.2831853f * rng.uniform();
   float cq = cosf(ang), sq = sinf(ang);
   float sc_spd = 0.85f + 0.30f * rng.uniform();
+  float asym_L = 0.85f + 0.30f * rng.uniform();
+  float asym_R = 0.72f + 0.35f * rng.uniform();
   auto u_to_phys = [&](const Real u[SD_UDIM], float &vfwd, float &vyaw) {
     float m0 = cq * u[0] - sq * u[1];
     float m1 = sq * u[0] + cq * u[1];
     vfwd = 0.16f * sc_spd * (0.55f + 0.45f * m0);
-    vyaw = 0.40f * m1;
+    vyaw = 0.38f * (m1 >= 0.0f ? asym_L * m1 : asym_R * m1);
   };
   Real vt[SD_FLOW_H * SD_FLOW_W * SD_FLOW_C], vtp1[SD_FLOW_H * SD_FLOW_W * SD_FLOW_C];
-  for (int ep = 0; ep < 32; ep++) {
+  for (int ep = 0; ep < 36; ep++) {
     EnvHaz nhaz[2] = {
       {0.4f + 1.0f * rng.uniform(), -0.5f + 1.0f * rng.uniform(), 0.22f},
       {0.4f + 1.0f * rng.uniform(), -0.5f + 1.0f * rng.uniform(), 0.22f},
@@ -219,7 +222,9 @@ __global__ void eval_v5_kernel(
       render_ego_view(px, py, pyaw, gx, gy, nhaz, 2, 0.80f, vt);
       Real u[SD_UDIM] = {sd_clamp(0.75f * rng.normal(), -1.0f, 1.0f), sd_clamp(0.75f * rng.normal(), -1.0f, 1.0f)};
       float vf, vw; u_to_phys(u, vf, vw);
-      px += cosf(pyaw) * vf; py += sinf(pyaw) * vf; pyaw += vw;
+      px += cosf(pyaw) * vf + 0.015f * rng.normal();
+      py += sinf(pyaw) * vf + 0.015f * rng.normal();
+      pyaw += vw + 0.03f * rng.normal();
       render_ego_view(px, py, pyaw, gx, gy, nhaz, 2, 0.80f, vtp1);
       const Real *sp = &vtp1[(SD_SELF_R * SD_FLOW_W + SD_SELF_C) * SD_FLOW_C];
       org.learn_sensory_flow(dna, vt, u, vtp1, -2.5f * sp[0], 2.0f * sp[1]);
@@ -379,9 +384,11 @@ __global__ void eval_v5_kernel(
     for (int st = 0; st < 28; st++) {
       render_ego_view(px, py, pyaw, 1.65f, 0.0f, chaz, 2, 0.66f, vt);
       Real u[SD_UDIM], mut = 0;
-      org.dream_continuous(dna, vt, 4, rng, u, mut, true);
+      org.dream_continuous<20, 3, 2>(dna, vt, 4, rng, u, mut, true);
       float vf, vw; u_to_phys(u, vf, vw);
-      px += cosf(pyaw) * vf; py += sinf(pyaw) * vf; pyaw += vw;
+      px += cosf(pyaw) * vf + 0.025f * rng.normal();
+      py += sinf(pyaw) * vf + 0.025f * rng.normal();
+      pyaw += vw + 0.045f * rng.normal();
       float dh = fminf(0.66f - py, 0.66f + py);
       for (int j = 0; j < 2; j++) dh = fminf(dh, hypotf(px - chaz[j].x, py - chaz[j].y) - chaz[j].r);
       if (dh < 0.0f) break;

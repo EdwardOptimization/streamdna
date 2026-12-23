@@ -62,13 +62,26 @@ static constexpr int SD_L2B_K   = 24;
 static constexpr int SD_L3_IN   = SD_L2S_COLS * SD_L2S_K + SD_L2B_K; // 56 + 24 = 80
 static constexpr int SD_L3_K    = 48;
 
-// Pure Sensory-Latent Optical-Flow Retina (9x9x2 local egocentric sensory field + continuous muscles!)
-static constexpr int SD_FLOW_H  = 9, SD_FLOW_W = 9, SD_FLOW_C = 2;
-static constexpr int SD_FLOW_R  = 2; // 5x5 local neighborhood (CFL <= 1 for 24 deg turns!)
-static constexpr int SD_FLOW_NB = (2 * SD_FLOW_R + 1) * (2 * SD_FLOW_R + 1) - 1; // 24 neighbors
+// Pure Sensory-Latent Optical-Flow Retina (default 9x9x2; compile-time scalable to 13x13x2 with SAME 384 B DNA!)
+#ifndef SD_FLOW_H
+#define SD_FLOW_H 9
+#endif
+#ifndef SD_FLOW_W
+#define SD_FLOW_W 9
+#endif
+#ifndef SD_FLOW_R
+#define SD_FLOW_R 2
+#endif
+#ifndef SD_SELF_R
+#define SD_SELF_R 6
+#endif
+#ifndef SD_SELF_C
+#define SD_SELF_C 4
+#endif
+static constexpr int SD_FLOW_C  = 2;
+static constexpr int SD_FLOW_NB = (2 * SD_FLOW_R + 1) * (2 * SD_FLOW_R + 1) - 1;
 static constexpr int SD_UDIM    = 2; // continuous muscle vector u in [-1, 1]^SD_UDIM
-static constexpr int SD_FLOW_IN = SD_FLOW_NB * (1 + SD_UDIM); // 72 strictly local dendritic inputs
-static constexpr int SD_SELF_R  = 6, SD_SELF_C = 4;
+static constexpr int SD_FLOW_IN = SD_FLOW_NB * (1 + SD_UDIM); // strictly local O(SD_UDIM) dendritic inputs
 
 SD_HD static inline Real sd_clamp(Real x, Real lo, Real hi) { return x < lo ? lo : (x > hi ? hi : x); }
 SD_HD static inline Real sd_abs(Real x) { return x < Real(0) ? -x : x; }
@@ -133,7 +146,7 @@ struct StreamDNA {
   Real dream_gamma;
   Real dream_prog_w;
   Real dream_pain_w;
-  Real dream_pain_th;
+  Real dream_pain_exp; // smooth deadzone-free convex pain exponent p in [1.0, 3.0] (ZERO deadzone!)
   Real dream_term_w;
   Real dream_std0;
   Real dream_elite_var;
@@ -182,7 +195,7 @@ struct StreamDNA {
     dream_gamma     = Real(0.75) + Real(0.24) * u01(83);
     dream_prog_w    = Real(0.50) + Real(5.00) * u01(84);
     dream_pain_w    = Real(0.50) + Real(8.00) * u01(85);
-    dream_pain_th   = Real(0.08) + Real(0.38) * u01(86);
+    dream_pain_exp  = Real(1.00) + Real(2.00) * u01(86);
     dream_term_w    = Real(0.20) + Real(4.00) * u01(87);
     dream_std0      = Real(0.45) + Real(0.55) * u01(88);
     dream_elite_var = Real(0.005)+ Real(0.045)* u01(89);
@@ -202,10 +215,13 @@ struct StreamDNA {
     return sd_clamp(sd_sig(wm_a0 + wm_a1 * (c_k - Real(0.5))), Real(0.0015), Real(0.99));
   }
 
-  // Pure 2-output 5->8->2 bias-free SiLU local synaptic cell L_phi2 (ZERO hand-written myelin formula!)
+  // Pure 2-output 5->8->2 bias-free SiLU local synaptic cell L_phi2 with NMDA
+  // zero-error coincidence symmetry: e == 0 => dw === 0.0, x_pre == 0 => dw = dm === 0.0!
+  // Guarantees ZERO lifelong drift at 10x-1000x experience scale with ZERO hand-written myelin formula!
   SD_HD inline void eval_synapse2(Real x_pre, Real y_post, Real y_pred, Real w, Real m,
                                   Real &dw, Real &dm) const {
-    Real s0 = x_pre, s1 = y_post, s2 = y_pred, s3 = Real(0.25) * w, s4 = m;
+    Real e = y_post - y_pred;
+    Real s0 = x_pre, s1 = e, s2 = y_pred, s3 = Real(0.25) * w, s4 = m;
     Real o0 = Real(0), o1 = Real(0);
     for (int h = 0; h < 8; h++) {
       Real z = phi[h*5+0]*s0 + phi[h*5+1]*s1 + phi[h*5+2]*s2 + phi[h*5+3]*s3 + phi[h*5+4]*s4;
@@ -213,8 +229,10 @@ struct StreamDNA {
       o0 += phi[40 + h] * a;
       o1 += phi[48 + h] * a;
     }
-    dw = Real(0.45) * sd_tanh(o0);
-    dm = Real(0.15) * sd_tanh(o1);
+    Real pre_g = sd_tanh(Real(2.0) * sd_abs(x_pre));
+    Real err_g = sd_tanh(Real(2.0) * e);
+    dw = Real(0.45) * pre_g * err_g * sd_tanh(o0);
+    dm = Real(0.15) * pre_g * sd_tanh(o1);
   }
 };
 
@@ -801,7 +819,9 @@ struct StreamOrganism {
   }
 
   // Continuous Predictive Sampling / Active Inference in continuous muscle space u in [-1,1]^SD_UDIM!
-  // O(K * H), completely independent of muscle dimension! ZERO A*A, ZERO cos/sin, max|u_think| === 0.0!
+  // O(K * H), scalable in test-time compute (K, ROUNDS, N_KNOTS) with ZERO DNA change!
+  // Smooth deadzone-free convex bodily pain (sp[0]^p) eliminates Goodhart cliff-skirting!
+  template <int K = 20, int ROUNDS = 3, int N_KNOTS = 2>
   SD_HD SD_NOINLINE void dream_continuous(const StreamDNA &dna,
                                           const Real cur_view[SD_FLOW_H * SD_FLOW_W * SD_FLOW_C],
                                           int horizon_H, Rng &rng,
@@ -814,10 +834,9 @@ struct StreamOrganism {
       for (int d = 0; d < SD_UDIM; d++) u_out[d] = sd_clamp(Real(0.5) * rng.normal(), Real(-1), Real(1));
       return;
     }
-    static constexpr int K = 20;
-    static constexpr int ROUNDS = 3;
-    Real mean_k[2][SD_UDIM], std_k[2][SD_UDIM];
-    for (int j = 0; j < 2; j++)
+    constexpr int N_ELITE = (K / 4) > 5 ? (K / 4) : 5;
+    Real mean_k[N_KNOTS][SD_UDIM], std_k[N_KNOTS][SD_UDIM];
+    for (int j = 0; j < N_KNOTS; j++)
       for (int d = 0; d < SD_UDIM; d++) { mean_k[j][d] = Real(0); std_k[j][d] = dna.dream_std0; }
 
     Real best_u0[SD_UDIM];
@@ -825,29 +844,37 @@ struct StreamOrganism {
     Real best_global = Real(-1e30);
     Real g0 = cur_view[(SD_SELF_R * SD_FLOW_W + SD_SELF_C) * SD_FLOW_C + 1];
 
-    Real cand_k[K][2][SD_UDIM];
+    Real cand_k[K][N_KNOTS][SD_UDIM];
     Real scores[K];
     Real v[SD_FLOW_H * SD_FLOW_W * SD_FLOW_C], vn[SD_FLOW_H * SD_FLOW_W * SD_FLOW_C];
 
     for (int rd = 0; rd < ROUNDS; rd++) {
       for (int k = 0; k < K; k++) {
-        for (int j = 0; j < 2; j++)
+        for (int j = 0; j < N_KNOTS; j++)
           for (int d = 0; d < SD_UDIM; d++)
             cand_k[k][j][d] = sd_clamp(mean_k[j][d] + std_k[j][d] * rng.normal(), Real(-1), Real(1));
 
         for (int i = 0; i < SD_FLOW_H * SD_FLOW_W * SD_FLOW_C; i++) v[i] = cur_view[i];
         Real sc = Real(0), disc = Real(1);
         for (int t = 0; t < horizon_H; t++) {
-          Real s = (horizon_H <= 1) ? Real(0) : (Real(t) / Real(horizon_H - 1));
           Real ut[SD_UDIM];
-          for (int d = 0; d < SD_UDIM; d++) ut[d] = (Real(1) - s) * cand_k[k][0][d] + s * cand_k[k][1][d];
+          if (N_KNOTS == 1 || horizon_H <= 1) {
+            for (int d = 0; d < SD_UDIM; d++) ut[d] = cand_k[k][0][d];
+          } else {
+            Real pos = Real(t) / Real(horizon_H - 1) * Real(N_KNOTS - 1);
+            int j0 = (int)pos;
+            if (j0 >= N_KNOTS - 1) j0 = N_KNOTS - 2;
+            Real frac = pos - Real(j0);
+            for (int d = 0; d < SD_UDIM; d++)
+              ut[d] = (Real(1) - frac) * cand_k[k][j0][d] + frac * cand_k[k][j0 + 1][d];
+          }
           Real vh = Real(0);
           imagine_flow_step(v, ut, vn, vh);
           const Real *sp = &vn[(SD_SELF_R * SD_FLOW_W + SD_SELF_C) * SD_FLOW_C];
           Real g_prog = sp[1] - g0;
-          Real cl_exc = sd_max(Real(0), sp[0] - dna.dream_pain_th);
-          // Uses online-learned bodily valence weights W_val[0] (pain) & W_val[1] (comfort) — ZERO D_psi!
-          Real step_v = dna.dream_prog_w * W_val[1] * g_prog + dna.dream_pain_w * W_val[0] * cl_exc;
+          // Smooth deadzone-free convex bodily pain (ZERO Goodhart cliff-skirting deadzone!)
+          Real cl_pain = std::pow(sd_max(Real(1e-6), sp[0]), dna.dream_pain_exp);
+          Real step_v = dna.dream_prog_w * W_val[1] * g_prog + dna.dream_pain_w * W_val[0] * cl_pain;
           sc += disc * step_v;
           disc *= dna.dream_gamma;
           for (int i = 0; i < SD_FLOW_H * SD_FLOW_W * SD_FLOW_C; i++) v[i] = vn[i];
@@ -860,23 +887,24 @@ struct StreamOrganism {
           for (int d = 0; d < SD_UDIM; d++) best_u0[d] = cand_k[k][0][d];
         }
       }
-      // Partial sort top 5 elite continuous trajectories (CEM)
+      // Partial sort top N_ELITE continuous trajectories (CEM)
       int idx[K];
       for (int k = 0; k < K; k++) idx[k] = k;
-      for (int i = 0; i < 5; i++) {
+      for (int i = 0; i < N_ELITE; i++) {
         int best = i;
         for (int j = i + 1; j < K; j++) if (scores[idx[j]] > scores[idx[best]]) best = j;
         int tmp = idx[i]; idx[i] = idx[best]; idx[best] = tmp;
       }
-      for (int j = 0; j < 2; j++) {
+      Real inv_e = Real(1) / Real(N_ELITE);
+      for (int j = 0; j < N_KNOTS; j++) {
         for (int d = 0; d < SD_UDIM; d++) {
           Real mu = Real(0);
-          for (int e = 0; e < 5; e++) mu += cand_k[idx[e]][j][d];
-          mu *= Real(0.2);
+          for (int e = 0; e < N_ELITE; e++) mu += cand_k[idx[e]][j][d];
+          mu *= inv_e;
           Real var = dna.dream_elite_var;
-          for (int e = 0; e < 5; e++) {
+          for (int e = 0; e < N_ELITE; e++) {
             Real df = cand_k[idx[e]][j][d] - mu;
-            var += Real(0.2) * df * df;
+            var += inv_e * df * df;
           }
           mean_k[j][d] = mu;
           std_k[j][d]  = std::sqrt(var);

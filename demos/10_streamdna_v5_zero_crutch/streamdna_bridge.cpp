@@ -90,7 +90,18 @@ void sdv5_dream_continuous(void *ptr, const double *cur_view, int horizon_H,
                            double *u_out, int use_wm) {
   auto *c = reinterpret_cast<SDv5Context *>(ptr);
   Real mut = 0.0;
-  c->org.dream_continuous(c->dna, cur_view, horizon_H, c->rng, u_out, mut, use_wm != 0);
+  c->org.dream_continuous<16, 2, 2>(c->dna, cur_view, horizon_H, c->rng, u_out, mut, use_wm != 0);
+  if (mut > c->max_u_think) c->max_u_think = mut;
+}
+
+void sdv5_dream_continuous_scaled(void *ptr, const double *cur_view, int horizon_H,
+                                  int tier, double *u_out, int use_wm) {
+  auto *c = reinterpret_cast<SDv5Context *>(ptr);
+  Real mut = 0.0;
+  if (tier <= 0)      c->org.dream_continuous<16, 2, 2>(c->dna, cur_view, horizon_H, c->rng, u_out, mut, use_wm != 0);
+  else if (tier == 1) c->org.dream_continuous<32, 3, 2>(c->dna, cur_view, horizon_H, c->rng, u_out, mut, use_wm != 0);
+  else if (tier == 2) c->org.dream_continuous<64, 4, 2>(c->dna, cur_view, horizon_H, c->rng, u_out, mut, use_wm != 0);
+  else                c->org.dream_continuous<128, 4, 2>(c->dna, cur_view, horizon_H, c->rng, u_out, mut, use_wm != 0);
   if (mut > c->max_u_think) c->max_u_think = mut;
 }
 

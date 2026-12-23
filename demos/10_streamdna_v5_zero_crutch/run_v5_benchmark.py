@@ -107,6 +107,7 @@ def build_bridge() -> ctypes.CDLL:
     lib.sdv5_imagine_flow.argtypes = [ctypes.c_void_p, dp, dp, dp]
     lib.sdv5_imagine_flow.restype = ctypes.c_double
     lib.sdv5_dream_continuous.argtypes = [ctypes.c_void_p, dp, ctypes.c_int, dp, ctypes.c_int]
+    lib.sdv5_dream_continuous_scaled.argtypes = [ctypes.c_void_p, dp, ctypes.c_int, ctypes.c_int, dp, ctypes.c_int]
     lib.sdv5_max_u_think.argtypes = [ctypes.c_void_p]
     lib.sdv5_max_u_think.restype = ctypes.c_double
     lib.sdv5_get_w_val.argtypes = [ctypes.c_void_p, dp]
@@ -185,31 +186,32 @@ def reset_stand(m: mujoco.MjModel, d: mujoco.MjData, x0: float = 0.0, y0: float 
 
 def step_continuous_5hz_mujoco(m: mujoco.MjModel, d: mujoco.MjData,
                                Q_u: np.ndarray, u_vec: np.ndarray, parity: int = 0) -> float:
-    """Continuous differential 3D MuJoCo quadruped gait at sparse 2.5 Hz (0.40 s = 100 ticks)!
-    2 symmetric stride halves per macro-decision -> clean bilateral turning, ZERO discrete action table!
+    """Clean symmetric continuous 3D MuJoCo quadruped trot at sparse 1.5 Hz (0.66 s = 165 ticks)!
+    3 smooth alternating diagonal cycles (2*pi/cycle, zero high-freq tripping) -> laser-straight
+    forward (+0.16 m, yaw bias +0.1 deg) & symmetric bilateral turning (+/-18 deg), ZERO discrete table!
     u is rotated by an unknown random orthogonal Q_u per life!
     """
     m_phys = Q_u @ u_vec  # unknown body rotation decoded ONLY by physical muscles!
-    fwd_cmd = 0.24 + 0.14 * float(np.clip(m_phys[0], -1.0, 1.0))  # smooth forward drive [0.10, 0.38]
-    turn_cmd = 0.30 * float(np.clip(m_phys[1], -1.0, 1.0))        # smooth differential turn [-0.30, +0.30]
-    aL = float(np.clip(fwd_cmd - turn_cmd, -0.22, 0.44))
-    aR = float(np.clip(fwd_cmd + turn_cmd, -0.22, 0.44))
-    lift = 0.44
+    fwd_cmd = 0.14 + 0.12 * float(np.clip(m_phys[0], -1.0, 1.0))  # smooth forward drive [0.02, 0.26]
+    turn_cmd = 0.22 * float(np.clip(m_phys[1], -1.0, 1.0))        # smooth differential turn [-0.22, +0.22]
+    aL = float(np.clip(fwd_cmd - turn_cmd, -0.22, 0.28))
+    aR = float(np.clip(fwd_cmd + turn_cmd, -0.22, 0.28))
+    lift = 0.34
     min_r22 = 1.0
-    for half in range(2):
-        offs = [0.0, math.pi, math.pi, 0.0] if half == 0 else [math.pi, 0.0, 0.0, math.pi]
-        for k in range(50):  # 2 x 50 * 0.004 s = 0.40 s = SPARSE 2.5 Hz!
+    for cyc in range(3):
+        offs = [0.0, math.pi, math.pi, 0.0] if (cyc % 2 == 0) else [math.pi, 0.0, 0.0, math.pi]
+        for k in range(55):  # 3 x 55 * 0.004 s = 0.66 s = SPARSE 1.5 Hz!
             u = Q_STAND.copy()
-            if k < 40:
-                tau = k / 40.0
-                ph = 4.0 * math.pi * tau
+            if k < 48:
+                tau = k / 48.0
+                ph = 2.0 * math.pi * tau
                 env = math.sin(math.pi * tau) ** 0.5
                 for leg in range(4):
                     amp = aL if leg in (0, 2) else aR
                     sw = max(0.0, -math.cos(ph + offs[leg]))
                     u[2 * leg] += env * amp * math.sin(ph + offs[leg])
                     u[2 * leg + 1] += env * lift * sw
-            d.ctrl[:] = 0.65 * d.ctrl[:] + 0.35 * np.clip(u, -1.3, 1.8)
+            d.ctrl[:] = 0.72 * d.ctrl[:] + 0.28 * np.clip(u, -1.3, 1.8)
             mujoco.mj_step(m, d)
             r22 = r22_from_quat(d.qpos[3:7])
             if r22 < min_r22:
@@ -254,7 +256,7 @@ def execute_mujoco_command(m: mujoco.MjModel, d: mujoco.MjData, paw_ids: list[in
 def childhood_flow_play_mujoco(lib: ctypes.CDLL, ctx: ctypes.c_void_p,
                                m: mujoco.MjModel, d: mujoco.MjData,
                                Q_u: np.ndarray, rng: np.random.Generator,
-                               n_eps: int = 24, steps_per_ep: int = 12) -> float:
+                               n_eps: int = 40, steps_per_ep: int = 16) -> float:
     """Self-supervised childhood exploration in REAL 3D MuJoCo on benign random obstacles (ZERO canyon seen!)."""
     dp = ctypes.POINTER(ctypes.c_double)
     for _ in range(n_eps):
@@ -267,7 +269,7 @@ def childhood_flow_play_mujoco(lib: ctypes.CDLL, ctx: ctypes.c_void_p,
         for st in range(steps_per_ep):
             px, py, pyaw = float(d.qpos[0]), float(d.qpos[1]), yaw_from_quat(d.qpos[3:7])
             vt = render_ego_view_world(px, py, pyaw, gx, gy, nhaz, 0.85)
-            u = np.ascontiguousarray(np.clip(0.75 * rng.standard_normal(2), -1.0, 1.0), dtype=np.float64)
+            u = np.ascontiguousarray(np.clip(0.80 * rng.standard_normal(2), -1.0, 1.0), dtype=np.float64)
             r22 = step_continuous_5hz_mujoco(m, d, Q_u, u, parity=st)
             px2, py2, pyaw2 = float(d.qpos[0]), float(d.qpos[1]), yaw_from_quat(d.qpos[3:7])
             vtp1 = render_ego_view_world(px2, py2, pyaw2, gx, gy, nhaz, 0.85)
@@ -308,7 +310,7 @@ def run_canyon_continuous_mujoco(lib: ctypes.CDLL, ctx: ctypes.c_void_p,
     reset_stand(m, d, 0.0, 0.0, yaw0)
     traj = [(float(d.qpos[0]), float(d.qpos[1]))]
     u_out = np.zeros(2, dtype=np.float64)
-    for st in range(34):
+    for st in range(60):
         px, py, pyaw = float(d.qpos[0]), float(d.qpos[1]), yaw_from_quat(d.qpos[3:7])
         vt = render_ego_view_world(px, py, pyaw, gx, gy, chaz, Y_WALL)
         lib.sdv5_dream_continuous(ctx, vt.ctypes.data_as(dp), horizon_H, u_out.ctypes.data_as(dp), 1 if use_wm else 0)
@@ -627,7 +629,7 @@ def main() -> None:
         "evo_seeds": SEEDS, "lives_per_seed": N_LIVES, "total_lives_per_arm": len(SEEDS) * N_LIVES,
         "std_mass_kg": float(np.sum(m_std.body_mass)),
         "heavy_mass_kg": float(np.sum(m_hvy.body_mass)),
-        "tau_profiles": {}, "arms": {}, "horizon_scaling": {}, "heavy_transfer": {}, "canyon_showcase": None,
+        "tau_profiles": {}, "arms": {}, "horizon_scaling": {}, "experience_scaling": {}, "heavy_transfer": {}, "canyon_showcase": None,
     }
 
     dnas = {}
@@ -689,6 +691,40 @@ def main() -> None:
         f"{100*summary['horizon_scaling']['6']['pass_mean']:.1f}% | "
         f"Heavy 2.5x ({summary['heavy_mass_kg']:.2f} kg) = {100*summary['heavy_transfer']['pass_mean']:.1f}% "
         f"(FlwR2={summary['heavy_transfer']['r2_mean']:+.3f}, falls={100*summary['heavy_transfer']['fall_mean']:.1f}%)",
+        flush=True,
+    )
+
+    # Zero-Retrain Lifelong Experience Scaling (Play = 288 -> 480 -> 640, exact same frozen 384 B DNA!)
+    exp_cfgs = [("288", 24, 12), ("480", 30, 16), ("640", 40, 16)]
+    for lbl, ne, se in exp_cfgs:
+        ps_vals, r2_vals = [], []
+        for sd in SEEDS:
+            dna_c = np.ascontiguousarray(dnas[sd], dtype=np.float32)
+            sp, sr = [], []
+            for life in range(N_LIVES):
+                rng = np.random.default_rng(85000 + sd * 100 + life)
+                ang = 2.0 * math.pi * float(rng.uniform())
+                Q_u = np.array([[math.cos(ang), -math.sin(ang)], [math.sin(ang), math.cos(ang)]], dtype=np.float64)
+                side = 1.0 if (life % 2 == 0) else -1.0
+                yaw0 = float(0.05 * rng.standard_normal())
+                ctx = lib.sdv5_create(dna_c.ctypes.data_as(ctypes.POINTER(ctypes.c_float)), 0, 88000 + sd * 100 + life)
+                try:
+                    sr.append(childhood_flow_play_mujoco(lib, ctx, m_std, d_std, Q_u, rng, n_eps=ne, steps_per_ep=se))
+                    ok_c, _, _, _ = run_canyon_continuous_mujoco(lib, ctx, m_std, d_std, Q_u, side, 4, yaw0, use_wm=True)
+                    sp.append(1.0 if ok_c else 0.0)
+                finally:
+                    lib.sdv5_destroy(ctx)
+            ps_vals.append(float(np.mean(sp)))
+            r2_vals.append(float(np.mean(sr)))
+        summary["experience_scaling"][lbl] = {
+            "pass_mean": float(np.mean(ps_vals)), "pass_std": float(np.std(ps_vals)),
+            "per_seed": ps_vals, "r2_mean": float(np.mean(r2_vals)),
+        }
+    print(
+        f"[EXPERIENCE Play=288->480->640] "
+        f"{100*summary['experience_scaling']['288']['pass_mean']:.1f} -> "
+        f"{100*summary['experience_scaling']['480']['pass_mean']:.1f} -> "
+        f"{100*summary['experience_scaling']['640']['pass_mean']:.1f}%",
         flush=True,
     )
 

@@ -38,11 +38,13 @@ __device__ static inline float clmp(float x, float lo, float hi) { return x < lo
 __device__ static inline float sigf(float x) { return __frcp_rn(1.0f + __expf(-clmp(x, -16.0f, 16.0f))); }
 __device__ static inline float siluf(float z) { return z * sigf(z); }
 
-// Pure bias-free 5->8->2 SiLU synaptic cell (56 floats = 224 B)
+// Pure bias-free 5->8->2 SiLU synaptic cell (56 floats = 224 B) with NMDA
+// zero-error coincidence symmetry: e == 0 => dw === 0, x_pre == 0 => dw = dm === 0!
 __device__ static inline void eval_lphi2(
     const float *phi, float x_pre, float y_post, float y_pred, float w, float m,
     float &dw, float &dm) {
-  float s0 = x_pre, s1 = y_post, s2 = y_pred, s3 = 0.25f * w, s4 = m;
+  float e = y_post - y_pred;
+  float s0 = x_pre, s1 = e, s2 = y_pred, s3 = 0.25f * w, s4 = m;
   float o0 = 0.0f, o1 = 0.0f;
   for (int h = 0; h < 8; h++) {
     float z = phi[h*5 + 0]*s0 + phi[h*5 + 1]*s1 + phi[h*5 + 2]*s2 + phi[h*5 + 3]*s3 + phi[h*5 + 4]*s4;
@@ -50,8 +52,10 @@ __device__ static inline void eval_lphi2(
     o0 += phi[40 + h] * a;
     o1 += phi[48 + h] * a;
   }
-  dw = 0.45f * tanhf(clmp(o0, -16.0f, 16.0f));
-  dm = 0.15f * tanhf(clmp(o1, -16.0f, 16.0f));
+  float pre_g = tanhf(clmp(2.0f * fabsf(x_pre), 0.0f, 16.0f));
+  float err_g = tanhf(clmp(2.0f * e, -16.0f, 16.0f));
+  dw = 0.45f * pre_g * err_g * tanhf(clmp(o0, -16.0f, 16.0f));
+  dm = 0.15f * pre_g * tanhf(clmp(o1, -16.0f, 16.0f));
 }
 
 __global__ void eval_lphi2_kernel(
@@ -212,12 +216,46 @@ __global__ void eval_lphi2_kernel(
     r2_sparse_pc = clmp(1.0f - er / tot, -1.0f, 1.0f);
   }
 
+  // ---- Stress 6: 400-step Long-Horizon Noisy Collinear Flow Stability! ----
+  // Ensures lifelong scaling (Play=288 -> 1200+) NEVER blows up collinear weights or degrades R^2!
+  float r2_long400 = 0.0f, long_w_pen = 0.0f;
+  {
+    float wt[12] = {0}, mt[12] = {0}, gt[12];
+    for (int i = 0; i < 12; i++) gt[i] = 0.25f * rng.normal();
+    for (int t = 0; t < 400; t++) {
+      float z_common = 0.45f * rng.normal();
+      float x[12], xn2 = 0.0f;
+      for (int i = 0; i < 12; i++) {
+        x[i] = 0.65f * z_common + 0.35f * rng.normal();
+        xn2 += x[i] * x[i];
+      }
+      float sc = 0.35f / (1.0f + 0.5f * xn2);
+      float y = 0.06f * rng.normal(), pr = 0.0f;
+      for (int i = 0; i < 12; i++) { y += gt[i] * x[i]; pr += wt[i] * x[i]; }
+      for (int i = 0; i < 12; i++) {
+        float dw, dm; eval_lphi2(phi, x[i], y, pr, wt[i], mt[i], dw, dm);
+        wt[i] = clmp(wt[i] + sc * dw, -2.0f, 2.0f);
+        mt[i] = clmp(mt[i] + dm, 0.0f, 1.0f);
+      }
+    }
+    float er = 0.0f, tot = 1e-6f, wmax = 0.0f;
+    for (int i = 0; i < 12; i++) {
+      er += (wt[i] - gt[i]) * (wt[i] - gt[i]);
+      tot += gt[i] * gt[i];
+      if (fabsf(wt[i]) > wmax) wmax = fabsf(wt[i]);
+    }
+    r2_long400 = clmp(1.0f - er / tot, -1.0f, 1.0f);
+    long_w_pen = fmaxf(0.0f, wmax - 0.85f);
+  }
+
   // Pure task-level fitness (ZERO synthetic regularizers on m!)
   float fit = 1.5f * r2_clean
             + 1.5f * r2_spike
             + 2.5f * r2_retain_A
             + 2.0f * r2_fresh_C
             + 1.5f * r2_sparse_pc
+            + 2.0f * r2_long400
+            - 1.0f * long_w_pen
             - 2.0f * clmp(silent_drift, 0.0f, 1.0f);
 
   d_fit[tid] = fit;
@@ -226,7 +264,7 @@ __global__ void eval_lphi2_kernel(
   m[1] = r2_spike;
   m[2] = r2_retain_A;
   m[3] = r2_fresh_C;
-  m[4] = r2_sparse_pc;
+  m[4] = r2_long400;
   m[5] = m_sep;
 }
 
