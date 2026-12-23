@@ -238,6 +238,30 @@ def main() -> int:
             f"(vs NoSkip={100*mn6['12']['acc_long']:.1f}%, FlatL1={100*s6['mean_flat_global_l1']['acc_long']:.1f}%)"
         )
 
+    # 6f. Verify Demo 07 (Stage-3C: Zero-Shot Real 3D MuJoCo Counterfactual Dream Mode, 512 B Frozen DNA)
+    res7 = ROOT / "results" / "07_stage3c_dream_mode"
+    if (res7 / "summary.json").exists():
+        s7 = json.loads((res7 / "summary.json").read_text(encoding="utf-8"))
+        for sd in (101, 202, 303):
+            assert (res7 / f"champ_s3c_dream_seed{sd}.bin").stat().st_size == 512
+            assert (res7 / f"champ_s3c_nodream_seed{sd}.bin").stat().st_size == 512
+        hs7 = s7["horizon_scaling"]
+        d8 = s7["dream_h8"]
+        nd7 = s7["ablation_no_dream_h0"]
+        nw7 = s7["ablation_no_world_model"]
+        hv7 = s7["stress_heavy_2p5x_7p2kg"]
+        assert d8["pass_mean"] >= 0.60 and d8["max_u_think"] == 0.0
+        assert hs7["8"]["pass_mean"] > hs7["4"]["pass_mean"] > hs7["2"]["pass_mean"] > hs7["1"]["pass_mean"]
+        assert d8["pass_mean"] - nd7["pass_mean"] >= 0.35
+        assert d8["pass_mean"] - nw7["pass_mean"] >= 0.35
+        assert hv7["pass_mean"] >= 0.60 and hv7["max_u_think"] == 0.0
+        print(
+            f"[AUDIT] Demo 07 Stage-3C    : 3x512B Real 3D MuJoCo Dream Mode (5 Hz, 0-SchemeA, 0-NLMS) | "
+            f"H1->H2->H4->H8: {100*hs7['1']['pass_mean']:.1f}->{100*hs7['2']['pass_mean']:.1f}->"
+            f"{100*hs7['4']['pass_mean']:.1f}->{100*d8['pass_mean']:.1f}% | Heavy 2.5x={100*hv7['pass_mean']:.1f}% "
+            f"(vs NoDream={100*nd7['pass_mean']:.1f}%, NoWM={100*nw7['pass_mean']:.1f}%) | max|u_think|=0.0e+00"
+        )
+
     # 7. Verify pure-PyTorch minimal reference & compiled Technical Report PDF if present
     min_py = ROOT / "streamdna_minimal.py"
     if min_py.exists():

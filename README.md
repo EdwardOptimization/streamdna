@@ -117,6 +117,20 @@ In **`v3.2` (`1,292 B = 323 float32`)**, all explicit control branches (`if(OOD)
 
 ---
 
+### 7. Demo 07 · Stage-3C: Zero-Shot Real 3D MuJoCo Counterfactual Dream Mode (`512 B` DNA, `5 Hz` Sparse Cliff Canyon)
+*Demolishes dense caregiver shaping (`Scheme A`), `50 Hz` immediate-error dependence, and NLMS/backprop on sparse delayed 3D physics ([`core/dream_cortex.hpp`](core/dream_cortex.hpp), [protocol](demos/07_stage3c_dream_mode/README.md)). Evolved **100% on fast synthetic random bodies (ZERO MuJoCo during evolution!)** with zero sign priors, the frozen `512 B` DNA learns its local forward world model `W_world` purely through self-supervised nursery babbling via our `160 B` SiLU cell `L_phi` (`WM R² = 0.89–0.92`), then silently simulates `H`-step counterfactual detours around a **Sealed Asymmetric Canyon Cul-de-Sac** in real 3D MuJoCo (`puppy_quad.xml`) at `5 Hz` while holding physical torques at **`max|u_think| === 0.000e+00 N·m`**:*
+
+![Demo 07: Stage-3C Zero-Shot Real 3D MuJoCo Counterfactual Dream Mode](media/fig7_stage3c_dream_mode.png)
+
+| Blind Zero-Shot Real 3D MuJoCo (`3` Seeds × `16` Lives = `48` Lives/Arm, `5 Hz`) | Pass Rate (`Mean ± Std`) | Cliff Rate | Fall Rate | `WM R²` | `max\|u_think\|` |
+|---|---:|---:|---:|---:|---:|
+| **`StreamDNA Dream Mode` Zero-Retrain Horizon (`H = 1 → 2 → 4 → 8`, Frozen `512 B`)** | **`12.5 → 35.4 → 37.5 → 77.1%`** *(±14.7%)* | **`83.3 → 16.7%`** | `2.1%` | **`0.894`** | **`0.000e+00`** |
+| **Unseen `2.5×` Heavy `7.22 kg` 3D Puppy (`H = 8`, Frozen `512 B`, 0-Revo)** | **`88.9% ± 10.4%`** *(best `100%`)* | **`8.3%`** | **`0.0%`** | **`0.917`** | **`0.000e+00`** |
+| Fair Evolved `No-Dream / Reactive 5 Hz (H = 0)` *(same `512 B`, `W_world`, sensor)* | **`8.3% ± 11.8%`** (`-68.8 pp`) | `20.8%` | `0.0%` | `0.987` | — |
+| `No-World-Model` Ablation (`W_world ≡ 0` at `H = 8`) | **`0.0% ± 0.0%`** (`-77.1 pp`) | `54.2%` | `0.0%` | `0.000` | `0.000e+00` |
+
+---
+
 ## 10-Minute Quickstart & Bit-Exact Verification
 
 ```bash
@@ -150,6 +164,8 @@ python3 demos/02_voice_embodied_puppy/run_voice_puppy.py
 | [`core/stream_block_2d.hpp`](core/stream_block_2d.hpp) | **Stage-3B stackable 2D retinotopic `StreamBlock2D`** (`768 B` DNA, per-pixel local `160 B` SiLU sensory plasticity, unlabeled `13→8→4` SiLU cortical sheet, zero hand-crafted V1 / zero backprop) |
 | [`demos/05_stage3a_isomorphic_streamblock/`](demos/05_stage3a_isomorphic_streamblock/) | **Demo 05 (Stage-3A)**: Universal isomorphic `StreamBlock` (`512 B` DNA, `91.3% / 89.1% / 90.8%` across 96 rotated 24D worlds, `98.4%` zero-retrain at `N=128`, spontaneous mirror-image `652.9×` $\tau(c)$ gradient, Fig 5) |
 | [`demos/06_stage3b_depth_scaling/`](demos/06_stage3b_depth_scaling/) | **Demo 06 (Stage-3B)**: Backprop-free Depth Scaling Law on raw `12×12×4` noisy occluded pixels (`768 B` frozen DNA stacked `L=1→12`, 4-shot `52.1→93.0%`, UNSEEN long `50.0→80.8%`, `2/3` seeds `92.4–93.2%`, Fig 6) |
+| [`core/dream_cortex.hpp`](core/dream_cortex.hpp) | **Stage-3C Counterfactual Dream Mode cortex** (`512 B` DNA, conserved `160 B` SiLU `L_phi` local world model + unlabeled bilaterally-invariant `10→6→3` SiLU recurrent Dream Critic `D_psi`, exact `u_think ≡ 0.0`) |
+| [`demos/07_stage3c_dream_mode/`](demos/07_stage3c_dream_mode/) | **Demo 07 (Stage-3C)**: Zero-shot real 3D MuJoCo `5 Hz` sparse cliff-canyon navigation (ZERO MuJoCo during evo, ZERO Scheme A, ZERO NLMS: `H=1→8` `12.5→77.1%`, unseen `2.5×` heavy `7.2 kg` `88.9%` vs Fair `No-Dream` `8.3%` and `No-World-Model` `0.0%`, Fig 7) |
 | [`audit/verify.py`](audit/verify.py) | Standalone C++17 FP64 bit-exact auditor & SHA-256 manifest checker |
 | [`paper/streamdna_tech_report.pdf`](paper/streamdna_tech_report.pdf) | **Compiled arXiv-style Technical Report PDF** ([LaTeX source](paper/streamdna_tech_report.tex)) |
 | [`CONJECTURE.md`](CONJECTURE.md) | Formal H1–H4 propositions & hard falsification criteria |
