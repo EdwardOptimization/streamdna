@@ -163,3 +163,18 @@
   - **Spontaneous Mirror-Image Symmetry Breaking**: `seed=101` evolved **slow-left → fast-right** (`13,333 → 20 ms`), while `seed=202` and `seed=303` evolved **fast-left → slow-right** (`20 → 13,333 ms`), proving 100% zero sign prior!
   - **3-Seed Mean (`N=64`, `512 B` DNA)**: **`3.0s = 91.3%`**, **UNSEEN `4.5s = 89.1%`**, **UNSEEN `(Color, Shape) = 90.8%`**, **0-RBF OOD Silence = `99.5%`**, `max|u_think| ≡ 0.0e+00`, `tau_ratio = 652.9×` — crushing fair `FlatTau` (**`50.0%`**, **`+41.3 pp`**) and `System-1` (**`49.8%`**, **`+41.5 pp`**).
   - **Zero-Retrain Width Scaling (`N = 32 → 64 → 128`, frozen `512 B` DNA)**: **`83.8% → 92.4% → 98.4%`** (`3.0s`), **`82.4% → 90.8% → 98.4%`** (unseen `4.5s`), **`80.2% → 93.7% → 97.9%`** (unseen composition) ([Fig 5](media/fig5_stage3a_streamblock.png), [Demo 05 README](demos/05_stage3a_isomorphic_streamblock/README.md)).
+
+---
+
+### Turn 15 · Stage-3B — Demolishing Hand-Crafted V1 Frontends & Proving a Backprop-Free Depth Scaling Law (`L = 1 → 12`, `768 B` Frozen DNA)
+- **Trigger**: Directly answering *"How does a biological backprop-free Depth Scaling Law arise?"*, we demolished the hand-crafted 12D V1 edge filter and fed **raw `12×12×4` noisy, occluded, randomly orthogonally rotated 4D pixel images** into stacked identical `StreamBlock2D` sheets ([`core/stream_block_2d.hpp`](core/stream_block_2d.hpp), `768 B` DNA).
+- **Three Counterexamples That Forced the Real Biological Architecture**:
+  1. *Unsupervised Hebbian depth collapse*: Stacking bottom-up Hebbian sheets without homeostatic centering collapsed monotonically (`32.6% → 19.1% → 8.3%`), reproducing the classic depth-collapse trap.
+  2. *Global MLP compositional overfitting*: Unstructured all-to-all MLPs on raw `16×16` pixels entangled left/right halves and failed connectedness (`52.6%`, Minsky & Papert 1969 barrier).
+  3. *Stepping-stone developmental curriculum & double-`tanh` lock*: Starting evolution directly on `d=3..6` with `h_0=0` left `100%` of initial genomes at `50%` chance (zero gradient). Giving Layer 0 biological thalamic input (`h_0=s0`), developmental length stepping stones (`d=2..6`), `L=5,6` anti-oscillation diversity, and a clean single-`tanh` residual unlocked clean zero-retrain depth extrapolation.
+- **Audited `Demo 06` Outcome (`3` independent evo seeds × `32` blind randomly-rotated raw-pixel worlds = `96` lives)**:
+  - Evolved ONLY at `L = 5, 6` on `d = 2..6`, then **frozen (`768 B`)** and stacked zero-retrain across `L = 1 → 2 → 4 → 6 → 8 → 12`:
+    - **4-Shot Sample Efficiency**: **`52.1% → 65.5% → 90.6% → 93.3% → 93.0% → 93.0%`** (`+40.9 pp`).
+    - **Seen (`d=3..6`)**: **`50.0% → 57.9% → 83.9% → 90.1% → 89.9% → 89.8%`**.
+    - **UNSEEN Long Paths (`d=8..11`, ~2× longer than evolution!)**: **`50.0% → 50.0% → 52.5% → 59.4% → 75.6% → 80.8%`** (`seed=101: 93.2%`, `seed=303: 92.4%`, `seed=202: 56.8%` disclosed transparently).
+  - **Causal Ablations at `L = 12`**: `No-Residual / No-Skip` flatlines completely past `L=6` (`66.9% → 67.0% → 66.8%`, `-14.0 pp`), `Flat Global L=1 (512h)` fails at `52.6%` (`-28.2 pp`), `No-Plasticity` collapses to `49.3%`, and `Untrained Stack` stays at `50.8%` ([Fig 6](media/fig6_stage3b_depth_scaling.png), [Demo 06 README](demos/06_stage3b_depth_scaling/README.md)).

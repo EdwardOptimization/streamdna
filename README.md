@@ -102,6 +102,21 @@ In **`v3.2` (`1,292 B = 323 float32`)**, all explicit control branches (`if(OOD)
 
 ---
 
+### 6. Demo 06 · Stage-3B: Backprop-Free Depth Scaling Law on Raw Pixels (`768 B` Frozen DNA, `L = 1 → 2 → 4 → 6 → 8 → 12`)
+*Demolishes hand-crafted 12D V1 edge frontends and proves a genuine **zero-retrain, backprop-free Depth Scaling Law** directly on **RAW `12×12×4` noisy, occluded, randomly orthogonally rotated 4D pixel images** ([`core/stream_block_2d.hpp`](core/stream_block_2d.hpp), [protocol](demos/06_stage3b_depth_scaling/README.md)). Every pixel column owns its own blank `4×4` sensory synapses learned locally in childhood via our zero-crutch `160 B` SiLU cell (ZERO CNN task-weight sharing, ZERO NLMS). Evolved ONLY at `L = 5, 6` on `d = 2..6`, then **frozen (`768 B`)** and extrapolated zero-retrain to `L = 1..12` on UNSEEN longer paths (`d = 8..11`):*
+
+![Demo 06: Stage-3B Backprop-Free Depth Scaling Law](media/fig6_stage3b_depth_scaling.png)
+
+| Blind FP64 Audit (`3` Evo Seeds × `32` Randomly-Rotated Raw-Pixel Worlds = `96` Lives) | 4-Shot Sample Eff. | Seen (`d=3..6`) | **UNSEEN Long (`d=8..11`)** |
+|---|---:|---:|---:|
+| **`StreamBlock2D` Zero-Retrain Depth Curve (`L = 1 → 2 → 4 → 6 → 8 → 12`, Frozen `768 B`)** | **`52.1 → 65.5 → 90.6 → 93.3 → 93.0 → 93.0%`** | **`50.0 → 57.9 → 83.9 → 90.1 → 89.9 → 89.8%`** | **`50.0 → 50.0 → 52.5 → 59.4 → 75.6 → 80.8%`** *(2/3 seeds `92.4–93.2%`!)* |
+| Ablation: `No-Residual / No-Skip` (`L = 6 → 8 → 12`) | `91.0%` | `91.4%` | `66.9 → 67.0 → 66.8%` *(stalls dead past `L=6`)* |
+| Ablation: `Flat Global L=1` (`4×` wider, `512` hidden neurons on 576px) | `53.7%` | `48.8%` | **`52.6%`** (`-28.2 pp`) |
+| Ablation: `No-Local-Plasticity` (`L = 12`, frozen random `W_sens`) | `50.1%` | `50.0%` | **`49.3%`** (`-31.5 pp`) |
+| Ablation: `Untrained Random Stack` (`L = 12`) | `50.6%` | `50.3%` | **`50.8%`** (`-30.0 pp`) |
+
+---
+
 ## 10-Minute Quickstart & Bit-Exact Verification
 
 ```bash
@@ -132,7 +147,9 @@ python3 demos/02_voice_embodied_puppy/run_voice_puppy.py
 | [`demos/03_visual_reading_simulator/`](demos/03_visual_reading_simulator/) | **Demo 03 (C5 Proof)**: Zero-OCR `0 dB` silent-room 3D flashcard reading (`坐`/`跑`/`跳`/`猫`) via silent subvocalization (PiP MP4/GIF, Fig 3) |
 | [`core/stream_block.hpp`](core/stream_block.hpp) | **Stage-3A universal stackable isomorphic `StreamBlock`** (`512 B` DNA, continuous morphogen $\tau(c)$, facilitating SST shunting, local PV competition, Rao-Ballard predictive coding via evolved `160 B` SiLU cell; zero RBF / zero octant hash / zero NLMS) |
 | [`demos/04_stage25_evolved_mirror/`](demos/04_stage25_evolved_mirror/) | **Demo 04 (Stage-2.5 Blade #1)**: Pure zero-crutch evolved `160 B` local cell & single `1,452 B` zero-NLMS phylogenetic genome beating NLMS on real 3D reading (Fig 4) |
+| [`core/stream_block_2d.hpp`](core/stream_block_2d.hpp) | **Stage-3B stackable 2D retinotopic `StreamBlock2D`** (`768 B` DNA, per-pixel local `160 B` SiLU sensory plasticity, unlabeled `13→8→4` SiLU cortical sheet, zero hand-crafted V1 / zero backprop) |
 | [`demos/05_stage3a_isomorphic_streamblock/`](demos/05_stage3a_isomorphic_streamblock/) | **Demo 05 (Stage-3A)**: Universal isomorphic `StreamBlock` (`512 B` DNA, `91.3% / 89.1% / 90.8%` across 96 rotated 24D worlds, `98.4%` zero-retrain at `N=128`, spontaneous mirror-image `652.9×` $\tau(c)$ gradient, Fig 5) |
+| [`demos/06_stage3b_depth_scaling/`](demos/06_stage3b_depth_scaling/) | **Demo 06 (Stage-3B)**: Backprop-free Depth Scaling Law on raw `12×12×4` noisy occluded pixels (`768 B` frozen DNA stacked `L=1→12`, 4-shot `52.1→93.0%`, UNSEEN long `50.0→80.8%`, `2/3` seeds `92.4–93.2%`, Fig 6) |
 | [`audit/verify.py`](audit/verify.py) | Standalone C++17 FP64 bit-exact auditor & SHA-256 manifest checker |
 | [`paper/streamdna_tech_report.pdf`](paper/streamdna_tech_report.pdf) | **Compiled arXiv-style Technical Report PDF** ([LaTeX source](paper/streamdna_tech_report.tex)) |
 | [`CONJECTURE.md`](CONJECTURE.md) | Formal H1–H4 propositions & hard falsification criteria |

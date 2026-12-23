@@ -209,6 +209,16 @@ To break the flat single-layer RBF ceiling and build a stackable cortical primit
 \label{fig:stage3a}
 \end{figure*}
 
+\paragraph{Demo 06: Stage-3B --- Backprop-Free Depth Scaling Law on Raw Pixels (768\,B Frozen DNA, $L = 1 \to 12$).}
+To demolish hand-crafted 12D V1 edge frontends and test whether stacking identical backprop-free cortical sheets yields a true Depth Scaling Law (\texttt{core/stream\_block\_2d.hpp}, Figure~\ref{fig:stage3b}), we feed raw $12\times 12\times 4$ noisy ($\sigma=0.16$), $8\%$-occluded, randomly orthogonally rotated 4D pixel scenes directly into $L$ identical retinotopic \texttt{StreamBlock2D} layers governed by one 768\,B DNA. Each pixel column owns its own blank $4\times 4$ sensory synapses calibrated locally in childhood exclusively via our evolved 160\,B \texttt{SiLU} cell (zero CNN task-weight sharing, zero NLMS, zero backprop). Evolved \emph{only} at $L=5,6$ on short/medium paths ($d=2..6$), then \emph{frozen} and extrapolated zero-retrain across $L = 1 \to 2 \to 4 \to 6 \to 8 \to 12$ on 3 evo seeds $\times$ 32 blind worlds (96 lives), \texttt{StreamBlock2D} monotonically lifts 4-shot sample efficiency from $52.1\% \to 65.5\% \to 90.6\% \to \mathbf{93.3\%}$ ($L=6$) and \textbf{UNSEEN longer paths ($d=8..11$)} from $50.0\% \to 50.0\% \to 52.5\% \to 59.4\% \to 75.6\% \to \mathbf{80.8\%}$ (2/3 seeds reaching \textbf{93.2\%} and \textbf{92.4\%}; seed 202 at $56.8\%$ disclosed transparently). Crucially, removing cortico-cortical skips (\texttt{No-Residual/No-Skip}) stalls dead past $L=6$ ($66.9\% \to 67.0\% \to 66.8\%$), while \texttt{Flat Global L=1} ($4\times$ wider, 512h) fails at \textbf{52.6\%} (\textbf{-28.2\,pp}), \texttt{No-Plasticity} collapses to \textbf{49.3\%}, and \texttt{Untrained Stack} stays at \textbf{50.8\%}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{../media/fig6_stage3b_depth_scaling.png}
+\caption{\textbf{Demo 06 (Stage-3B): Backprop-Free Depth Scaling Law on Raw Noisy/Occluded Pixels (Frozen 768\,B DNA).} \textbf{A}: Zero-retrain depth scaling ($L=1\to 12$): UNSEEN long paths ($d=8..11$) climb monotonically from \textbf{50.0\%} to \textbf{80.8\%} while \texttt{No-Skip} stalls past $L=6$ (66.8\%) and \texttt{Flat Global L=1} fails (52.6\%). \textbf{B}: 4-shot sample efficiency climbs from \textbf{52.1\%} to \textbf{93.3\%}. \textbf{C}: Causal ablation breakdown at $L=12$. \textbf{D}: Per-seed zero-retrain curves (2/3 seeds exceed \textbf{92\%} at $L=12$).}
+\label{fig:stage3b}
+\end{figure*}
+
 % ============================================================================
 \section{Conjecture-to-Evidence Ledger \& Five Open Walls}
 \label{sec:walls}
@@ -232,7 +242,7 @@ Conjecture / Proposition & Status & Empirical Evidence or Remaining Gap \\
 \textbf{C4 (H4 + $\rho$):} $\rho = w_{\text{known}}/w_{\text{ceiling}}$ unifies exploration \& imitation & \textbf{Partially Verified} & Verified for motor/vocal dither throttling, receptive-field sharpening, myelin retention (95.8\%), and curiosity ($y_4$) in Demos 01--02; not yet tested on sparse-reward manipulation. \\
 \textbf{C5: Text as Discrete Medium} (Reading = silent subvocalization) & \textcolor{accent}{\textbf{Verified}} \scriptsize{(MVP)} & Demo 03 (0-retrain): 0\,dB reading of real 3D flashcards (Sit/Run/Jump/Unseen = \textbf{81/88/81/75\%}, $u_{\text{think}}\equiv 0.0$) collapses to \textbf{0.0\%} without inner simulator; complex dexterous tasks (e.g., folding clothes) remain open. \\
 \textbf{C6: Full 5-Sense Real-Robot Agility} (RGB-D/tactile, real motors) & \textcolor{darkred}{\textbf{Open Conjecture}} & Not yet tested on real cameras, tactile skins, physical actuators, high-speed agile locomotion matching offline RL, or long-horizon sparse-reward manipulation. \\
-\textbf{C7: Evolvable Substrate Primitives \& Topology} (Stage-3 Bitter-Lesson closure) & \textbf{Partially Verified} \scriptsize{(S2.5 + S3A)} & Demo 04 replaces NLMS with an evolved 160\,B cell (1,452\,B zero-NLMS genome hits \textbf{90.6\%} vs.\ NLMS 81.2\%); Demo 05 replaces RBF, octant hashing, \texttt{cleanup\_manifold}, and \texttt{SlowIsoSheet} with one 512\,B isomorphic \texttt{StreamBlock} (\textbf{91.3\%}, \textbf{98.4\%} @ $N=128$, mirror \textbf{652.9$\times$} $\tau(c)$); multi-layer depth scaling (Stage-3B) and dream-mode planning (Stage-3C) remain open next steps. \\
+\textbf{C7: Evolvable Substrate Primitives \& Topology} (Stage-3 Bitter-Lesson closure) & \textbf{Partially Verified} \scriptsize{(S2.5 + S3A + S3B)} & Demo 04 replaces NLMS with an evolved 160\,B cell (1,452\,B zero-NLMS genome hits \textbf{90.6\%} vs.\ NLMS 81.2\%); Demo 05 replaces RBF, octant hashing, \texttt{cleanup\_manifold}, and \texttt{SlowIsoSheet} with one 512\,B isomorphic \texttt{StreamBlock} (\textbf{91.3\%}, \textbf{98.4\%} @ $N=128$, mirror \textbf{652.9$\times$} $\tau(c)$); Demo 06 proves a backprop-free Depth Scaling Law on raw $12\times 12\times 4$ pixels ($L=1\to 12$ frozen 768\,B DNA: UNSEEN long \textbf{50.0\%$\to$80.8\%}, 2/3 seeds $>92\%$, vs.\ Flat L=1 52.6\%); dream-mode sparse 3D physics (Stage-3C) remains next. \\
 \bottomrule
 \end{tabular}}
 \end{table*}

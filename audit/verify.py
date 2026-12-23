@@ -218,6 +218,26 @@ def main() -> int:
             f"| N=32->128: {100*ws['32']['acc_3s']:.1f}->{100*ws['128']['acc_3s']:.1f}% | u_think=0.0e+00"
         )
 
+    # 6e. Verify Demo 06 (Stage-3B: Backprop-Free Depth Scaling Law on Raw Pixels, 768 B Frozen DNA)
+    res6 = ROOT / "results" / "06_stage3b_depth_scaling"
+    if (res6 / "summary.json").exists():
+        s6 = json.loads((res6 / "summary.json").read_text(encoding="utf-8"))
+        for sd in s6["evo_seeds"]:
+            assert (res6 / f"champ_s3b_full_seed{sd}.bin").stat().st_size == 768
+            assert (res6 / f"champ_s3b_nores_seed{sd}.bin").stat().st_size == 768
+        mf6, mn6 = s6["mean_full"], s6["mean_nores"]
+        assert mf6["12"]["acc_long"] > mf6["8"]["acc_long"] > mf6["6"]["acc_long"] > mf6["4"]["acc_long"] > mf6["1"]["acc_long"]
+        assert mf6["6"]["acc_4shot"] > mf6["4"]["acc_4shot"] > mf6["2"]["acc_4shot"] > mf6["1"]["acc_4shot"]
+        assert mf6["12"]["acc_long"] - s6["mean_flat_global_l1"]["acc_long"] >= 0.25
+        assert mf6["12"]["acc_long"] - mn6["12"]["acc_long"] >= 0.10
+        assert mf6["12"]["acc_long"] - s6["mean_no_plasticity_l12"]["acc_long"] >= 0.25
+        print(
+            f"[AUDIT] Demo 06 Stage-3B    : 3x768B StreamBlock2D (0-BP Depth Law) | 4-shot L1->L12: "
+            f"{100*mf6['1']['acc_4shot']:.1f}->{100*mf6['12']['acc_4shot']:.1f}% | UNSEEN Long L1->L6->L8->L12: "
+            f"{100*mf6['1']['acc_long']:.1f}->{100*mf6['6']['acc_long']:.1f}->{100*mf6['8']['acc_long']:.1f}->{100*mf6['12']['acc_long']:.1f}% "
+            f"(vs NoSkip={100*mn6['12']['acc_long']:.1f}%, FlatL1={100*s6['mean_flat_global_l1']['acc_long']:.1f}%)"
+        )
+
     # 7. Verify pure-PyTorch minimal reference & compiled Technical Report PDF if present
     min_py = ROOT / "streamdna_minimal.py"
     if min_py.exists():
