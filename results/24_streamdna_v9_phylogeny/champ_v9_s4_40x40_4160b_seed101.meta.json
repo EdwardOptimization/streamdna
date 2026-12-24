@@ -1,0 +1,22 @@
+{
+  "schema": "streamdna_v9_pure2cell_phylogeny",
+  "stage": 4,
+  "hc": 40,
+  "hl": 40,
+  "dna_bytes": 4160,
+  "n_max": 64,
+  "n_init_hid": 8,
+  "seed": 101,
+  "gens": 200,
+  "pop": 512,
+  "worlds": 8,
+  "best_fresh_fit": -55.297998023033145,
+  "plateau_gain": -0.09147050282357583,
+  "plateau_reached": false,
+  "mean_spawned_food_energy": 522.09375,
+  "mean_digested_energy": -0.390625,
+  "unharvested_energy_mean": 522.640625,
+  "unharvested_threshold": 40.0,
+  "unharvested_energy_remaining": true,
+  "sha256": "f97a9c6c5e063cd6f939b43cc2bfdf364119b08ae064e18a4b0671910cbd1ef2"
+}

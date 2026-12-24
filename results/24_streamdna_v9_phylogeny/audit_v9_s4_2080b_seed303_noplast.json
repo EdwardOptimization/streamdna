@@ -1,0 +1,89 @@
+{
+  "label": "champ_v9_s4_20x20_2080b_seed303.bin[NO_PLAST]",
+  "hc": 20,
+  "hl": 20,
+  "dna_bytes": 2080,
+  "n_max": 64,
+  "n_init_hid": 8,
+  "zero_plasticity": true,
+  "worlds": 64,
+  "stages": {
+    "stage_4": {
+      "fit_mean": -57.172401847537344,
+      "fit_std": 5.82278959696772,
+      "netE_mean": -57.84771434753735,
+      "netE_std": 5.765893077180672,
+      "ticks_mean": 135.0625,
+      "ticks_std": 42.97170534569765,
+      "food_mean": 0.890625,
+      "tox_mean": 0.71875,
+      "repro_mean": 0.0,
+      "awake_mean": 48.0,
+      "spawned_food_energy_mean": 529.59375,
+      "remaining_edible_energy_mean": 518.5625,
+      "elders_alive_at_birth_mean": 0.0,
+      "elders_alive_at_end_mean": 0.0,
+      "max_energy_err": 5.049294315995212e-13,
+      "allocs": 0
+    }
+  },
+  "matched_baselines": {
+    "stage_4": {
+      "passive_stone": {
+        "fit_mean": -56.175187923541564,
+        "fit_std": 5.284590995054679,
+        "netE_mean": -57.714328548541566,
+        "netE_std": 5.478943529714242,
+        "ticks_mean": 307.828125,
+        "ticks_std": 170.58522561004096,
+        "food_mean": 0.921875,
+        "tox_mean": 0.75,
+        "repro_mean": 0.0,
+        "awake_mean": 0.0,
+        "spawned_food_energy_mean": 553.5,
+        "remaining_edible_energy_mean": 542.0625,
+        "elders_alive_at_birth_mean": 0.0,
+        "elders_alive_at_end_mean": 0.0,
+        "max_energy_err": 0.0,
+        "allocs": 0
+      },
+      "spinning": {
+        "fit_mean": -57.24998240952656,
+        "fit_std": 6.614337074746805,
+        "netE_mean": -58.56029490952656,
+        "netE_std": 6.494796326982072,
+        "ticks_mean": 262.0625,
+        "ticks_std": 149.7562967380618,
+        "food_mean": 1.421875,
+        "tox_mean": 1.09375,
+        "repro_mean": 0.0,
+        "awake_mean": 0.0,
+        "spawned_food_energy_mean": 551.9375,
+        "remaining_edible_energy_mean": 530.375,
+        "elders_alive_at_birth_mean": 0.0,
+        "elders_alive_at_end_mean": 0.0,
+        "max_energy_err": 0.0,
+        "allocs": 0
+      },
+      "constant_thrust": {
+        "fit_mean": -57.20068801906949,
+        "fit_std": 6.474832942849198,
+        "netE_mean": -58.52435989406949,
+        "netE_std": 6.581762869013326,
+        "ticks_mean": 264.734375,
+        "ticks_std": 138.59891226897437,
+        "food_mean": 1.375,
+        "tox_mean": 1.171875,
+        "repro_mean": 0.0,
+        "awake_mean": 0.0,
+        "spawned_food_energy_mean": 553.34375,
+        "remaining_edible_energy_mean": 532.75,
+        "elders_alive_at_birth_mean": 0.0,
+        "elders_alive_at_end_mean": 0.0,
+        "max_energy_err": 0.0,
+        "allocs": 0
+      }
+    }
+  },
+  "stage5_social_controls": {}
+}
