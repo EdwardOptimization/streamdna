@@ -151,6 +151,8 @@ def main() -> None:
     ap.add_argument("--n-max", type=int, default=64)
     ap.add_argument("--n-init-hid", type=int, default=8)
     ap.add_argument("--base-seed", type=int, default=900001)
+    ap.add_argument("--stages", type=str, default="1,2,3,4,5,6")
+    ap.add_argument("--zero-plasticity", action="store_true")
     ap.add_argument("--out-json", type=str, default="")
     args = ap.parse_args()
 
@@ -180,7 +182,14 @@ def main() -> None:
             dna = (np.random.default_rng(9001).standard_normal(lib.v9_dna_floats(hc, hl)) * 0.25).astype(np.float32)
             label = "random_smoke_1040b"
 
-        print(f"=== StreamDNA v9.0 Blind FP64 Certification ({label}, H={hc}x{hl}={dna.nbytes} B, n={args.worlds}/stage) ===")
+        if args.zero_plasticity:
+            dna = dna.copy()
+            lw2_off = hc * 14 + hl * 9
+            dna[lw2_off:] = 0.0
+            label = f"{label}[NO_PLAST]"
+
+        stage_list = [int(s.strip()) for s in args.stages.split(",") if s.strip()]
+        print(f"=== StreamDNA v9.0 Blind FP64 Certification ({label}, H={hc}x{hl}={dna.nbytes} B, N_max={args.n_max}, n={args.worlds}/stage) ===")
         report: dict = {
             "label": label,
             "hc": hc,
@@ -188,13 +197,14 @@ def main() -> None:
             "dna_bytes": int(dna.nbytes),
             "n_max": args.n_max,
             "n_init_hid": args.n_init_hid,
+            "zero_plasticity": bool(args.zero_plasticity),
             "worlds": args.worlds,
             "stages": {},
             "matched_baselines": {},
             "stage5_social_controls": {},
         }
 
-        for stage in range(1, 7):
+        for stage in stage_list:
             na = 3 if stage >= 5 else 1
             stage_base = args.base_seed + stage * 997
             outs = []
@@ -235,28 +245,29 @@ def main() -> None:
             )
 
         # Matched 3-arm Stage-5 social controls (bit-identical prewarm history & focal spawn!)
-        print("  --- Stage-5 Matched 3-Arm Social Controls (Natural Elder Mortality Reported) ---")
-        s5_base = args.base_seed + 5 * 997
-        for arm_name, arm_id in [("experienced_elder", 0), ("naive_peer", 1), ("absent_peer", 2)]:
-            aouts = []
-            for w_idx in range(args.worlds):
-                ao = V9EpisodeOut()
-                rc = lib.v9_run_life_ex(
-                    dna.ctypes.data_as(fp), hc, hl, args.n_max, args.n_init_hid,
-                    5, args.max_ticks, 3, 1, 1, -1, arm_id,
-                    s5_base, w_idx, ctypes.byref(ao),
+        if 5 in stage_list:
+            print("  --- Stage-5 Matched 3-Arm Social Controls (Natural Elder Mortality Reported) ---")
+            s5_base = args.base_seed + 5 * 997
+            for arm_name, arm_id in [("experienced_elder", 0), ("naive_peer", 1), ("absent_peer", 2)]:
+                aouts = []
+                for w_idx in range(args.worlds):
+                    ao = V9EpisodeOut()
+                    rc = lib.v9_run_life_ex(
+                        dna.ctypes.data_as(fp), hc, hl, args.n_max, args.n_init_hid,
+                        5, args.max_ticks, 3, 1, 1, -1, arm_id,
+                        s5_base, w_idx, ctypes.byref(ao),
+                    )
+                    if rc != 0:
+                        raise RuntimeError(f"Stage-5 social arm {arm_name} failed rc={rc}")
+                    aouts.append(ao)
+                arow = _summarize(aouts)
+                report["stage5_social_controls"][arm_name] = arow
+                print(
+                    f"    {arm_name:18s}: fit={arow['fit_mean']:+6.2f}±{arow['fit_std']:.2f} "
+                    f"netE={arow['netE_mean']:+6.2f} ticks={arow['ticks_mean']:5.1f} "
+                    f"elders_birth={arow['elders_alive_at_birth_mean']:.2f}/2 "
+                    f"elders_end={arow['elders_alive_at_end_mean']:.2f}/2"
                 )
-                if rc != 0:
-                    raise RuntimeError(f"Stage-5 social arm {arm_name} failed rc={rc}")
-                aouts.append(ao)
-            arow = _summarize(aouts)
-            report["stage5_social_controls"][arm_name] = arow
-            print(
-                f"    {arm_name:18s}: fit={arow['fit_mean']:+6.2f}±{arow['fit_std']:.2f} "
-                f"netE={arow['netE_mean']:+6.2f} ticks={arow['ticks_mean']:5.1f} "
-                f"elders_birth={arow['elders_alive_at_birth_mean']:.2f}/2 "
-                f"elders_end={arow['elders_alive_at_end_mean']:.2f}/2"
-            )
 
         if args.out_json:
             pathlib.Path(args.out_json).write_text(json.dumps(report, indent=2), encoding="utf-8")

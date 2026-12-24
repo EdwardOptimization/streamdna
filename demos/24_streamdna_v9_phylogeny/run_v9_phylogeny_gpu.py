@@ -17,6 +17,7 @@ import argparse
 import ctypes
 import hashlib
 import json
+import os
 import pathlib
 import subprocess
 import tempfile
@@ -26,7 +27,7 @@ import numpy as np
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CU_SRC = ROOT / "demos/24_streamdna_v9_phylogeny/evolve_v9_gpu.cu"
 BRIDGE_CPP = ROOT / "demos/24_streamdna_v9_phylogeny/v9_bridge.cpp"
-SO_OUT = pathlib.Path("/tmp/libevolve_v9_gpu.so")
+SO_OUT = pathlib.Path(f"/tmp/libevolve_v9_gpu_{os.getpid()}.so")
 W9_N_BND = 40
 SD9_TILE = 16
 UNHARVESTED_ENERGY_THRESHOLD = 40.0
