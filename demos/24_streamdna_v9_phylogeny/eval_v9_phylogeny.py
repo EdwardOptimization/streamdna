@@ -119,6 +119,11 @@ def _summarize(outs: list[V9EpisodeOut]) -> dict:
     toxs = [o.toxin_eaten for o in outs]
     repros = [o.repro_count for o in outs]
     awakes = [o.n_awake_final for o in outs]
+    shells = [o.shells_cracked for o in outs]
+    acoust = [o.acoustic_peak for o in outs]
+    mitos = [o.mitosis_total for o in outs]
+    apopt = [o.apoptosis_total for o in outs]
+    wl1 = [o.weight_l1_delta for o in outs]
     spawned = [o.spawned_food_energy for o in outs]
     rem_ed = [o.remaining_edible_energy for o in outs]
     ebirth = [o.elders_alive_at_birth for o in outs]
@@ -133,7 +138,12 @@ def _summarize(outs: list[V9EpisodeOut]) -> dict:
         "food_mean": float(np.mean(foods)),
         "tox_mean": float(np.mean(toxs)),
         "repro_mean": float(np.mean(repros)),
+        "shells_cracked_mean": float(np.mean(shells)),
+        "acoustic_peak_mean": float(np.mean(acoust)),
         "awake_mean": float(np.mean(awakes)),
+        "mitosis_mean": float(np.mean(mitos)),
+        "apoptosis_mean": float(np.mean(apopt)),
+        "weight_l1_delta_mean": float(np.mean(wl1)),
         "spawned_food_energy_mean": float(np.mean(spawned)),
         "remaining_edible_energy_mean": float(np.mean(rem_ed)),
         "elders_alive_at_birth_mean": float(np.mean(ebirth)),
