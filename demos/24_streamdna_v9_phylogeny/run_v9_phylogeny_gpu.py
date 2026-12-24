@@ -83,14 +83,21 @@ class CpuEpisodeOut(ctypes.Structure):
 
 
 def compile_gpu_lib(arch: str = "native") -> ctypes.CDLL:
-    cmd = [
-        "nvcc", "-O3", "-std=c++17",
-        f"-arch={arch}",
-        "-Xcompiler", "-fPIC", "-shared",
-        f"-I{ROOT}", str(CU_SRC), "-o", str(SO_OUT),
-    ]
-    subprocess.run(cmd, check=True)
-    lib = ctypes.CDLL(str(SO_OUT))
+    h = hashlib.sha256(arch.encode("utf-8"))
+    for src in (ROOT / "core/streamdna_v9.hpp", ROOT / "core/world2d_v9.hpp", CU_SRC):
+        h.update(src.read_bytes())
+    cached_so = pathlib.Path(f"/tmp/libevolve_v9_gpu_{arch}_{h.hexdigest()[:12]}.so")
+    if not cached_so.exists():
+        tmp_so = pathlib.Path(f"/tmp/libevolve_v9_gpu_{arch}_{os.getpid()}.so")
+        cmd = [
+            "nvcc", "-O3", "-std=c++17",
+            f"-arch={arch}",
+            "-Xcompiler", "-fPIC", "-shared",
+            f"-I{ROOT}", str(CU_SRC), "-o", str(tmp_so),
+        ]
+        subprocess.run(cmd, check=True)
+        os.replace(tmp_so, cached_so)
+    lib = ctypes.CDLL(str(cached_so))
     fp = ctypes.POINTER(ctypes.c_float)
     lib.v9_gpu_max_h.restype = ctypes.c_int
     lib.v9_gpu_max_n.restype = ctypes.c_int
@@ -279,14 +286,16 @@ def main() -> None:
     ap.add_argument("--hl", type=int, default=10)
     ap.add_argument("--n-max", type=int, default=64)
     ap.add_argument("--n-init-hid", type=int, default=8)
-    ap.add_argument("--pop", type=int, default=256)
+    ap.add_argument("--pop", type=int, default=512)
     ap.add_argument("--worlds", type=int, default=8)
+    ap.add_argument("--confirm-k", type=int, default=32, help="Top-K finalists confirmed on fresh worlds each gen")
+    ap.add_argument("--confirm-worlds", type=int, default=32, help="Fresh worlds per finalist in Stage-2 confirmation")
     ap.add_argument("--gens", type=int, default=400)
     ap.add_argument("--max-ticks", type=int, default=1200)
     ap.add_argument("--seed", type=int, default=101)
-    ap.add_argument("--lr", type=float, default=0.05)
+    ap.add_argument("--lr", type=float, default=0.45, help="Sep-CMA mean update rate c_m")
     ap.add_argument("--sigma", type=float, default=0.35)
-    ap.add_argument("--init-screen", type=int, default=4, help="Gen-0 wide multi-scale screening batches on cold start")
+    ap.add_argument("--init-screen", type=int, default=8, help="Gen-0 wide multi-scale screening batches on cold start")
     ap.add_argument("--init-from", type=str, default="")
     ap.add_argument("--duplicate-from", type=str, default="")
     ap.add_argument("--force-duplicate", action="store_true")
@@ -337,31 +346,44 @@ def main() -> None:
 
     n_f = mu.size
     sigma = np.full(n_f, args.sigma, dtype=np.float32)
-    m_adam = np.zeros(n_f, dtype=np.float32)
-    v_adam = np.zeros(n_f, dtype=np.float32)
+    n_elite = 8
+    confirm_k = min(max(n_elite * 2, args.confirm_k), args.pop)
+    confirm_w = max(args.worlds, args.confirm_worlds)
+
+    # Pure log-linear truncation weights for Top-mu (Sep-CMA-ES / (mu, lambda)-ES, ZERO stone majority vote!)
+    raw_w = np.log(n_elite + 0.5) - np.log(np.arange(1, n_elite + 1, dtype=np.float64))
+    cma_w = (raw_w / np.sum(raw_w)).astype(np.float32)
 
     rng = np.random.default_rng(args.seed)
     ws = lib.v9_gpu_create(args.pop, args.worlds, n_f, args.n_max, num_agents)
-    if not ws:
+    ws_conf = lib.v9_gpu_create(confirm_k, confirm_w, n_f, args.n_max, num_agents)
+    if not ws or not ws_conf:
+        if ws:
+            lib.v9_gpu_destroy(ws)
+        if ws_conf:
+            lib.v9_gpu_destroy(ws_conf)
         raise RuntimeError("v9_gpu_create failed (invalid bounds or OOM)")
     res_buf = (GpuLifeResult * (args.pop * args.worlds))()
+    conf_res = (GpuLifeResult * (confirm_k * confirm_w))()
     pop_buf = np.zeros((args.pop, n_f), dtype=np.float32)
+    conf_buf = np.zeros((confirm_k, n_f), dtype=np.float32)
 
     out_dir = pathlib.Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     stem = f"champ_v9_s{args.stage}_{hc}x{hl}_{n_f*4}b_seed{args.seed}"
 
+    elites = np.repeat(mu[None, :], n_elite, axis=0).astype(np.float32)
     best_fit = -1e18
     best_dna = mu.copy()
     mu_history: list[float] = []
     t0 = time.perf_counter()
 
     try:
-        # Pure black-box Gen-0 wide multi-scale screening on cold start (escapes -54.4 mitosis cliff)
+        # Pure black-box Gen-0 wide multi-scale screening + 32-world confirmation (strictly physical fitness!)
         if not args.init_from and not args.duplicate_from and args.init_screen > 0:
-            screen_scales = [0.35, 0.65, 1.00, 1.45]
-            scr_best_fit = -1e18
-            scr_best_dna = mu.copy()
+            screen_scales = [0.25, 0.40, 0.55, 0.75, 0.95, 1.20, 1.50, 1.90]
+            pool_cands: list[tuple[float, np.ndarray]] = []
+            per_batch_keep = max(4, confirm_k // max(1, args.init_screen) + 2)
             for bi in range(args.init_screen):
                 sc = screen_scales[bi % len(screen_scales)]
                 pop_buf[:] = (rng.standard_normal((args.pop, n_f)) * sc).astype(np.float32)
@@ -375,22 +397,58 @@ def main() -> None:
                     raise RuntimeError(f"Gen-0 screen failed with rc={rc}")
                 s_fits = verify_and_extract_fitness(res_buf, args.pop * args.worlds, f"screen_{bi}")
                 s_fits = s_fits.reshape(args.pop, args.worlds).mean(axis=1)
-                ti = int(np.argmax(s_fits))
-                if float(s_fits[ti]) > scr_best_fit:
-                    scr_best_fit = float(s_fits[ti])
-                    scr_best_dna = pop_buf[ti].copy()
-            mu = scr_best_dna.copy()
-            best_dna = scr_best_dna.copy()
-            best_fit = scr_best_fit
-            print(f"[S{args.stage} SCREEN] {args.init_screen * args.pop} wide candidates -> init mu fit={scr_best_fit:+.2f}")
+                top_idx = np.argsort(s_fits)[-per_batch_keep:]
+                for ti in top_idx:
+                    pool_cands.append((float(s_fits[ti]), pop_buf[int(ti)].copy()))
+            pool_cands.sort(key=lambda x: x[0], reverse=True)
+            for ci in range(confirm_k):
+                conf_buf[ci] = pool_cands[ci % len(pool_cands)][1]
+            rc = lib.v9_gpu_eval_generation(
+                ws_conf, conf_buf.ctypes.data_as(fp),
+                confirm_k, confirm_w, n_f, hc, hl,
+                args.n_max, args.n_init_hid, args.stage, args.max_ticks, num_agents,
+                int(args.seed) * 1000003 + 799999, conf_res,
+            )
+            if rc != 0:
+                raise RuntimeError(f"Gen-0 confirm failed with rc={rc}")
+            c_fits = verify_and_extract_fitness(conf_res, confirm_k * confirm_w, "screen_confirm")
+            c_fits = c_fits.reshape(confirm_k, confirm_w).mean(axis=1)
+            c_ord = np.argsort(c_fits)[::-1]
+            elites[:] = conf_buf[c_ord[:n_elite]]
+            mu = np.clip((cma_w[:, None] * elites).sum(axis=0), -6.0, 6.0).astype(np.float32)
+            best_dna = elites[0].copy()
+            best_fit = float(c_fits[c_ord[0]])
+            s_fd = float(np.mean([conf_res[int(c_ord[0]) * confirm_w + w].food_eaten for w in range(confirm_w)]))
+            s_tx = float(np.mean([conf_res[int(c_ord[0]) * confirm_w + w].toxin_eaten for w in range(confirm_w)]))
+            print(
+                f"[S{args.stage} SCREEN] {args.init_screen * args.pop} wide -> top-{confirm_k} confirmed({confirm_w}w): "
+                f"best={best_fit:+.2f} top{n_elite}={float(np.mean(c_fits[c_ord[:n_elite]])):+.2f} (fd={s_fd:.2f} tx={s_tx:.2f})"
+            )
 
+        c_m = float(np.clip(args.lr, 0.10, 0.85))
+        c_s = 0.22
         for gen in range(1, args.gens + 1):
-            half = args.pop // 2
-            eps = rng.standard_normal((half, n_f)).astype(np.float32)
-            eps[0] = 0.0
-            pop_buf[0:half] = mu[None, :] + sigma[None, :] * eps
-            pop_buf[half:] = mu[None, :] - sigma[None, :] * eps
-            pop_buf[half] = best_dna  # Evaluate current running elite on matched gen seeds
+            # 1. Diverse multi-scale + elite-centered population (strictly black-box, zero proxy!)
+            pop_buf[0] = mu
+            pop_buf[1 : 1 + n_elite] = elites
+            rem = args.pop - (1 + n_elite)
+            n_ant = (rem // 2) // 2  # antithetic pairs around mu
+            n_wide = rem // 4
+            n_elmut = rem - 2 * n_ant - n_wide
+
+            pos = 1 + n_elite
+            eps_a = rng.standard_normal((n_ant, n_f)).astype(np.float32)
+            pop_buf[pos : pos + n_ant] = np.clip(mu[None, :] + sigma[None, :] * eps_a, -6.0, 6.0)
+            pos += n_ant
+            pop_buf[pos : pos + n_ant] = np.clip(mu[None, :] - sigma[None, :] * eps_a, -6.0, 6.0)
+            pos += n_ant
+            eps_w = rng.standard_normal((n_wide, n_f)).astype(np.float32)
+            pop_buf[pos : pos + n_wide] = np.clip(mu[None, :] + (1.85 * sigma[None, :]) * eps_w, -6.0, 6.0)
+            pos += n_wide
+            e_pick = rng.integers(0, n_elite, size=n_elmut)
+            e_scales = np.where(rng.random(n_elmut) < 0.5, 0.45, 0.90).astype(np.float32)[:, None]
+            eps_e = rng.standard_normal((n_elmut, n_f)).astype(np.float32)
+            pop_buf[pos : pos + n_elmut] = np.clip(elites[e_pick] + (e_scales * sigma[None, :]) * eps_e, -6.0, 6.0)
 
             gen_seed = int(args.seed) * 1000003 + gen * 9176
             rc = lib.v9_gpu_eval_generation(
@@ -404,92 +462,102 @@ def main() -> None:
 
             raw_fits = verify_and_extract_fitness(res_buf, args.pop * args.worlds, f"gen_{gen}")
             fits = raw_fits.reshape(args.pop, args.worlds).mean(axis=1)
-            mu_history.append(float(fits[0]))
             fit_std = float(np.std(fits))
 
-            # Centered-rank shaping (OpenAI-ES / Rank-NES): compresses -54 mitosis cliff without any proxy reward!
-            ranks = np.empty(args.pop, dtype=np.float64)
-            order = np.argsort(fits)
-            ranks[order] = np.linspace(-0.5, 0.5, args.pop)
-            # Zero-variance dead-zone escape (prevents permanent freeze inside |u|<=th passive-stone basin!)
-            if fit_std < 1e-3:
-                sigma = np.clip(sigma * 1.35, 0.05, 1.00).astype(np.float32)
-                mu = np.clip(0.85 * mu + 0.15 * best_dna, -6.0, 6.0).astype(np.float32)
+            # 2. Stage-2 Physical Confirmation: confirm top-(confirm_k - n_elite) new mutants + n_elite elites on confirm_w FRESH worlds!
+            conf_buf[0:n_elite] = elites
+            new_ord = np.argsort(fits[1 + n_elite :])[::-1] + (1 + n_elite)
+            n_new = confirm_k - n_elite
+            conf_buf[n_elite:confirm_k] = pop_buf[new_ord[:n_new]]
+
+            conf_seed = int(args.seed) * 1000003 + gen * 9176 + 500009
+            rc = lib.v9_gpu_eval_generation(
+                ws_conf, conf_buf.ctypes.data_as(fp),
+                confirm_k, confirm_w, n_f, hc, hl,
+                args.n_max, args.n_init_hid, args.stage, args.max_ticks, num_agents,
+                conf_seed, conf_res,
+            )
+            if rc != 0:
+                raise RuntimeError(f"v9_gpu_eval_generation (confirm) failed with rc={rc}")
+
+            c_raw = verify_and_extract_fitness(conf_res, confirm_k * confirm_w, f"gen_{gen}_confirm")
+            c_fits = c_raw.reshape(confirm_k, confirm_w).mean(axis=1)
+            c_ord = np.argsort(c_fits)[::-1]
+
+            # Update Top-8 confirmed elites & Sep-CMA (mu, sigma) STRICTLY from top-8 confirmed winners!
+            top_elites = conf_buf[c_ord[:n_elite]].copy()
+            elites[:] = top_elites
+            top_fit_mean = float(np.mean(c_fits[c_ord[:n_elite]]))
+            best_gen_fit = float(c_fits[c_ord[0]])
+            mu_history.append(top_fit_mean)
+
+            if best_gen_fit > best_fit:
+                best_fit = best_gen_fit
+                best_dna = elites[0].copy()
+
+            old_mu = mu.copy()
+            elite_mean = (cma_w[:, None] * elites).sum(axis=0).astype(np.float32)
+            mu = np.clip((1.0 - c_m) * old_mu + c_m * elite_mean, -6.0, 6.0).astype(np.float32)
+
+            diff_e = elites - old_mu[None, :]
+            emp_var = (cma_w[:, None] * (diff_e * diff_e)).sum(axis=0).astype(np.float32)
+            if float(np.std(c_fits[:n_elite])) < 1e-3 and best_gen_fit <= -52.0:
+                # Zero-variance dead-zone escape if confirmed elites collapse into flat stone
+                sigma = np.clip(sigma * 1.25, 0.06, 0.90).astype(np.float32)
             else:
-                r_pos = ranks[1:half]
-                r_neg = ranks[half + 1:]
-                eps_p = eps[1:half]
-                adv = r_pos - r_neg
-                std_adv = float(np.std(adv)) + 1e-6
-                grad_mu = ((adv / std_adv)[:, None] * eps_p).mean(axis=0).astype(np.float32)
-                if np.all(np.isfinite(grad_mu)):
-                    pair_avg = 0.5 * (r_pos + r_neg)
-                    base_r = float(np.mean(pair_avg))
-                    std_r = float(np.std(pair_avg)) + 1e-6
-                    grad_sig = (((pair_avg - base_r) / std_r)[:, None] * (eps_p * eps_p - 1.0)).mean(axis=0).astype(np.float32)
-
-                    b1, b2 = 0.9, 0.999
-                    m_adam = b1 * m_adam + (1.0 - b1) * grad_mu
-                    v_adam = b2 * v_adam + (1.0 - b2) * (grad_mu * grad_mu)
-                    m_hat = m_adam / (1.0 - b1 ** gen)
-                    v_hat = v_adam / (1.0 - b2 ** gen)
-                    mu = np.clip(mu + args.lr * m_hat / (np.sqrt(v_hat) + 1e-8), -6.0, 6.0)
-                    sigma = np.clip(sigma * np.exp(0.04 * np.clip(grad_sig, -1.0, 1.0)), 0.05, 0.95).astype(np.float32)
-
-            top_i = int(np.argmax(fits))
-            if float(fits[top_i]) > best_fit:
-                best_fit = float(fits[top_i])
-                best_dna = pop_buf[top_i].copy()
-            elif float(fits[half]) > float(fits[0]) + 10.0 and fit_std > 1e-2:
-                # Gentle pure-fitness elite pull if mu drifted far below verified elite
-                mu = np.clip(0.95 * mu + 0.05 * best_dna, -6.0, 6.0).astype(np.float32)
+                new_var = (1.0 - c_s) * (sigma * sigma) + c_s * emp_var
+                sigma = np.clip(np.sqrt(np.maximum(new_var, 1e-6)), 0.04, 0.85).astype(np.float32)
 
             if gen == 1 or gen % 20 == 0 or gen == args.gens:
                 el = time.perf_counter() - t0
-                tot_ticks = sum(res_buf[i].ticks_alive for i in range(args.pop * args.worlds))
-                mean_food = float(np.mean([res_buf[i].food_eaten for i in range(args.pop * args.worlds)]))
-                mean_tox = float(np.mean([res_buf[i].toxin_eaten for i in range(args.pop * args.worlds)]))
-                mean_rep = float(np.mean([res_buf[i].repro_count for i in range(args.pop * args.worlds)]))
-                mean_aw = float(np.mean([res_buf[i].awake_final for i in range(args.pop * args.worlds)]))
+                tot_ticks = (
+                    sum(res_buf[i].ticks_alive for i in range(args.pop * args.worlds))
+                    + sum(conf_res[i].ticks_alive for i in range(confirm_k * confirm_w))
+                )
+                b0 = int(c_ord[0]) * confirm_w
+                b_food = float(np.mean([conf_res[b0 + w].food_eaten for w in range(confirm_w)]))
+                b_tox = float(np.mean([conf_res[b0 + w].toxin_eaten for w in range(confirm_w)]))
+                b_rep = float(np.mean([conf_res[b0 + w].repro_count for w in range(confirm_w)]))
+                b_aw = float(np.mean([conf_res[b0 + w].awake_final for w in range(confirm_w)]))
                 print(
-                    f"[S{args.stage} G{gen:4d}/{args.gens}] fit(mu={fits[0]:+6.2f} best={fits[top_i]:+6.2f} std={fit_std:5.2f}) "
-                    f"food={mean_food:.2f} tox={mean_tox:.2f} repro={mean_rep:.2f} awake={mean_aw:.1f} "
-                    f"sig={float(np.mean(sigma)):.3f} gen_ticks={tot_ticks:,d} ({el:.1f}s)"
+                    f"[S{args.stage} G{gen:4d}/{args.gens}] conf({confirm_w}w) best={best_gen_fit:+6.2f} top{n_elite}={top_fit_mean:+6.2f} "
+                    f"(pop_std={fit_std:5.2f}) | best: fd={b_food:.2f} tx={b_tox:.2f} f/t={b_food/(b_tox+1e-6):.2f} "
+                    f"repro={b_rep:.2f} aw={b_aw:.1f} | sig={float(np.mean(sigma)):.3f} ticks={tot_ticks:,d} ({el:.1f}s)"
                 )
 
-        # Fresh-seed selection between final mu and best_dna
-        pop_buf[:] = 0.0
-        pop_buf[0] = mu
-        pop_buf[1] = best_dna
+        # Fresh-seed 32-world selection among mu, best_dna, and top elites
+        conf_buf[:] = 0.0
+        conf_buf[0] = mu
+        conf_buf[1] = best_dna
+        n_cand_f = min(confirm_k, 2 + n_elite)
+        conf_buf[2:n_cand_f] = elites[: n_cand_f - 2]
         rc = lib.v9_gpu_eval_generation(
-            ws, pop_buf.ctypes.data_as(fp),
-            args.pop, args.worlds, n_f, hc, hl,
+            ws_conf, conf_buf.ctypes.data_as(fp),
+            confirm_k, confirm_w, n_f, hc, hl,
             args.n_max, args.n_init_hid, args.stage, args.max_ticks, num_agents,
-            int(args.seed) * 7777777 + 99991, res_buf,
+            int(args.seed) * 7777777 + 99991, conf_res,
         )
         if rc != 0:
             raise RuntimeError(f"fresh eval failed with rc={rc}")
-        fresh_raw = verify_and_extract_fitness(res_buf, 2 * args.worlds, "fresh_select")
-        fresh = fresh_raw.reshape(2, args.worlds).mean(axis=1)
-        sel_idx = 0 if fresh[0] >= fresh[1] else 1
-        if sel_idx == 0:
-            best_dna = mu.copy()
-            best_fit = float(fresh[0])
-        else:
-            best_fit = float(fresh[1])
+        fresh_raw = verify_and_extract_fitness(conf_res, n_cand_f * confirm_w, "fresh_select")
+        fresh = fresh_raw.reshape(n_cand_f, confirm_w).mean(axis=1)
+        sel_idx = int(np.argmax(fresh))
+        best_dna = conf_buf[sel_idx].copy()
+        best_fit = float(fresh[sel_idx])
 
         # Measure real ecological unharvested energy directly as remaining active positive edible energy!
-        sel_slice = [res_buf[sel_idx * args.worlds + w] for w in range(args.worlds)]
+        sel_slice = [conf_res[sel_idx * confirm_w + w] for w in range(confirm_w)]
         mean_spawned_food = float(np.mean([float(r.spawned_food_energy) for r in sel_slice]))
         mean_digested = float(np.mean([float(r.total_ingested) for r in sel_slice]))
         unharvested_mean = float(np.mean([float(r.remaining_edible_energy) for r in sel_slice]))
         unharvested_remaining = bool(unharvested_mean > UNHARVESTED_ENERGY_THRESHOLD)
         print(
-            f"[S{args.stage} FRESH] mu={fresh[0]:+6.2f} vs best={fresh[1]:+6.2f} -> selected={best_fit:+6.2f} "
+            f"[S{args.stage} FRESH({confirm_w}w)] mu={fresh[0]:+6.2f} best={fresh[1]:+6.2f} -> selected[{sel_idx}]={best_fit:+6.2f} "
             f"| remaining_edible={unharvested_mean:.1f} (spawned={mean_spawned_food:.1f}, focal_ing={mean_digested:+.1f})"
         )
     finally:
         lib.v9_gpu_destroy(ws)
+        lib.v9_gpu_destroy(ws_conf)
 
     # Strict non-negative plateau check over last 25% vs previous 25% of generations (rejects negative drift!)
     plateau_gain = None
