@@ -331,3 +331,18 @@ Strictly obeying [`AGENTS.md`](AGENTS.md) (**ZERO `core/streamdna_v7.hpp` crutch
 1. **For Gate-3**: Add ONE minimal local **synaptic eligibility trace `E`** (a 1-scalar decaying pre×post tag already native to biological 3-factor STDP, updated locally inside `L_phi` with zero episodic buffer or reverse-replay scaffold!).
 2. **For Gate-2**: Add ONE general, modality-free **multiplicative / bilinear dendritic interaction** (e.g., `u_next` receiving gated `bu * td` or SwiGLU-style paired channels inside the same homogeneous `StreamLayer`, zero 2D grid / `W_tr` / CEM assumptions!).
 
+---
+
+### Milestone `v8.0` · Codex-Audited Symmetric Local Eligibility Traces & `Pure-2-Cell` Scaffold Removal (`4,096 B`)
+
+- **Core & Gate Hardening (`core/streamdna_v8.hpp`, `tests/test_anti_crutch_v8.py`)**:
+  - Added symmetric local per-synapse multi-timescale eligibility traces `(E_f, E_s)` with DNA-learned decays (zero hardcoded delay constants, zero manual multiplicative feature products, zero state-rewind, `209`-line `step_stream()`, `0` runtime `malloc`).
+  - Passed independent Codex Gate-0 adversarial audit and hardened `10/10` automated gate under `python3 -O` on BOTH **3-Cell** and **Pure-2-Cell (`-DSD8_PURE_2CELL=1`, removing BOTH hardcoded `(1 - m)` and separate `G_omega`)**, with `6/6` negative mutation fixtures caught, `1×` STE gradient verification (`0.9975`), and `< 1e-12 @ 50t / < 1e-10 @ 250t` C++/Torch FP64 numerical agreement.
+- **Leak-Free Gate-3 Blind FP64 Audit (`Staged B → A`, `n = 3` unfiltered `S101/202/303`, `ddof = 1`, `120` lives/geom, [`audit_v8_3cell_gate3.json`](results/23_streamdna_v8_gate3/audit_v8_3cell_gate3.json), [`audit_v8_2cell_gate3.json`](results/23_streamdna_v8_gate3/audit_v8_2cell_gate3.json))**:
+  - **3-Cell (`4,096 B`)**: `1-Shot D=15` **`75.4 ± 28.4%`** (`L3_Std`, `S303 = 98.8%`) / **`77.5 ± 21.7%`** (`L3_Wide`, `S303 = 96.2%`) / **`75.4 ± 28.4%`** (`L4_Deep`, `S303 = 98.8%`). Negative controls confirm genuine causal reward attribution: `Reward Reversed` inverts to **`10.8–12.7%`** (`S303: 0.0%`, `-65 pp` swing), `Reward Removed / Shuffled` collapse to `41.9–45.4%`, and internal `Gate Closed` hits **`0.0%`**.
+  - **`Pure-2-Cell` (`-DSD8_PURE_2CELL=1`)**: `1-Shot D=15` **`59.6 ± 32.1%`** (`L3_Std`, `S303 = 95.0%`) / **`62.5 ± 23.3%`** (`L3_Wide`, `S303 = 89.4%`) / **`61.7 ± 28.7%`** (`L4_Deep`, `S303 = 94.4%`), with `Reward Reversed` inverting to **`19.8–26.2%`** (`S303: 3.1%`), `Gate Closed = 0.0%`, and sparser activity (`31.6–45.4%` vs `48.4–57.0%`).
+  - **Honest Boundary #1 (Multi-Cue Overwrite Spectrum `D = 3..36`)**: Across 35 unit-norm distractors and multiple simultaneous cues, `D = 3..36` sits at `25–32%` (`3-Cell S303` peak `36.9%` at `D=15`, `31.2%` at `D=36` vs `25%` chance), proving passive scalar EMA traces still suffer cross-cue interference without selective addressing.
+- **Gate-1 Preservation Blind FP64 Audit (Zero-Prior CUDA PGPE, `n = 3`, `108` lives, [`audit_v8_3cell_gate1.json`](results/23_streamdna_v8_gate1/audit_v8_3cell_gate1.json), [`audit_v8_2cell_gate1.json`](results/23_streamdna_v8_gate1/audit_v8_2cell_gate1.json))**:
+  - **3-Cell**: Clean width scaling (`L3_Std → L3_Wide`: `Vis_N 84.7% → 86.1%`, `Voice 79.6% → 82.4%`, `Seq 83.3% → 87.2%`) and major depth-transfer improvement on **`L4_Deep`** (`Vis_N = 81.9%`, shrinking `v7.1`'s `-13.9 pp` drop to `-2.8 pp`, and boosting **`L4_Deep WM_Dist` to `61.1%`**).
+  - **Honest Boundary #2 (`Pure-2-Cell` Cold-Start Variance)**: `Pure-2-Cell` proves viability (`Seq = 92.4%`, `Voice = 65.7%`, `3×` sparser `Act = 13.9–20.5%`), but removing `(1 - m)` increases single-stage cold-start variance (`Vis = 51–61%`, `WM_Dist = 20–25%`), directly motivating progressive phylogenetic ecological scaling (`v9`).
+

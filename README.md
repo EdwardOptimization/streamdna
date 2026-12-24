@@ -1,11 +1,11 @@
-# StreamDNA (`v7.1`) · Zero-Crutch Digital DNA for Scale-Ready Embodied Intelligence
+# StreamDNA (`v7.1` / `v8.0`) · Zero-Crutch Digital DNA for Scale-Ready Embodied Intelligence
 
 > **Companion Public Repositories**
 > - **Main Umbrella Paper (*Scaling Local Optimizers Up*, v0.4)**: [`EdwardOptimization/scaling-local-optimizers-up`](https://github.com/EdwardOptimization/scaling-local-optimizers-up)
 > - **Language Wing (Continuous Bilevel Local-Plasticity LM)**: [`EdwardOptimization/bilevel-llm`](https://github.com/EdwardOptimization/bilevel-llm)
-> - **Full Chronological Research History (`v3.2 → v7.1`)**: [`research/v7-scale-ready`](https://github.com/EdwardOptimization/streamdna/tree/research/v7-scale-ready) branch & [`JOURNEY.md`](JOURNEY.md)
+> - **Chronological Research Branches**: [`research/v7-scale-ready`](https://github.com/EdwardOptimization/streamdna/tree/research/v7-scale-ready) (`v3.2 → v7.1`), [`research/v8-grand-unification`](https://github.com/EdwardOptimization/streamdna/tree/research/v8-grand-unification) (`v8.0`) & [`JOURNEY.md`](JOURNEY.md)
 
-**StreamDNA v7.1** tests a single first-principles hypothesis: **evolution searches for a tiny, immutable, unlabeled local plasticity & neural dynamics program (`2,560 B = 640 float32`), not static task weights.** Born blank with zero backprop and strictly zero runtime heap allocation (`max_runtime_allocs = 0`), a single frozen `2,560 B` genome deploys across arbitrary network widths (`D = 64 → 2048`, **32× widening with zero retraining**), arbitrary depths (`L = 2..32`), and arbitrary wire permutations (`max|Δout| = 0.00e+00` in IEEE FP64) with real hardware Block-Zero Skipping.
+**StreamDNA** tests a single first-principles hypothesis: **evolution searches for a tiny, immutable, unlabeled local plasticity & neural dynamics program (`2,560 B` in `v7.1`; `4,096 B` with symmetric local eligibility traces & Pure-2-Cell ablation in `v8.0`), not static task weights.** Born blank with zero backprop and strictly zero runtime heap allocation (`max_runtime_allocs = 0`), a single frozen genome deploys across arbitrary network widths (`D = 64 → 2048`, **32× widening with zero retraining**), arbitrary depths (`L = 2..32`), and arbitrary wire permutations (`0.00e+00` in IEEE FP64) with real hardware Block-Zero Skipping.
 
 ![StreamDNA v7.1 Zero-Retrain Ultra-Wide Deployment Scaling (D = 64 to 2048)](results/22_v71_deployment_scaling/fig_v71_deployment_scaling.png)
 
@@ -98,35 +98,67 @@ We rigorously tested the **exact same frozen `2,560 B` `v7.1` kernel** on Gate-2
 
 ---
 
-## 5. Quickstart & Reproducibility
+## 5. Milestone `v8.0` · Codex-Audited Long-Delay Causal Attribution & Pure-2-Cell Scaffold Removal (`4,096 B`)
+
+Built directly from the honest architectural boundaries exposed by `v7.1`, **`StreamDNA v8.0`** ([`core/streamdna_v8.hpp`](core/streamdna_v8.hpp), `209`-line `step_stream()`, `4,096 B = 1,024 float32`) adds strictly local symmetric multi-timescale synaptic eligibility traces `(E_f, E_s)` with DNA-learned decay rates (zero hardcoded delay constants, zero episodic buffers, zero state rewind), upgrades the automated anti-crutch gate from `7/7` to **`10/10` hardened checks** ([`tests/test_anti_crutch_v8.py`](tests/test_anti_crutch_v8.py) under `python3 -O`, including all-wire sensory+motor permutation equivariance, `6/6` negative mutation fixtures, `1×` STE grad verification, `< 1e-12 @ 50t / < 1e-10 @ 250t` C++/Torch FP64 parity, and live behavioral negative controls), and evaluates a **Scaffold-Removal `Pure-2-Cell` control arm (`-DSD8_PURE_2CELL=1`)** that deletes BOTH hardcoded `(1 - m)` consolidation and separate `G_omega`.
+
+### A. Leak-Free Gate-3 Blind FP64 Audit (`Staged B → A`, `n = 3` unfiltered `S101/202/303`, `ddof = 1`, `120` lives/geom, `0` runtime `malloc`)
+
+Per-life randomized action order, unit-norm distractors, forward-only gated external motor output, and **all 4 negative controls** ([3-Cell JSON](results/23_streamdna_v8_gate3/audit_v8_3cell_gate3.json), [Pure-2-Cell JSON](results/23_streamdna_v8_gate3/audit_v8_2cell_gate3.json)):
+
+| Arm | Geometry | `1-Shot D=15` (`S303` peak) | `Reward Removed` | `Reward Shuffled` | `Reward Reversed` | `Gate Closed` | `D15` / `D36` Multi-Cue (`S303`) | `Active` |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **3-Cell** (`4,096 B`) | `L3_Std {20,64,64}` | **75.4 ± 28.4%** (`98.8%`) | 44.8 ± 13.6% | 45.4 ± 9.7% | **12.7 ± 12.8%** (`0.0%`) | **0.0%** | 31.5% / 29.8% (`36.9% / 30.0%`) | 54.9% |
+| **3-Cell** (`4,096 B`) | `L3_Wide {20,128,128}` | **77.5 ± 21.7%** (`96.2%`) | 41.9 ± 16.8% | 45.2 ± 9.7% | **10.8 ± 8.9%** (`1.2%`) | **0.0%** | 30.4% / 29.6% (`36.2% / 30.6%`) | 57.0% |
+| **3-Cell** (`4,096 B`) | `L4_Deep {20,64,64,64}` | **75.4 ± 28.4%** (`98.8%`) | 45.0 ± 13.3% | 45.4 ± 9.7% | **12.3 ± 12.5%** (`0.0%`) | **0.0%** | 31.7% / 29.4% (`35.6% / 31.2%`) | 48.4% |
+| **Pure-2-Cell** (`-DSD8_PURE_2CELL=1`) | `L3_Std {20,64,64}` | **59.6 ± 32.1%** (`95.0%`) | 38.1 ± 18.1% | 40.0 ± 15.5% | **21.5 ± 25.7%** (`3.1%`) | **0.0%** | 25.4% / 26.9% (`26.2% / 31.9%`) | **31.6%** |
+| **Pure-2-Cell** (`-DSD8_PURE_2CELL=1`) | `L3_Wide {20,128,128}` | **62.5 ± 23.3%** (`89.4%`) | 41.5 ± 9.0% | 44.6 ± 6.7% | **26.2 ± 20.7%** (`6.2%`) | **0.0%** | 26.2% / 24.4% (`23.8% / 28.1%`) | **37.5%** |
+| **Pure-2-Cell** (`-DSD8_PURE_2CELL=1`) | `L4_Deep {20,64,64,64}` | **61.7 ± 28.7%** (`94.4%`) | 38.1 ± 18.0% | 40.6 ± 11.5% | **19.8 ± 25.7%** (`3.1%`) | **0.0%** | 25.4% / 28.1% (`22.5% / 30.6%`) | **45.4%** |
+
+### B. Gate-1 Preservation Blind FP64 Audit (Zero-Prior CUDA PGPE, `n = 3`, `108` lives, `0` runtime `malloc`)
+
+([3-Cell JSON](results/23_streamdna_v8_gate1/audit_v8_3cell_gate1.json), [Pure-2-Cell JSON](results/23_streamdna_v8_gate1/audit_v8_2cell_gate1.json)):
+- **3-Cell**: Scales cleanly from `L3_Std` (`Vis_N = 84.7%`, `Voice = 79.6%`, `Seq = 83.3%`, `WM_Dist = 47.2%`) to `L3_Wide` (`Vis_N = 86.1%`, `Voice = 82.4%`, `Post-V = 83.3%`, `Seq = 87.2%`, `WM_Dist = 49.3%`) and **`L4_Deep`** (`Vis_N = 81.9%`, slashing `v7.1`'s `-13.9 pp` depth drop to `-2.8 pp`, while lifting **`L4_Deep WM_Dist` to `61.1%`**).
+- **Pure-2-Cell**: Confirms 2-cell viability (`Seq = 92.4%`, `Voice = 65.7%`, **`3×` sparser activity `13.9–20.5%`**), while trailing 3-Cell on `Vision` (`51–61%`) and `WM_Dist` (`20–25%`) under single-stage cold-start evolution.
+
+### C. Honest `v8.0` Scientific Boundaries (Directly Motivating `v9` Phylogenetic Scaling)
+1. **Multi-Cue Distractor Overwrite Spectrum (`D = 3..36`)**: Although `v8.0` decisively breaks `v7.1`'s `D ≈ 1–2` wall on leak-free `1-Shot D=15` (`77.5%` mean / `98.8%` peak 3-Cell; `62.5%` mean / `95.0%` peak Pure-2-Cell with clean `-65 pp` / `-42 pp` reward-reversal inversion), the multi-cue 35-distractor overwrite spectrum `D ∈ {3, 8, 15, 24, 36}` sits at **`25–32%`** (`S303` peak `36.9%` vs `25%` chance), showing that passive scalar EMA traces still suffer cross-cue interference without selective addressing.
+2. **Cold-Start Variance Without `(1 - m)`**: Removing hardcoded `(1 - m)` and `G_omega` in `Pure-2-Cell` succeeds cleanly on strong seeds (`S303: 95.0%` 1-shot, `92.4%` Gate-1 `Seq`), but exhibits higher single-stage cold-start seed variance (`±23–32 pp` on Gate-3; lower cold-start Gate-1 vision and `Read = 14–21%` without hardcoded `err_g *`), directly motivating progressive phylogenetic ecological scaling (`v9`).
+
+---
+
+## 6. Quickstart & Reproducibility
 
 ```bash
-# 1. Run the 7-check automated anti-crutch, FP64 permutation-equivariance & zero-malloc gate (~3s):
-python3 tests/test_anti_crutch.py
+# 1. Run BOTH automated anti-crutch gates (v7.1 7/7 PASS & v8.0 10/10 PASS on 3-Cell + Pure-2-Cell):
+python3 -O tests/test_anti_crutch.py
+python3 -O tests/test_anti_crutch_v8.py
 
-# 2. Reproduce the Gate-1 Grand Slam 108-life IEEE FP64 blind audit:
+# 2. Reproduce v8.0 Gate-3 (full delay spectrum + all 4 negative controls) & Gate-1 FP64 blind audits:
+CUDA_VISIBLE_DEVICES="" python3 demos/23_streamdna_v8_core/audit_v8_gate3.py --seeds 101 202 303 --lives 40
+CUDA_VISIBLE_DEVICES="" python3 demos/23_streamdna_v8_core/audit_v8_gate3.py --seeds 101 202 303 --lives 40 --pure-2cell
+CUDA_VISIBLE_DEVICES="" python3 demos/23_streamdna_v8_core/audit_v8_gate1.py --seeds 101 202 303 --lives 12
+
+# 3. Reproduce v7.1 Gate-1 Grand Slam & 32x Zero-Retrain Deployment Scaling Sweep (D = 64 -> 2048):
 python3 demos/19_streamdna_v7_gate1/audit_v7_gate1.py
-
-# 3. Reproduce the 32x Zero-Retrain Deployment Scaling Sweep (D = 64 -> 2048, FP64, 0-malloc):
 CUDA_VISIBLE_DEVICES="" python3 demos/22_v71_deployment_scaling/run_deployment_scaling_sweep.py
-
-# 4. Reproduce the honest Gate-2 (Real 3D MuJoCo) and Gate-3 (Delay-Horizon) FP64 blind audits:
-CUDA_VISIBLE_DEVICES="" python3 demos/20_streamdna_v7_gate2/audit_v7_gate2.py --layers 2 --hidden 256
-python3 demos/21_streamdna_v7_gate3/audit_v7_gate3.py
 ```
 
 ---
 
-## 6. Historical Archive (`v3.2 → v6.1`) & Repository Map
+## 7. Historical Archive (`v3.2 → v8.0`) & Repository Map
 
 All earlier scaffolded milestones — including `v3.2` zero-text 16 kHz Mandarin voice control ([`media/demo_voice_puppy.gif`](media/demo_voice_puppy.gif)), `0 dB` silent visual flashcard reading ([`media/demo_visual_reading.gif`](media/demo_visual_reading.gif)), `v6.1` `1,664 B` all-7-capability unified organism (`demos/17_streamdna_v61_grand_unified/`), and the technical report ([`paper/streamdna_tech_report.pdf`](paper/streamdna_tech_report.pdf)) — are preserved alongside `v7.1` and documented chronologically in [`JOURNEY.md`](JOURNEY.md) and [`PRIORS_LEDGER.md`](PRIORS_LEDGER.md).
 
 | Directory | Contents |
 | :--- | :--- |
 | [`core/streamdna_v7.hpp`](core/streamdna_v7.hpp) | Sealed zero-crutch `v7.1` (`2,560 B`) homogeneous stack (single flat arena, `0` runtime `malloc`) |
-| [`tests/test_anti_crutch.py`](tests/test_anti_crutch.py) | 7-check destructive anti-crutch, FP64 permutation-equivariance, snapshot parity & hygiene gate |
+| [`core/streamdna_v8.hpp`](core/streamdna_v8.hpp) | Codex-audited `v8.0` (`4,096 B`) symmetric local eligibility-trace core (`3-Cell` + `-DSD8_PURE_2CELL=1`) |
+| [`tests/test_anti_crutch.py`](tests/test_anti_crutch.py) | `v7.1` 7-check destructive anti-crutch, FP64 permutation-equivariance, snapshot parity & hygiene gate |
+| [`tests/test_anti_crutch_v8.py`](tests/test_anti_crutch_v8.py) | `v8.0` 10-check hardened Bitter-Lesson gate (all-wire equivariance, 6/6 mutation fixtures, `<1e-10` 250t parity) |
 | [`demos/19_streamdna_v7_gate1/`](demos/19_streamdna_v7_gate1/) | Gate-1 `280D` multimodal continual learning, silent reading & working-memory evolution + FP64 audit |
 | [`demos/20_streamdna_v7_gate2/`](demos/20_streamdna_v7_gate2/) | Bit-exact PyTorch twin (`v7_torch_twin.py`), Staged `B → A` Gate-2 pipeline & Real 3D MuJoCo FP64 audit |
 | [`demos/21_streamdna_v7_gate3/`](demos/21_streamdna_v7_gate3/) | Staged `B → A` Gate-3 long-delay attribution pipeline & FP64 delay-horizon audit |
 | [`demos/22_v71_deployment_scaling/`](demos/22_v71_deployment_scaling/) | `32×` Zero-Retrain Ultra-Wide Deployment Scaling Sweep (`D = 64 → 2048`) & power-law analysis |
-| [`results/19..22_*/`](results/) | Sealed `2,560 B` `.bin` champions, complete per-seed FP64 JSON audits & summary figures |
+| [`demos/23_streamdna_v8_core/`](demos/23_streamdna_v8_core/) | `v8.0` PyTorch twin (`v8_torch_twin.py`), leak-free Gate-3 Staged `B → A` & Gate-1 CUDA PGPE + FP64 audits |
+| [`results/19..23_*/`](results/) | Sealed `v7.1` (`2,560 B`) & `v8.0` (`4,096 B`) `.bin` champions, complete per-seed FP64 JSON audits & figures |
