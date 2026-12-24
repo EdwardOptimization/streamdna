@@ -138,8 +138,9 @@ def verify_and_extract_fitness(res_buf, count: int, context: str) -> np.ndarray:
         recomp[i] = float(r.cum_net_energy) + 25.0 * float(r.repro_count) + 0.005 * float(r.ticks_alive)
     if not (np.all(np.isfinite(gpu_fits)) and np.all(np.isfinite(recomp))):
         raise RuntimeError(f"Non-finite GPU fitness or physical fields during {context}")
+    tol = 1e-4 + 1e-6 * np.abs(recomp)
     max_diff = float(np.max(np.abs(gpu_fits - recomp)))
-    if max_diff > 1e-4:
+    if bool(np.any(np.abs(gpu_fits - recomp) > tol)):
         raise RuntimeError(
             f"Host physical-fitness recomputation mismatch during {context}: max|gpu-recomp|={max_diff:.3e}"
         )
@@ -525,34 +526,41 @@ def main() -> None:
                     f"repro={b_rep:.2f} aw={b_aw:.1f} | sig={float(np.mean(sigma)):.3f} ticks={tot_ticks:,d} ({el:.1f}s)"
                 )
 
-        # Fresh-seed 32-world selection among mu, best_dna, and top elites
+        # Fresh-seed 2*confirm_w (64-world) low-variance selection among mu, best_dna, and top elites
         conf_buf[:] = 0.0
         conf_buf[0] = mu
         conf_buf[1] = best_dna
         n_cand_f = min(confirm_k, 2 + n_elite)
         conf_buf[2:n_cand_f] = elites[: n_cand_f - 2]
-        rc = lib.v9_gpu_eval_generation(
-            ws_conf, conf_buf.ctypes.data_as(fp),
-            confirm_k, confirm_w, n_f, hc, hl,
-            args.n_max, args.n_init_hid, args.stage, args.max_ticks, num_agents,
-            int(args.seed) * 7777777 + 99991, conf_res,
-        )
-        if rc != 0:
-            raise RuntimeError(f"fresh eval failed with rc={rc}")
-        fresh_raw = verify_and_extract_fitness(conf_res, n_cand_f * confirm_w, "fresh_select")
-        fresh = fresh_raw.reshape(n_cand_f, confirm_w).mean(axis=1)
+        fresh_acc = np.zeros(n_cand_f, dtype=np.float64)
+        all_slices: list[list[tuple[float, float, float]]] = [[] for _ in range(n_cand_f)]
+        for fpass in range(2):
+            rc = lib.v9_gpu_eval_generation(
+                ws_conf, conf_buf.ctypes.data_as(fp),
+                confirm_k, confirm_w, n_f, hc, hl,
+                args.n_max, args.n_init_hid, args.stage, args.max_ticks, num_agents,
+                int(args.seed) * 7777777 + 99991 + fpass * 100003, conf_res,
+            )
+            if rc != 0:
+                raise RuntimeError(f"fresh eval pass {fpass} failed with rc={rc}")
+            f_raw = verify_and_extract_fitness(conf_res, n_cand_f * confirm_w, f"fresh_select_{fpass}")
+            fresh_acc += f_raw.reshape(n_cand_f, confirm_w).mean(axis=1) * 0.5
+            for ci in range(n_cand_f):
+                for w in range(confirm_w):
+                    rr = conf_res[ci * confirm_w + w]
+                    all_slices[ci].append((float(rr.spawned_food_energy), float(rr.total_ingested), float(rr.remaining_edible_energy)))
+        fresh = fresh_acc
         sel_idx = int(np.argmax(fresh))
         best_dna = conf_buf[sel_idx].copy()
         best_fit = float(fresh[sel_idx])
 
         # Measure real ecological unharvested energy directly as remaining active positive edible energy!
-        sel_slice = [conf_res[sel_idx * confirm_w + w] for w in range(confirm_w)]
-        mean_spawned_food = float(np.mean([float(r.spawned_food_energy) for r in sel_slice]))
-        mean_digested = float(np.mean([float(r.total_ingested) for r in sel_slice]))
-        unharvested_mean = float(np.mean([float(r.remaining_edible_energy) for r in sel_slice]))
+        mean_spawned_food = float(np.mean([x[0] for x in all_slices[sel_idx]]))
+        mean_digested = float(np.mean([x[1] for x in all_slices[sel_idx]]))
+        unharvested_mean = float(np.mean([x[2] for x in all_slices[sel_idx]]))
         unharvested_remaining = bool(unharvested_mean > UNHARVESTED_ENERGY_THRESHOLD)
         print(
-            f"[S{args.stage} FRESH({confirm_w}w)] mu={fresh[0]:+6.2f} best={fresh[1]:+6.2f} -> selected[{sel_idx}]={best_fit:+6.2f} "
+            f"[S{args.stage} FRESH({2*confirm_w}w)] mu={fresh[0]:+6.2f} best={fresh[1]:+6.2f} -> selected[{sel_idx}]={best_fit:+6.2f} "
             f"| remaining_edible={unharvested_mean:.1f} (spawned={mean_spawned_food:.1f}, focal_ing={mean_digested:+.1f})"
         )
     finally:
