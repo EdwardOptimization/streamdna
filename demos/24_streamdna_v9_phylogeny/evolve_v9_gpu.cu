@@ -1,23 +1,17 @@
 // ============================================================================
 // StreamDNA v9.0 — Extreme-Throughput 100% GPU-Resident CUDA Evolution Engine
 //
-// Performance & Bitter-Lesson Architecture (RTX 5090 / Blackwell Optimized):
-//   * 100% GPU-Resident Rollouts: Both World2DV9 continuous 2D physics/acoustics
-//     and StreamDNA v9 Pure-2-Cell dynamics/plasticity/mitosis execute fused
-//     inside a single CUDA kernel for the entire lifetime (ZERO host-device
-//     sync per tick; ZERO Python loop per tick).
-//   * 1 Block (64 threads) = 1 Complete Life (candidate c, world w), launched
-//     at pop * worlds >= 2,048..8,192 simultaneous lives for 95%+ SM occupancy.
-//   * Shared-Memory DNA Broadcast: Candidate's compact 1-4 KB (C_theta, L_phi)
-//     genome loads ONCE into __shared__ memory and broadcasts at L1/SRAM speed.
-//   * Coalesced SoA Column-Major Synapses (W_T[src_j * N_max + dst_i]):
-//     Threads tid = dst_i perform 100% stride-1 coalesced warp loads/stores.
-//   * Lossless 0 * W = 0 Uniform Skip + Strictly Zero Dormant-Slot Compute:
-//     Only awake source nodes active_idx[0..n_awake-1] are visited; h_prev[j]==0
-//     skips uniformly across all 64 threads with ZERO warp divergence.
-//   * Immutable Physical Fitness ONLY:
-//       fitness = cum_net_energy + 0.02f * ticks_alive
-//     ZERO psychological proxy rewards, ZERO internal-state peeking.
+// Performance & Parity Contract (RTX 5090 / Blackwell Optimized):
+//   * Supports variable DNA widths H_c, H_l up to 96 (1 KB -> 2 KB -> 4 KB ->
+//     8.3 KB neutral gene duplication H = 10 -> 20 -> 40 -> 80) in __shared__.
+//   * Exact algorithmic & seed parity with core/streamdna_v9.hpp + world2d_v9.hpp:
+//       - Shared sd9_world_seed() / sd9_brain_seed() derivation
+//       - Identical FMA membrane association & post-apoptosis ATP accounting
+//       - Stage 5+ real elder online pre-warm (`elder_prewarm_ticks`) before
+//         spawning naive focal newborn (agent 0)
+//       - Shared sd9_physical_fitness(ag) (ZERO psychological proxy rewards,
+//         ZERO internal-state peeking!)
+//   * Full bounds, dimension, cudaMemcpy, kernel-launch & isfinite guards.
 // ============================================================================
 
 #include <cuda_runtime.h>
@@ -31,9 +25,9 @@
 using namespace streamdna9;
 
 static constexpr int GPU_BLOCK_THREADS = 64;
-static constexpr int GPU_MAX_H_SMEM    = 64; // Supports 1 KB -> 2 KB -> 4 KB -> 6.6 KB in fast SRAM
+static constexpr int GPU_MAX_H_SMEM    = 96; // Supports H = 10 -> 20 -> 40 -> 80 (8,320 B) in SRAM
 static constexpr int GPU_MAX_N_NODES   = 128;
-static constexpr int GPU_MAX_AGENTS_K  = 3;  // Stage 1-4: 1 agent; Stage 5-6: up to 3 agents (elders+newborn)
+static constexpr int GPU_MAX_AGENTS_K  = 3;
 
 struct GpuDnaSmem {
   int H_c, H_l;
@@ -99,8 +93,6 @@ struct GpuLifeResult {
   int   mitosis_total;
 };
 
-// Reusable per-agent compact node vectors stored in global VRAM (for multi-agent Stage 5/6)
-// Single-agent Stages 1..4 stay 100% inside __shared__!
 struct GpuAgentNodeState {
   float    u[GPU_MAX_N_NODES];
   float    h[GPU_MAX_N_NODES];
@@ -117,15 +109,15 @@ struct GpuAgentNodeState {
 };
 
 __global__ void eval_v9_phylogeny_kernel(
-    const float *__restrict__ pop_dna,       // [pop * dna_floats]
+    const float *__restrict__ pop_dna,
     int pop, int worlds, int dna_floats, int hc, int hl,
     int n_max, int n_init_hid, int stage, int max_ticks, int num_agents,
     uint64_t gen_seed,
-    float *__restrict__ d_W_T,               // [pop*worlds*num_agents * n_max * n_max] column-major [j * n_max + i]
+    float *__restrict__ d_W_T,
     float *__restrict__ d_S1_T,
     float *__restrict__ d_S2_T,
-    GpuAgentNodeState *__restrict__ d_nodes, // [pop*worlds*num_agents]
-    GpuLifeResult *__restrict__ out_res)     // [pop*worlds]
+    GpuAgentNodeState *__restrict__ d_nodes,
+    GpuLifeResult *__restrict__ out_res)
 {
   const int life_id = blockIdx.x;
   const int total_lives = pop * worlds;
@@ -136,7 +128,6 @@ __global__ void eval_v9_phylogeny_kernel(
   const int tid      = threadIdx.x;
   const int na       = (num_agents < 1) ? 1 : (num_agents > GPU_MAX_AGENTS_K ? GPU_MAX_AGENTS_K : num_agents);
 
-  // Shared-memory DNA broadcast + active brain scratch + unified 2D physics world
   __shared__ GpuDnaSmem s_dna;
   __shared__ World2DV9  s_world;
   __shared__ float      s_x_bnd[W9_N_BND];
@@ -152,14 +143,16 @@ __global__ void eval_v9_phylogeny_kernel(
   __shared__ uint8_t    s_alive[GPU_MAX_N_NODES];
   __shared__ int        s_active_idx[GPU_MAX_N_NODES];
   __shared__ float      s_spike_red[GPU_BLOCK_THREADS];
+  __shared__ float      s_spike_tot;
   __shared__ int        s_n_awake;
   __shared__ int        s_n_hid;
   __shared__ int        s_best_p;
   __shared__ int        s_dorm_k;
   __shared__ int        s_mitosis_tot;
+  __shared__ int        s_prewarm_ticks;
   __shared__ uint64_t   s_brain_tick;
 
-  // 1. Cooperative coalesced load of candidate DNA into __shared__ SRAM
+  // 1. Cooperative load of candidate DNA into __shared__ SRAM (supports up to H=96 / 9.9 KB)
   const float *src_dna = &pop_dna[size_t(cand_id) * dna_floats];
   if (tid == 0) {
     s_dna.H_c = hc;
@@ -179,11 +172,12 @@ __global__ void eval_v9_phylogeny_kernel(
   for (int i = tid; i < n_lw1; i += GPU_BLOCK_THREADS) s_dna.l_w1[i] = src_dna[off_lw1 + i];
   for (int i = tid; i < n_lw2; i += GPU_BLOCK_THREADS) s_dna.l_w2[i] = src_dna[off_lw2 + i];
 
-  // 2. Initialize unified 2D physics & acoustics world (all candidates share matched world seeds!)
-  const uint64_t world_seed = sd9_mix64(gen_seed ^ (uint64_t(world_id + 1) * 0x9e3779b97f4a7c15ULL));
+  // 2. Shared deterministic world seed (exact parity with CPU bridge!)
+  const uint64_t world_seed = sd9_world_seed(gen_seed, world_id);
   if (tid == 0) {
     WorldPhysicsConfig wcfg = WorldPhysicsConfig::defaults(stage);
     s_world.init_world(world_seed, wcfg, na);
+    s_prewarm_ticks = (stage >= 5 && na >= 2) ? wcfg.elder_prewarm_ticks : 0;
   }
   __syncthreads();
 
@@ -192,24 +186,24 @@ __global__ void eval_v9_phylogeny_kernel(
   const float w_scale = rsqrtf(float(n_init > 1 ? n_init : 1));
   const size_t nn = size_t(n_max) * size_t(n_max);
 
-  // 3. Initialize all agents' brains in parallel (coalesced column-major W_T, S1_T, S2_T)
+  // 3. Initialize all agents' brains (exact sd9_brain_seed parity + full active_idx tail zero-init)
   for (int a = 0; a < na; ++a) {
-    const size_t ag_slot = size_t(life_id) * na + a;
+    const size_t ag_slot  = size_t(life_id) * na + a;
     const size_t syn_base = ag_slot * nn;
-    const uint64_t bseed = sd9_mix64(world_seed ^ (uint64_t(a + 1) * 0xbf58476d1ce4e5b9ULL));
+    const uint64_t bseed  = sd9_brain_seed(world_seed, a);
 
     for (int i = tid; i < n_max; i += GPU_BLOCK_THREADS) {
       uint8_t al = (i < n_init) ? uint8_t(1) : uint8_t(0);
       uint64_t ui = sd9_mix64(bseed ^ (uint64_t(i + 1) * 0x9e3779b97f4a7c15ULL));
-      s_alive[i]   = al;
-      s_uid[i]     = ui;
-      s_u[i]       = 0.0f;
-      s_h[i]       = 0.0f;
-      s_hprev[i]   = 0.0f;
-      s_cur[i]     = 0.0f;
-      s_rate[i]    = 0.0f;
-      s_trophic[i] = 0.0f;
-      if (i < n_init) s_active_idx[i] = i;
+      s_alive[i]      = al;
+      s_uid[i]        = ui;
+      s_u[i]          = 0.0f;
+      s_h[i]          = 0.0f;
+      s_hprev[i]      = 0.0f;
+      s_cur[i]        = 0.0f;
+      s_rate[i]       = 0.0f;
+      s_trophic[i]    = 0.0f;
+      s_active_idx[i] = (i < n_init) ? i : 0;
     }
     if (tid == 0) {
       s_n_awake    = n_init;
@@ -218,7 +212,6 @@ __global__ void eval_v9_phylogeny_kernel(
     }
     __syncthreads();
 
-    // Coalesced column-major init: W_T[j * n_max + i] for j -> i
     for (int j = 0; j < n_max; ++j) {
       uint8_t al_j = s_alive[j];
       uint64_t uj = s_uid[j];
@@ -235,19 +228,30 @@ __global__ void eval_v9_phylogeny_kernel(
     }
     if (na > 1) {
       GpuAgentNodeState &ns = d_nodes[ag_slot];
-      for (int i = tid; i < n_max; i += GPU_BLOCK_THREADS) {
-        ns.u[i] = s_u[i]; ns.h[i] = s_h[i]; ns.h_prev[i] = s_hprev[i];
-        ns.cur[i] = s_cur[i]; ns.rate[i] = s_rate[i]; ns.trophic[i] = s_trophic[i];
-        ns.uid[i] = s_uid[i]; ns.alive[i] = s_alive[i]; ns.active_idx[i] = s_active_idx[i];
+      for (int i = tid; i < GPU_MAX_N_NODES; i += GPU_BLOCK_THREADS) {
+        if (i < n_max) {
+          ns.u[i] = s_u[i]; ns.h[i] = s_h[i]; ns.h_prev[i] = s_hprev[i];
+          ns.cur[i] = s_cur[i]; ns.rate[i] = s_rate[i]; ns.trophic[i] = s_trophic[i];
+          ns.uid[i] = s_uid[i]; ns.alive[i] = s_alive[i]; ns.active_idx[i] = s_active_idx[i];
+        } else {
+          ns.u[i] = 0.0f; ns.h[i] = 0.0f; ns.h_prev[i] = 0.0f;
+          ns.cur[i] = 0.0f; ns.rate[i] = 0.0f; ns.trophic[i] = 0.0f;
+          ns.uid[i] = 0ULL; ns.alive[i] = 0; ns.active_idx[i] = 0;
+        }
       }
       if (tid == 0) { ns.n_awake = s_n_awake; ns.n_hid = s_n_hid; ns.tick = 0; }
     }
     __syncthreads();
   }
 
-  // 4. Fused GPU-Resident Lifetime Rollout (ZERO host-device sync across all max_ticks!)
-  for (int t = 0; t < max_ticks; ++t) {
-    if (!s_world.agents[0].alive) break;
+  // 4. Fused GPU-Resident Rollout: [0..prewarm-1] elders live & learn online, then focal spawns!
+  const int total_ticks = s_prewarm_ticks + max_ticks;
+  for (int t = 0; t < total_ticks; ++t) {
+    if (s_prewarm_ticks > 0 && t == s_prewarm_ticks) {
+      if (tid == 0) s_world.spawn_focal_newborn();
+      __syncthreads();
+    }
+    if (s_world.focal_spawned && !s_world.agents[0].alive) break;
 
     for (int a = 0; a < na; ++a) {
       if (tid == 0) {
@@ -260,7 +264,6 @@ __global__ void eval_v9_phylogeny_kernel(
       const size_t ag_slot  = size_t(life_id) * na + a;
       const size_t syn_base = ag_slot * nn;
 
-      // Load multi-agent node state if na > 1 (single-agent na == 1 stays 100% in __shared__!)
       if (na > 1) {
         const GpuAgentNodeState &ns = d_nodes[ag_slot];
         for (int i = tid; i < n_max; i += GPU_BLOCK_THREADS) {
@@ -284,21 +287,20 @@ __global__ void eval_v9_phylogeny_kernel(
       __syncthreads();
 
       // 4.2 Coalesced Synaptic Current I[i] = sum_{j in active_idx} W_T[j, i] * h_prev[j]
-      // Uniform lossless 0 * W = 0 skip + ZERO dormant iterations + 100% coalesced stride-1 reads!
       for (int i = tid; i < n_max; i += GPU_BLOCK_THREADS) {
         if (!s_alive[i]) { s_cur[i] = 0.0f; continue; }
         float acc = 0.0f;
         for (int aj = 0; aj < n_aw; ++aj) {
           int j = s_active_idx[aj];
           float hj = s_hprev[j];
-          if (hj == 0.0f) continue; // Uniform across entire warp -> 0 divergence, 0.00e+00 lossless!
+          if (hj == 0.0f) continue;
           acc = __fmaf_rn(d_W_T[syn_base + size_t(j) * n_max + i], hj, acc);
         }
         s_cur[i] = acc;
       }
       __syncthreads();
 
-      // 4.3 Parallel Homogeneous Vertex Cell C_theta (strictly skips dormant nodes!)
+      // 4.3 Parallel Homogeneous Vertex Cell C_theta (exact FMA association parity!)
       float local_spike = 0.0f;
       for (int i = tid; i < n_max; i += GPU_BLOCK_THREADS) {
         if (!s_alive[i]) {
@@ -323,9 +325,11 @@ __global__ void eval_v9_phylogeny_kernel(
       s_spike_red[tid] = local_spike;
       __syncthreads();
 
-      // Extract boundary motor outputs directly (ZERO G_omega cell!)
       if (tid == 0) {
         s_world.extract_motor_raw(a, s_h, s_raw_motors[a]);
+        float ssum = 0.0f;
+        for (int k = 0; k < GPU_BLOCK_THREADS; ++k) ssum += s_spike_red[k];
+        s_spike_tot = ssum;
       }
 
       // 4.4 Coalesced Parallel Signed Edge Cell L_phi (strictly awake edges ONLY!)
@@ -348,11 +352,8 @@ __global__ void eval_v9_phylogeny_kernel(
       }
       __syncthreads();
 
-      // 4.5 Mitosis & Apoptosis + Physical Brain ATP Reduction
+      // 4.5 Mitosis Selection
       if (tid == 0) {
-        float spike_sum = 0.0f;
-        for (int k = 0; k < GPU_BLOCK_THREADS; ++k) spike_sum += s_spike_red[k];
-
         int best_p = -1;
         float best_tr = 0.0f;
         for (int ai = 0; ai < n_aw; ++ai) {
@@ -382,28 +383,19 @@ __global__ void eval_v9_phylogeny_kernel(
         }
         s_best_p = best_p;
         s_dorm_k = dorm_k;
-
-        int active_edges = n_aw * (n_aw > 0 ? n_aw - 1 : 0);
-        float mit_paid = (dorm_k >= 0) ? ecfg.mitosis_cost : 0.0f;
-        s_brain_atp[a] = ecfg.c_cell_maint * float(s_n_hid)
-                       + ecfg.c_spike_cost * spike_sum
-                       + ecfg.c_syn_cost * float(active_edges)
-                       + mit_paid;
       }
       __syncthreads();
 
-      // Parallel zero-shock mitosis synapse attachment (W_T[:, dorm_k] = 0 -> 0.00e+00 shock!)
+      // Parallel zero-shock mitosis synapse attachment
       if (s_dorm_k >= 0) {
         const int dk = s_dorm_k;
         const int bp = s_best_p;
         const uint64_t udk = s_uid[dk];
         for (int m = tid; m < n_max; m += GPU_BLOCK_THREADS) {
-          // Outgoing column dk -> m strictly 0!
           size_t out_idx = syn_base + size_t(dk) * n_max + m;
           d_W_T[out_idx]  = 0.0f;
           d_S1_T[out_idx] = 0.0f;
           d_S2_T[out_idx] = 0.0f;
-          // Incoming row m -> dk seeded from parent bp
           size_t in_idx = syn_base + size_t(m) * n_max + dk;
           d_S1_T[in_idx] = 0.0f;
           d_S2_T[in_idx] = 0.0f;
@@ -417,7 +409,7 @@ __global__ void eval_v9_phylogeny_kernel(
       }
       __syncthreads();
 
-      // Apoptosis of chronically silent internal cells + compact active_idx rebuild
+      // 4.6 Apoptosis + Compact active_idx Rebuild + POST-APOPTOSIS Physical Brain ATP (Exact CPU Parity!)
       if (tid == 0) {
         bool dirty = (s_dorm_k >= 0);
         for (int ai = 0; ai < n_aw; ++ai) {
@@ -441,8 +433,16 @@ __global__ void eval_v9_phylogeny_kernel(
         if (dirty) {
           int cnt = 0;
           for (int i = 0; i < n_max; ++i) if (s_alive[i]) s_active_idx[cnt++] = i;
+          for (int i = cnt; i < n_max; ++i) s_active_idx[i] = 0;
           s_n_awake = cnt;
         }
+        // Strictly AFTER apoptosis (preserving pre-growth active_edges evaluated this tick!)
+        int active_edges = n_aw * (n_aw > 0 ? n_aw - 1 : 0);
+        float mit_paid = (s_dorm_k >= 0) ? ecfg.mitosis_cost : 0.0f;
+        s_brain_atp[a] = ecfg.c_cell_maint * float(s_n_hid)
+                       + ecfg.c_spike_cost * s_spike_tot
+                       + ecfg.c_syn_cost * float(active_edges)
+                       + mit_paid;
         s_brain_tick = btick + 1ULL;
       }
       __syncthreads();
@@ -459,14 +459,11 @@ __global__ void eval_v9_phylogeny_kernel(
       }
     }
 
-    // 4.6 Advance unified 2D physics + acoustics + digestion + energy conservation
-    if (tid == 0) {
-      s_world.step_world(s_raw_motors, s_brain_atp);
-    }
+    if (tid == 0) s_world.step_world(s_raw_motors, s_brain_atp);
     __syncthreads();
   }
 
-  // 5. Write strictly physical Darwinian survival fitness (ZERO internal-state peeking!)
+  // 5. Write strictly immutable physical Darwinian survival fitness (ZERO internal-state peeking!)
   if (tid == 0) {
     const OrganismBody &ag = s_world.agents[0];
     GpuLifeResult r{};
@@ -478,13 +475,12 @@ __global__ void eval_v9_phylogeny_kernel(
     r.toxin_eaten    = ag.toxin_eaten;
     r.awake_final    = (na > 1) ? d_nodes[size_t(life_id) * na].n_awake : s_n_awake;
     r.mitosis_total  = s_mitosis_tot;
-    // Immutable physical conservation fitness: cumulative net energy + survival duration
-    r.fitness        = ag.cum_net_energy + 0.02f * float(ag.ticks_alive);
+    float fit        = sd9_physical_fitness(ag);
+    r.fitness        = isfinite(fit) ? fit : -1e6f;
     out_res[life_id] = r;
   }
 }
 
-// Persistent GPU workspace (allocated ONCE at init; zero per-generation cudaMalloc!)
 struct GpuV9Workspace {
   int cap_pop, cap_worlds, cap_n_max, cap_agents, cap_dna_floats;
   float             *d_dna;
@@ -497,25 +493,35 @@ struct GpuV9Workspace {
 
 extern "C" {
 
+int v9_gpu_max_h() { return GPU_MAX_H_SMEM; }
+
 GpuV9Workspace *v9_gpu_create(int pop, int worlds, int dna_floats, int n_max, int num_agents) {
+  if (pop <= 0 || worlds <= 0 || dna_floats <= 0 || n_max <= 0 || n_max > GPU_MAX_N_NODES ||
+      (n_max % SD9_TILE) != 0 || num_agents < 1 || num_agents > GPU_MAX_AGENTS_K) {
+    return nullptr;
+  }
   auto *ws = new GpuV9Workspace();
   ws->cap_pop        = pop;
   ws->cap_worlds     = worlds;
   ws->cap_n_max      = n_max;
   ws->cap_agents     = num_agents;
   ws->cap_dna_floats = dna_floats;
+  ws->d_dna = ws->d_W_T = ws->d_S1_T = ws->d_S2_T = nullptr;
+  ws->d_nodes = nullptr; ws->d_res = nullptr;
 
   size_t total_lives = size_t(pop) * size_t(worlds);
   size_t total_syn   = total_lives * size_t(num_agents) * size_t(n_max) * size_t(n_max);
-  cudaError_t e = cudaSuccess;
-  e = cudaMalloc(&ws->d_dna,   size_t(pop) * size_t(dna_floats) * sizeof(float)); if (e != cudaSuccess) { delete ws; return nullptr; }
-  e = cudaMalloc(&ws->d_W_T,   total_syn * sizeof(float));                        if (e != cudaSuccess) { cudaFree(ws->d_dna); delete ws; return nullptr; }
-  e = cudaMalloc(&ws->d_S1_T,  total_syn * sizeof(float));                        if (e != cudaSuccess) { cudaFree(ws->d_dna); cudaFree(ws->d_W_T); delete ws; return nullptr; }
-  e = cudaMalloc(&ws->d_S2_T,  total_syn * sizeof(float));                        if (e != cudaSuccess) { cudaFree(ws->d_dna); cudaFree(ws->d_W_T); cudaFree(ws->d_S1_T); delete ws; return nullptr; }
-  e = cudaMalloc(&ws->d_nodes, total_lives * size_t(num_agents) * sizeof(GpuAgentNodeState));
-  if (e != cudaSuccess) { cudaFree(ws->d_dna); cudaFree(ws->d_W_T); cudaFree(ws->d_S1_T); cudaFree(ws->d_S2_T); delete ws; return nullptr; }
-  e = cudaMalloc(&ws->d_res,   total_lives * sizeof(GpuLifeResult));
-  if (e != cudaSuccess) { cudaFree(ws->d_dna); cudaFree(ws->d_W_T); cudaFree(ws->d_S1_T); cudaFree(ws->d_S2_T); cudaFree(ws->d_nodes); delete ws; return nullptr; }
+  if (cudaMalloc(&ws->d_dna,   size_t(pop) * size_t(dna_floats) * sizeof(float)) != cudaSuccess ||
+      cudaMalloc(&ws->d_W_T,   total_syn * sizeof(float)) != cudaSuccess ||
+      cudaMalloc(&ws->d_S1_T,  total_syn * sizeof(float)) != cudaSuccess ||
+      cudaMalloc(&ws->d_S2_T,  total_syn * sizeof(float)) != cudaSuccess ||
+      cudaMalloc(&ws->d_nodes, total_lives * size_t(num_agents) * sizeof(GpuAgentNodeState)) != cudaSuccess ||
+      cudaMalloc(&ws->d_res,   total_lives * sizeof(GpuLifeResult)) != cudaSuccess) {
+    cudaFree(ws->d_dna); cudaFree(ws->d_W_T); cudaFree(ws->d_S1_T);
+    cudaFree(ws->d_S2_T); cudaFree(ws->d_nodes); cudaFree(ws->d_res);
+    delete ws;
+    return nullptr;
+  }
   return ws;
 }
 
@@ -535,21 +541,39 @@ int v9_gpu_eval_generation(
     int pop, int worlds, int dna_floats, int hc, int hl,
     int n_max, int n_init_hid, int stage, int max_ticks, int num_agents,
     uint64_t gen_seed, GpuLifeResult *h_out_res) {
-  if (!ws || hc > GPU_MAX_H_SMEM || hl > GPU_MAX_H_SMEM || n_max > GPU_MAX_N_NODES) return -1;
+  if (!ws || !h_pop_dna || !h_out_res) return -1;
+  if (pop <= 0 || worlds <= 0 || pop > ws->cap_pop || worlds > ws->cap_worlds) return -2;
+  if (hc <= 0 || hl <= 0 || hc > GPU_MAX_H_SMEM || hl > GPU_MAX_H_SMEM) return -3;
+  if (dna_floats != StreamDNAv9::float_count(hc, hl) || dna_floats > ws->cap_dna_floats) return -4;
+  if (n_max <= 0 || n_max > ws->cap_n_max || (n_max % SD9_TILE) != 0) return -5;
+  if (num_agents < 1 || num_agents > ws->cap_agents || stage < 1 || stage > 6 || max_ticks <= 0) return -6;
+
   size_t total_lives = size_t(pop) * size_t(worlds);
-  cudaMemcpy(ws->d_dna, h_pop_dna, size_t(pop) * size_t(dna_floats) * sizeof(float), cudaMemcpyHostToDevice);
+  if (cudaMemcpy(ws->d_dna, h_pop_dna, size_t(pop) * size_t(dna_floats) * sizeof(float), cudaMemcpyHostToDevice) != cudaSuccess) {
+    return -7;
+  }
 
   eval_v9_phylogeny_kernel<<<int(total_lives), GPU_BLOCK_THREADS>>>(
       ws->d_dna, pop, worlds, dna_floats, hc, hl,
       n_max, n_init_hid, stage, max_ticks, num_agents,
       gen_seed, ws->d_W_T, ws->d_S1_T, ws->d_S2_T, ws->d_nodes, ws->d_res);
 
-  cudaError_t err = cudaDeviceSynchronize();
+  cudaError_t err = cudaGetLastError();
   if (err != cudaSuccess) {
-    std::fprintf(stderr, "[v9_gpu] CUDA error: %s\n", cudaGetErrorString(err));
-    return -2;
+    std::fprintf(stderr, "[v9_gpu] launch error: %s\n", cudaGetErrorString(err));
+    return -8;
   }
-  cudaMemcpy(h_out_res, ws->d_res, total_lives * sizeof(GpuLifeResult), cudaMemcpyDeviceToHost);
+  err = cudaDeviceSynchronize();
+  if (err != cudaSuccess) {
+    std::fprintf(stderr, "[v9_gpu] sync error: %s\n", cudaGetErrorString(err));
+    return -9;
+  }
+  if (cudaMemcpy(h_out_res, ws->d_res, total_lives * sizeof(GpuLifeResult), cudaMemcpyDeviceToHost) != cudaSuccess) {
+    return -10;
+  }
+  for (size_t i = 0; i < total_lives; ++i) {
+    if (!std::isfinite(h_out_res[i].fitness) || !std::isfinite(h_out_res[i].cum_net_energy)) return -11;
+  }
   return 0;
 }
 

@@ -17,6 +17,9 @@
 //          0 ATP. Awakening (mitosis) and dormancy return (apoptosis) are
 //          driven EXCLUSIVELY by C_theta's learned local trophic output when
 //          physical stomach energy E covers construction cost.
+//        * Declared Resource-Allocation Prior: at most 1 dormant cell may be
+//          recruited per tick by the single awake node with maximum trophic
+//          output (ties broken by permutation-invariant node uid).
 //        * Newly awakened cells attach with w_out = 0 -> exact 0.00e+00
 //          immediate behavioral shock on all existing nodes & motor wires.
 //   3. Lossless Hardware Tiling:
@@ -103,6 +106,13 @@ SD9_HD static inline uint64_t sd9_mix64(uint64_t z) {
   z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
   z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
   return z ^ (z >> 31);
+}
+// Shared deterministic seed derivation for exact CPU FP64 <-> CUDA FP32 parity
+SD9_HD static inline uint64_t sd9_world_seed(uint64_t base_seed, int world_idx) {
+  return sd9_mix64(base_seed ^ (uint64_t(world_idx + 1) * 0x9e3779b97f4a7c15ULL));
+}
+SD9_HD static inline uint64_t sd9_brain_seed(uint64_t world_seed, int agent_idx) {
+  return sd9_mix64(world_seed ^ (uint64_t(agent_idx + 1) * 0xbf58476d1ce4e5b9ULL));
 }
 SD9_HD static inline Real sd9_u01(uint64_t key) {
   return Real(sd9_mix64(key) >> 40) * Real(1.0 / 16777216.0);
@@ -249,7 +259,10 @@ struct BrainEnergyConfig {
   Real apoptosis_th;   // Trophic threshold below which a silent cell returns to dormancy
 
   SD9_HD static inline BrainEnergyConfig defaults() {
-    return {Real(0.0020), Real(0.0040), Real(0.00005), Real(4.0), Real(-2.0)};
+    // Calibrated physical ATP economy: cheap quiet brain ticks vs. expensive muscle/injury,
+    // allowing zero-firing organisms to survive past digestion & mid-life (>= 220 ticks)
+    // while strictly starving before episode end (600 ticks) if they never forage.
+    return {Real(0.0008), Real(0.0010), Real(0.000003), Real(6.0), Real(-2.0)};
   }
 };
 
@@ -321,6 +334,7 @@ struct StreamBrainV9 {
     for (int i = 0; i < N_max; ++i) {
       if (alive[i]) active_idx[n_awake++] = i;
     }
+    for (int i = n_awake; i < SD9_MAX_NODES; ++i) active_idx[i] = 0;
   }
 
   SD9_HD void init_birth(
@@ -417,7 +431,7 @@ struct StreamBrainV9 {
       dna.eval_vertex(u[i], cur[i], x_in, h_prev[i], rate[i], blood_dE, blood_E,
                       leak, drv, th, namp, rdec, tr);
       Real eps = sd9_hash_normal(uid[i], tick + 1ULL);
-      Real un  = sd9_clamp((Real(1) - leak) * u[i] + drv + namp * eps, Real(-5), Real(5));
+      Real un  = sd9_clamp(sd9_fma(Real(1) - leak, u[i], sd9_fma(namp, eps, drv)), Real(-5), Real(5));
       Real hn  = Real(0);
       if (un > th)       hn = sd9_tanh(un - th);
       else if (un < -th) hn = sd9_tanh(un + th);

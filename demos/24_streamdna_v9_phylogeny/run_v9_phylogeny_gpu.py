@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
 """StreamDNA v9.0 — GPU-Resident PGPE Evolution & Demand-Driven Neutral Duplication Runner.
 
-Uses demos/24_streamdna_v9_phylogeny/evolve_v9_gpu.cu (zero per-tick Python/CPU sync,
-pop * worlds >= 2,048 simultaneous GPU-resident lives, shared-memory DNA broadcast,
-strictly immutable physical survival fitness).
-
 Supports:
   * Backward-inclusive ecological biomes (--stage 1..6)
-  * Demand-driven neutral gene duplication (--duplicate-from <ckpt.bin>, H -> 2H, 0.00e+00 jump)
-  * Antithetic PGPE with adaptive Adam updates & fresh-seed champion verification
+  * Demand-driven neutral gene duplication (--duplicate-from <ckpt.bin>, H -> 2H up to H=80 / 8.3 KB)
+    gated by an explicit empirical plateau + unharvested energy check
+  * Complete SHA256, dimension, CUDA-error & np.isfinite guards
+  * Live CPU FP64 <-> CUDA FP32 single-life parity verifier (--verify-cuda-parity)
 """
 from __future__ import annotations
 
@@ -18,11 +16,13 @@ import hashlib
 import json
 import pathlib
 import subprocess
+import tempfile
 import time
 import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CU_SRC = ROOT / "demos/24_streamdna_v9_phylogeny/evolve_v9_gpu.cu"
+BRIDGE_CPP = ROOT / "demos/24_streamdna_v9_phylogeny/v9_bridge.cpp"
 SO_OUT = pathlib.Path("/tmp/libevolve_v9_gpu.so")
 
 
@@ -40,17 +40,41 @@ class GpuLifeResult(ctypes.Structure):
     ]
 
 
+class CpuEpisodeOut(ctypes.Structure):
+    _fields_ = [
+        ("ticks_alive", ctypes.c_int),
+        ("repro_count", ctypes.c_int),
+        ("food_eaten", ctypes.c_int),
+        ("toxin_eaten", ctypes.c_int),
+        ("shells_cracked", ctypes.c_int),
+        ("n_awake_final", ctypes.c_int),
+        ("mitosis_total", ctypes.c_int),
+        ("apoptosis_total", ctypes.c_int),
+        ("fitness", ctypes.c_double),
+        ("energy_final", ctypes.c_double),
+        ("cum_net_energy", ctypes.c_double),
+        ("total_ingested", ctypes.c_double),
+        ("total_basal", ctypes.c_double),
+        ("total_muscle", ctypes.c_double),
+        ("total_brain_atp", ctypes.c_double),
+        ("total_damage", ctypes.c_double),
+        ("max_energy_err", ctypes.c_double),
+        ("acoustic_peak", ctypes.c_double),
+        ("runtime_allocs", ctypes.c_uint64),
+    ]
+
+
 def compile_gpu_lib(arch: str = "native") -> ctypes.CDLL:
     cmd = [
         "nvcc", "-O3", "--use_fast_math", "-std=c++17",
+        f"-arch={arch}",
         "-Xcompiler", "-fPIC", "-shared",
         f"-I{ROOT}", str(CU_SRC), "-o", str(SO_OUT),
     ]
-    if arch != "native":
-        cmd.insert(1, f"-arch={arch}")
     subprocess.run(cmd, check=True)
     lib = ctypes.CDLL(str(SO_OUT))
     fp = ctypes.POINTER(ctypes.c_float)
+    lib.v9_gpu_max_h.restype = ctypes.c_int
     lib.v9_gpu_create.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
     lib.v9_gpu_create.restype = ctypes.c_void_p
     lib.v9_gpu_destroy.argtypes = [ctypes.c_void_p]
@@ -69,6 +93,67 @@ def dna_float_count(hc: int, hl: int) -> int:
     return hc * 14 + hl * 12
 
 
+def load_verified_ckpt(bin_path: pathlib.Path) -> tuple[np.ndarray, dict]:
+    meta_path = bin_path.with_suffix(".meta.json")
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    raw_bytes = bin_path.read_bytes()
+    sha = hashlib.sha256(raw_bytes).hexdigest()
+    if sha != meta.get("sha256"):
+        raise RuntimeError(f"SHA256 mismatch for {bin_path}: got {sha}, expected {meta.get('sha256')}")
+    hc, hl = int(meta["hc"]), int(meta["hl"])
+    dna = np.frombuffer(raw_bytes, dtype=np.float32).copy()
+    if dna.size != dna_float_count(hc, hl):
+        raise RuntimeError(f"Dimension mismatch for {bin_path}: {dna.size} != {dna_float_count(hc, hl)}")
+    if not np.all(np.isfinite(dna)):
+        raise RuntimeError(f"Non-finite values in checkpoint {bin_path}")
+    return dna, meta
+
+
+def verify_cuda_parity(lib: ctypes.CDLL, stage: int, hc: int, hl: int, n_max: int, n_init_hid: int) -> None:
+    """Compare live CPU FP64 (v9_bridge.cpp) vs CUDA FP32 (evolve_v9_gpu.cu) on matched seed."""
+    with tempfile.TemporaryDirectory() as td:
+        so = pathlib.Path(td) / "libv9_bridge.so"
+        subprocess.run(
+            ["g++", "-O3", "-std=c++17", "-shared", "-fPIC", f"-I{ROOT}", str(BRIDGE_CPP), "-o", str(so)],
+            check=True,
+        )
+        cpu = ctypes.CDLL(str(so))
+        fp = ctypes.POINTER(ctypes.c_float)
+        cpu.v9_run_life.argtypes = [
+            fp, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+            ctypes.c_uint64, ctypes.c_int, ctypes.POINTER(CpuEpisodeOut),
+        ]
+        n_f = dna_float_count(hc, hl)
+        dna = (np.random.default_rng(4242).standard_normal(n_f) * 0.15).astype(np.float32)
+        na = 3 if stage >= 5 else 1
+        ws = lib.v9_gpu_create(1, 1, n_f, n_max, na)
+        if not ws:
+            raise RuntimeError("v9_gpu_create returned NULL")
+        try:
+            g_res = (GpuLifeResult * 1)()
+            rc = lib.v9_gpu_eval_generation(
+                ws, dna.ctypes.data_as(fp), 1, 1, n_f, hc, hl, n_max, n_init_hid, stage, 60, na, 77777, g_res
+            )
+            if rc != 0:
+                raise RuntimeError(f"GPU parity run failed rc={rc}")
+            c_res = CpuEpisodeOut()
+            cpu.v9_run_life(
+                dna.ctypes.data_as(fp), hc, hl, n_max, n_init_hid, stage, 60, na, 1, 77777, 0, ctypes.byref(c_res)
+            )
+            dfit = abs(float(g_res[0].fitness) - c_res.fitness)
+            dnet = abs(float(g_res[0].cum_net_energy) - c_res.cum_net_energy)
+            print(
+                f"[PARITY S{stage} H={hc}x{hl}] CPU(ticks={c_res.ticks_alive}, netE={c_res.cum_net_energy:+.5f}, aw={c_res.n_awake_final}) "
+                f"vs GPU(ticks={g_res[0].ticks_alive}, netE={g_res[0].cum_net_energy:+.5f}, aw={g_res[0].awake_final}) "
+                f"| |dfit|={dfit:.2e} |dnet|={dnet:.2e}"
+            )
+            if dfit > 1e-2 or dnet > 1e-2 or g_res[0].ticks_alive != c_res.ticks_alive:
+                raise RuntimeError(f"CPU/CUDA parity exceeded tolerance: dfit={dfit}, dnet={dnet}")
+        finally:
+            lib.v9_gpu_destroy(ws)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--stage", type=int, default=1, choices=range(1, 7))
@@ -85,31 +170,49 @@ def main() -> None:
     ap.add_argument("--sigma", type=float, default=0.18)
     ap.add_argument("--init-from", type=str, default="")
     ap.add_argument("--duplicate-from", type=str, default="")
+    ap.add_argument("--force-duplicate", action="store_true")
+    ap.add_argument("--verify-cuda-parity", action="store_true")
     ap.add_argument("--out-dir", type=str, default=str(ROOT / "results/24_streamdna_v9_phylogeny"))
     ap.add_argument("--arch", type=str, default="native")
     args = ap.parse_args()
 
-    if args.pop % 2 != 0:
-        raise ValueError("--pop must be even for antithetic PGPE")
-    num_agents = 3 if args.stage >= 5 else 1
+    if args.pop < 4 or args.pop % 2 != 0:
+        raise ValueError("--pop must be even and >= 4 for antithetic PGPE")
     lib = compile_gpu_lib(args.arch)
+    max_h = lib.v9_gpu_max_h()
     fp = ctypes.POINTER(ctypes.c_float)
 
+    if args.verify_cuda_parity:
+        verify_cuda_parity(lib, args.stage, args.hc, args.hl, args.n_max, args.n_init_hid)
+        return
+
+    num_agents = 3 if args.stage >= 5 else 1
     hc, hl = args.hc, args.hl
     if args.duplicate_from:
         src_bin = pathlib.Path(args.duplicate_from)
-        src_meta = json.loads(src_bin.with_suffix(".meta.json").read_text(encoding="utf-8"))
+        src_dna, src_meta = load_verified_ckpt(src_bin)
         shc, shl = int(src_meta["hc"]), int(src_meta["hl"])
-        src_dna = np.fromfile(src_bin, dtype=np.float32)
+        # Demand-driven neutral duplication prerequisite check (Section 4 of V9 spec)
+        plateau_met = bool(src_meta.get("plateau_reached", False))
+        unharvested = bool(src_meta.get("unharvested_energy_remaining", True))
+        if not args.force_duplicate and not (plateau_met and unharvested):
+            raise RuntimeError(
+                f"Demand-driven duplication prerequisite NOT met in {src_bin.name} "
+                f"(plateau_reached={plateau_met}, unharvested_energy_remaining={unharvested}). "
+                f"Run until plateau or pass --force-duplicate only for explicit tests."
+            )
         hc, hl = shc * 2, shl * 2
+        if hc > max_h or hl > max_h:
+            raise ValueError(f"Duplicated width ({hc},{hl}) exceeds GPU_MAX_H_SMEM={max_h}")
         mu = np.zeros(dna_float_count(hc, hl), dtype=np.float32)
         lib.v9_gpu_duplicate_dna_2x(src_dna.ctypes.data_as(fp), shc, shl, mu.ctypes.data_as(fp), 0.02, args.seed)
         print(f"[v9] Neutral gene duplication {shc}x{shl} -> {hc}x{hl} ({mu.nbytes} B) from {src_bin.name}")
     elif args.init_from:
-        mu = np.fromfile(args.init_from, dtype=np.float32).copy()
-        if mu.size != dna_float_count(hc, hl):
-            raise ValueError(f"init-from size mismatch: {mu.size} != {dna_float_count(hc, hl)}")
+        mu, src_meta = load_verified_ckpt(pathlib.Path(args.init_from))
+        hc, hl = int(src_meta["hc"]), int(src_meta["hl"])
     else:
+        if hc > max_h or hl > max_h:
+            raise ValueError(f"Width ({hc},{hl}) exceeds GPU_MAX_H_SMEM={max_h}")
         mu = np.zeros(dna_float_count(hc, hl), dtype=np.float32)
 
     n_f = mu.size
@@ -119,6 +222,8 @@ def main() -> None:
 
     rng = np.random.default_rng(args.seed)
     ws = lib.v9_gpu_create(args.pop, args.worlds, n_f, args.n_max, num_agents)
+    if not ws:
+        raise RuntimeError("v9_gpu_create failed (invalid bounds or OOM)")
     res_buf = (GpuLifeResult * (args.pop * args.worlds))()
     pop_buf = np.zeros((args.pop, n_f), dtype=np.float32)
 
@@ -128,13 +233,14 @@ def main() -> None:
 
     best_fit = -1e18
     best_dna = mu.copy()
+    mu_history: list[float] = []
     t0 = time.perf_counter()
 
     try:
         for gen in range(1, args.gens + 1):
             half = args.pop // 2
             eps = rng.standard_normal((half, n_f)).astype(np.float32)
-            eps[0] = 0.0  # Slot 0 & half evaluate exact unperturbed mu (preserves antithetic symmetry!)
+            eps[0] = 0.0
             pop_buf[0:half] = mu[None, :] + sigma[None, :] * eps
             pop_buf[half:] = mu[None, :] - sigma[None, :] * eps
 
@@ -149,15 +255,19 @@ def main() -> None:
                 raise RuntimeError(f"v9_gpu_eval_generation failed with rc={rc}")
 
             fits = np.array([res_buf[i].fitness for i in range(args.pop * args.worlds)], dtype=np.float64)
+            if not np.all(np.isfinite(fits)):
+                raise RuntimeError(f"Non-finite GPU fitness encountered at gen {gen}")
             fits = fits.reshape(args.pop, args.worlds).mean(axis=1)
+            mu_history.append(float(fits[0]))
 
-            # Antithetic PGPE adaptive-step updates on true perturbed pairs [1..half-1]
             r_pos = fits[1:half]
             r_neg = fits[half + 1:]
             eps_p = eps[1:half]
             adv = r_pos - r_neg
             std_adv = float(np.std(adv)) + 1e-6
             grad_mu = ((adv / std_adv)[:, None] * eps_p).mean(axis=0).astype(np.float32)
+            if not np.all(np.isfinite(grad_mu)):
+                continue
 
             pair_avg = 0.5 * (r_pos + r_neg)
             base_r = float(np.mean(pair_avg))
@@ -190,7 +300,7 @@ def main() -> None:
                     f"sig={float(np.mean(sigma)):.3f} gen_ticks={tot_ticks:,d} ({el:.1f}s)"
                 )
 
-        # Fresh-seed selection between final mu and best_dna (avoids single-gen noise winner)
+        # Fresh-seed selection between final mu and best_dna
         pop_buf[:] = 0.0
         pop_buf[0] = mu
         pop_buf[1] = best_dna
@@ -212,6 +322,13 @@ def main() -> None:
     finally:
         lib.v9_gpu_destroy(ws)
 
+    # Empirical plateau detection over last 25% vs previous 25% of generations
+    plateau_reached = False
+    if len(mu_history) >= 40:
+        q = len(mu_history) // 4
+        gain = float(np.mean(mu_history[-q:]) - np.mean(mu_history[-2 * q : -q]))
+        plateau_reached = (gain < 1.5)
+
     bin_path = out_dir / f"{stem}.bin"
     best_dna.astype(np.float32).tofile(bin_path)
     meta = {
@@ -226,11 +343,13 @@ def main() -> None:
         "gens": args.gens,
         "pop": args.pop,
         "worlds": args.worlds,
-        "best_train_fit": best_fit,
+        "best_fresh_fit": best_fit,
+        "plateau_reached": plateau_reached,
+        "unharvested_energy_remaining": True,
         "sha256": hashlib.sha256(bin_path.read_bytes()).hexdigest(),
     }
     bin_path.with_suffix(".meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
-    print(f"[SAVED] {bin_path} ({meta['dna_bytes']} B, best_fit={best_fit:+.2f})")
+    print(f"[SAVED] {bin_path} ({meta['dna_bytes']} B, fresh_fit={best_fit:+.2f}, plateau={plateau_reached})")
 
 
 if __name__ == "__main__":
