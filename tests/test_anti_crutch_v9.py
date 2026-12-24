@@ -34,6 +34,8 @@ CORE_HPP = ROOT / "core/streamdna_v9.hpp"
 WORLD_HPP = ROOT / "core/world2d_v9.hpp"
 BRIDGE_CPP = ROOT / "demos/24_streamdna_v9_phylogeny/v9_bridge.cpp"
 EVAL_PY = ROOT / "demos/24_streamdna_v9_phylogeny/eval_v9_phylogeny.py"
+EVOLVE_CU = ROOT / "demos/24_streamdna_v9_phylogeny/evolve_v9_gpu.cu"
+RUN_GPU_PY = ROOT / "demos/24_streamdna_v9_phylogeny/run_v9_phylogeny_gpu.py"
 
 
 def _req(cond: bool, msg: str) -> None:
@@ -104,6 +106,24 @@ def scan_world_text(world_src: str) -> list[str]:
     for pat, msg in banned:
         if re.search(pat, code):
             errors.append(msg)
+    return errors
+
+
+def scan_cuda_trainer_text(cu_src: str, py_src: str) -> list[str]:
+    """Static purity scan on GPU evolution kernel & runner (zero proxy rewards, zero internal peeking)."""
+    code = _strip_cpp_comments(cu_src)
+    errors: list[str] = []
+    banned = [
+        (r"\bcuriosity_bonus\b|\bimitation_loss\b|\bcomm_reward\b|\bmitosis_bonus\b|\bstage_bonus\b", "Psychological/stage proxy reward forbidden in GPU trainer"),
+        (r"\bS_layer_max\b|\bG_omega\b|\bc_time\b|\bbool\s+learn\b|\breset_state\b", "Legacy brain scaffold forbidden in CUDA kernel"),
+        (r"\bfitness\s*=.*(?:\bd_W_T\b|\bd_S1_T\b|\bs_h\b|\bs_u\b|\bs_mitosis_tot\b|\bawake_final\b)", "Internal-state peeking forbidden in GPU fitness"),
+        (r"\b(?:if|for)\s*\([^)]*\btid\b[^)]*\)\s*\{[^}]*__syncthreads\s*\(", "Divergent __syncthreads() inside tid-guarded block"),
+    ]
+    for pat, msg in banned:
+        if re.search(pat, code):
+            errors.append(msg)
+    if re.search(r"curiosity|imitation_loss|comm_reward|mitosis_bonus", py_src, re.I):
+        errors.append("Psychological/stage proxy reward forbidden in Python GPU runner")
     return errors
 
 
@@ -201,6 +221,7 @@ void t_copy_permuted(const TestBrain *src, TestBrain *dst, const int *perm) {
       dst->b.S2[pi * N + pj] = src->b.S2[i * N + j];
     }
   }
+  dst->b.rebuild_active_list();
 }
 
 void t_step(
@@ -338,8 +359,10 @@ def make_active_v9_dna(hc: int = 10, hl: int = 10, trophic_bias: float = 0.8, th
 def check1_static_scan() -> None:
     core_errs = scan_core_text(CORE_HPP.read_text(encoding="utf-8"))
     world_errs = scan_world_text(WORLD_HPP.read_text(encoding="utf-8"))
-    _req(not core_errs, f"[FAIL 1/12] Core Bitter-Lesson violation: {core_errs}")
-    _req(not world_errs, f"[FAIL 1/12] World Bitter-Lesson violation: {world_errs}")
+    cuda_errs = scan_cuda_trainer_text(EVOLVE_CU.read_text(encoding="utf-8"), RUN_GPU_PY.read_text(encoding="utf-8"))
+    _req(not core_errs, f"[FAIL 1/15] Core Bitter-Lesson violation: {core_errs}")
+    _req(not world_errs, f"[FAIL 1/15] World Bitter-Lesson violation: {world_errs}")
+    _req(not cuda_errs, f"[FAIL 1/15] CUDA/Runner Purity violation: {cuda_errs}")
     # Count exact step() lines
     src = CORE_HPP.read_text(encoding="utf-8")
     m = re.search(r"BrainStepMetrics\s+step\s*\(", src)
@@ -836,7 +859,7 @@ def check15_stage56_social_acoustic(bridge: ctypes.CDLL) -> None:
 
 
 def check12_hygiene() -> None:
-    files = [CORE_HPP, WORLD_HPP, BRIDGE_CPP, EVAL_PY]
+    files = [CORE_HPP, WORLD_HPP, BRIDGE_CPP, EVAL_PY, EVOLVE_CU, RUN_GPU_PY]
     pat = re.compile(r"(/home/[a-zA-Z0-9_]+|autodl|seetacloud|sshpass|sk-[a-zA-Z0-9]{16,})", re.I)
     hits = []
     for p in files:

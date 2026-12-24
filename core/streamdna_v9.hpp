@@ -63,8 +63,20 @@ SD9_HD static inline Real sd9_clamp(Real x, Real lo, Real hi) {
   return x < lo ? lo : (x > hi ? hi : x);
 }
 SD9_HD static inline Real sd9_abs(Real x) { return x < Real(0) ? -x : x; }
+SD9_HD static inline Real sd9_fma(Real a, Real b, Real c) {
+#if defined(__CUDA_ARCH__) && !defined(SD9_USE_DOUBLE)
+  return __fmaf_rn(a, b, c);
+#else
+  return a * b + c;
+#endif
+}
 SD9_HD static inline Real sd9_tanh(Real x) {
-  return std::tanh(sd9_clamp(x, Real(-16), Real(16)));
+  Real xc = sd9_clamp(x, Real(-16), Real(16));
+#if defined(__CUDA_ARCH__) && !defined(SD9_USE_DOUBLE)
+  return tanhf(xc);
+#else
+  return std::tanh(xc);
+#endif
 }
 SD9_HD static inline Real sd9_sig(Real x) {
   Real xc = sd9_clamp(x, Real(-16), Real(16));
@@ -77,8 +89,13 @@ SD9_HD static inline Real sd9_sig(Real x) {
 SD9_HD static inline Real sd9_silu(Real z) { return z * sd9_sig(z); }
 SD9_HD static inline Real sd9_softplus(Real x) {
   if (x > Real(16)) return x;
+#if defined(__CUDA_ARCH__) && !defined(SD9_USE_DOUBLE)
+  if (x < -16.0f) return __expf(x);
+  return log1pf(__expf(x));
+#else
   if (x < Real(-16)) return std::exp(x);
   return std::log1p(std::exp(x));
+#endif
 }
 
 // Permutation-invariant SplitMix64 counter hash (ZERO global loop-order RNG dependency!)
@@ -191,9 +208,9 @@ struct StreamDNAv9 {
     for (int h = 0; h < H_c; ++h) {
       const Real *wh = &c_w1[h * SD9_C_IN];
       Real z = Real(0);
-      for (int j = 0; j < SD9_C_IN; ++j) z += wh[j] * x[j];
+      for (int j = 0; j < SD9_C_IN; ++j) z = sd9_fma(wh[j], x[j], z);
       Real a = sd9_silu(z);
-      for (int q = 0; q < SD9_C_OUT; ++q) o[q] += c_w2[q * H_c + h] * a;
+      for (int q = 0; q < SD9_C_OUT; ++q) o[q] = sd9_fma(c_w2[q * H_c + h], a, o[q]);
     }
     leak_o    = sd9_sig(o[0]);
     drive_o   = o[1];
@@ -214,9 +231,9 @@ struct StreamDNAv9 {
     for (int h = 0; h < H_l; ++h) {
       const Real *wh = &l_w1[h * SD9_L_IN];
       Real z = Real(0);
-      for (int j = 0; j < SD9_L_IN; ++j) z += wh[j] * x[j];
+      for (int j = 0; j < SD9_L_IN; ++j) z = sd9_fma(wh[j], x[j], z);
       Real a = sd9_silu(z);
-      for (int q = 0; q < SD9_L_OUT; ++q) o[q] += l_w2[q * H_l + h] * a;
+      for (int q = 0; q < SD9_L_OUT; ++q) o[q] = sd9_fma(l_w2[q * H_l + h], a, o[q]);
     }
     dw_o  = Real(0.10) * sd9_tanh(o[0]);
     ds1_o = Real(0.25) * sd9_tanh(o[1]);
@@ -254,6 +271,8 @@ struct StreamBrainV9 {
   BrainEnergyConfig ecfg;
   int N_bnd;        // Boundary wires (sensory + motor, always awake)
   int N_max;        // Total pre-allocated node pool (multiple of SD9_TILE = 16)
+  int n_awake;      // Compact active cell count (strictly skip dormant pool slots!)
+  int active_idx[SD9_MAX_NODES];
   uint64_t tick;
   uint64_t birth_seed;
 
@@ -297,6 +316,13 @@ struct StreamBrainV9 {
     tile_nz = u8_slab;
   }
 
+  SD9_HD void rebuild_active_list() {
+    n_awake = 0;
+    for (int i = 0; i < N_max; ++i) {
+      if (alive[i]) active_idx[n_awake++] = i;
+    }
+  }
+
   SD9_HD void init_birth(
       const float *dna_raw, int hc, int hl, int n_init_hid,
       uint64_t seed, BrainEnergyConfig cfg = BrainEnergyConfig::defaults()) {
@@ -319,6 +345,7 @@ struct StreamBrainV9 {
     }
     int n_tiles = N_max / SD9_TILE;
     for (int t = 0; t < n_tiles; ++t) tile_nz[t] = uint8_t(0);
+    rebuild_active_list();
 
     // Birth-time small symmetric random weights on initial awake subgraph ONLY;
     // dormant cells have strictly W = 0, S1 = 0, S2 = 0.
@@ -358,35 +385,32 @@ struct StreamBrainV9 {
       if (!nz) met.tiles_skipped++;
     }
 
-    // 2. Synaptic current I[i] = sum_j W[i, j] * h_prev[j] (lossless 0 * W = 0 tile skip)
-    for (int i = 0; i < N_max; ++i) {
-      if (!alive[i]) { cur[i] = Real(0); continue; }
+    // 2. Synaptic current I[i] = sum_j W[i, j] * h_prev[j]
+    // Strictly skips dormant targets via active_idx[0..n_awake-1] + lossless 0*W=0 tile skip!
+    for (int ai = 0; ai < n_awake; ++ai) {
+      int i = active_idx[ai];
       const Real *wi = &W[i * N_max];
       Real acc = Real(0);
       if (dense_ref) {
-        for (int j = 0; j < N_max; ++j) acc += wi[j] * h_prev[j];
+        for (int j = 0; j < N_max; ++j) acc = sd9_fma(wi[j], h_prev[j], acc);
       } else {
         for (int t = 0; t < n_tiles; ++t) {
           if (!tile_nz[t]) continue;
           int j0 = t * SD9_TILE;
           for (int j = j0; j < j0 + SD9_TILE; ++j) {
             if (h_prev[j] == Real(0)) continue;
-            acc += wi[j] * h_prev[j];
+            acc = sd9_fma(wi[j], h_prev[j], acc);
           }
         }
       }
       cur[i] = acc;
     }
 
-    // 3. Homogeneous Vertex Cell C_theta update across ALL awake nodes
+    // 3. Homogeneous Vertex Cell C_theta update strictly across awake nodes (0 dormant compute!)
     Real spike_sum = Real(0);
-    int n_awake = 0, n_hid = 0, n_fire = 0;
-    for (int i = 0; i < N_max; ++i) {
-      if (!alive[i]) {
-        u[i] = Real(0); h[i] = Real(0); rate[i] = Real(0); trophic[i] = Real(0);
-        continue;
-      }
-      n_awake++;
+    int n_hid = 0, n_fire = 0;
+    for (int ai = 0; ai < n_awake; ++ai) {
+      int i = active_idx[ai];
       if (i >= N_bnd) n_hid++;
       Real x_in = (i < N_bnd) ? x_ext[i] : Real(0);
       Real leak, drv, th, namp, rdec, tr;
@@ -409,15 +433,16 @@ struct StreamBrainV9 {
       for (int i = 0; i < N_bnd; ++i) h_bnd_out[i] = h[i];
     }
 
-    // 4. Homogeneous Signed Edge Cell L_phi plasticity on awake edges (always-learning!)
+    // 4. Homogeneous Signed Edge Cell L_phi plasticity strictly on awake edges (0 dormant compute!)
     int active_edges = 0;
-    for (int i = 0; i < N_max; ++i) {
-      if (!alive[i]) continue;
+    for (int ai = 0; ai < n_awake; ++ai) {
+      int i = active_idx[ai];
       Real *wi = &W[i * N_max];
       Real *s1i = &S1[i * N_max];
       Real *s2i = &S2[i * N_max];
-      for (int j = 0; j < N_max; ++j) {
-        if (!alive[j] || i == j) continue;
+      for (int aj = 0; aj < n_awake; ++aj) {
+        int j = active_idx[aj];
+        if (i == j) continue;
         active_edges++;
         Real dw, ds1, ds2;
         dna.eval_edge(h_prev[j], h[i], u[i], cur[i], wi[j], s1i[j], s2i[j], blood_dE,
@@ -429,18 +454,17 @@ struct StreamBrainV9 {
     }
 
     // 5. Self-Growing Dormant Cell Pool (Mitosis & Apoptosis via C_theta trophic ONLY!)
-    // Mitosis: highest-trophic awake node recruits 1 dormant slot if E covers construction cost.
-    // Newly awakened cell attaches with w_out = 0 -> exact 0.00e+00 immediate output shock!
     int best_p = -1;
     Real best_tr = Real(0);
-    for (int i = 0; i < N_max; ++i) {
-      if (!alive[i]) continue;
+    for (int ai = 0; ai < n_awake; ++ai) {
+      int i = active_idx[ai];
       if (trophic[i] > best_tr || (trophic[i] == best_tr && best_p >= 0 && uid[i] > uid[best_p])) {
         best_tr = trophic[i];
         best_p = i;
       }
     }
     int dorm_k = -1;
+    bool list_dirty = false;
     if (best_p >= 0 && raw_E >= ecfg.mitosis_cost) {
       for (int k = N_bnd; k < N_max; ++k) {
         if (!alive[k] && (dorm_k < 0 || uid[k] > uid[dorm_k])) dorm_k = k;
@@ -454,7 +478,6 @@ struct StreamBrainV9 {
         rate[dorm_k]    = Real(0);
         trophic[dorm_k] = Real(0);
         uid[dorm_k]     = sd9_mix64(uid[best_p] ^ ((tick + 1ULL) * 0x9e3779b97f4a7c15ULL));
-        // Outgoing synapses strictly 0 (zero-shock continuity!), incoming seeded from parent
         for (int m = 0; m < N_max; ++m) {
           W[m * N_max + dorm_k]  = Real(0);
           S1[m * N_max + dorm_k] = Real(0);
@@ -470,14 +493,15 @@ struct StreamBrainV9 {
         }
         met.mitosis_events = 1;
         met.mitosis_cost_paid = ecfg.mitosis_cost;
-        n_awake++;
         n_hid++;
+        list_dirty = true;
       }
     }
 
     // Apoptosis: chronically silent internal cell with trophic < apoptosis_th returns to dormancy.
-    for (int i = N_bnd; i < N_max; ++i) {
-      if (!alive[i] || i == dorm_k) continue;
+    for (int ai = 0; ai < n_awake; ++ai) {
+      int i = active_idx[ai];
+      if (i < N_bnd || i == dorm_k) continue;
       if (h[i] == Real(0) && rate[i] < Real(1e-3) && trophic[i] < ecfg.apoptosis_th) {
         alive[i] = uint8_t(0);
         u[i] = h[i] = h_prev[i] = cur[i] = rate[i] = trophic[i] = Real(0);
@@ -487,10 +511,11 @@ struct StreamBrainV9 {
           S2[i * N_max + m] = Real(0); S2[m * N_max + i] = Real(0);
         }
         met.apoptosis_events++;
-        n_awake--;
         n_hid--;
+        list_dirty = true;
       }
     }
+    if (list_dirty) rebuild_active_list();
 
     met.n_awake_total = n_awake;
     met.n_awake_hid   = n_hid;
