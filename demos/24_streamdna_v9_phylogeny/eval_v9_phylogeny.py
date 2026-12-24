@@ -63,6 +63,8 @@ class V9EpisodeOut(ctypes.Structure):
         ("max_energy_err", ctypes.c_double),
         ("acoustic_peak", ctypes.c_double),
         ("spawned_food_energy", ctypes.c_double),
+        ("remaining_edible_energy", ctypes.c_double),
+        ("weight_l1_delta", ctypes.c_double),
         ("elders_alive_at_birth", ctypes.c_int),
         ("elders_alive_at_end", ctypes.c_int),
         ("runtime_allocs", ctypes.c_uint64),
@@ -90,10 +92,12 @@ def compile_bridge(tmp_dir: pathlib.Path) -> ctypes.CDLL:
         ctypes.c_uint64, ctypes.c_int, ctypes.POINTER(V9EpisodeOut),
     ]
     lib.v9_run_life_ex.restype = ctypes.c_int
-    lib.v9_run_baseline.argtypes = [
+    lib.v9_run_baseline_matched.argtypes = [
+        ctypes.c_int, fp, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
         ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
-        ctypes.c_uint64, ctypes.POINTER(V9EpisodeOut),
+        ctypes.c_uint64, ctypes.c_int, ctypes.POINTER(V9EpisodeOut),
     ]
+    lib.v9_run_baseline_matched.restype = ctypes.c_int
     return lib
 
 
@@ -116,7 +120,7 @@ def _summarize(outs: list[V9EpisodeOut]) -> dict:
     repros = [o.repro_count for o in outs]
     awakes = [o.n_awake_final for o in outs]
     spawned = [o.spawned_food_energy for o in outs]
-    unharv = [o.spawned_food_energy - max(0.0, o.total_ingested) for o in outs]
+    rem_ed = [o.remaining_edible_energy for o in outs]
     ebirth = [o.elders_alive_at_birth for o in outs]
     eend = [o.elders_alive_at_end for o in outs]
     return {
@@ -131,7 +135,7 @@ def _summarize(outs: list[V9EpisodeOut]) -> dict:
         "repro_mean": float(np.mean(repros)),
         "awake_mean": float(np.mean(awakes)),
         "spawned_food_energy_mean": float(np.mean(spawned)),
-        "unharvested_energy_mean": float(np.mean(unharv)),
+        "remaining_edible_energy_mean": float(np.mean(rem_ed)),
         "elders_alive_at_birth_mean": float(np.mean(ebirth)),
         "elders_alive_at_end_mean": float(np.mean(eend)),
         "max_energy_err": float(max(o.max_energy_err for o in outs)),
@@ -207,14 +211,18 @@ def main() -> None:
             row = _summarize(outs)
             report["stages"][f"stage_{stage}"] = row
 
-            # Matched physical stone / spinning / constant-thrust controls on identical world seeds
+            # 1:1 Matched physical stone / spinning / constant-thrust controls (same 3-agent 180t prewarm on Stages 5-6!)
             base_rows = {}
             for bname, bmode in [("passive_stone", 5), ("spinning", 6), ("constant_thrust", 7)]:
                 bouts = []
                 for w_idx in range(args.worlds):
                     bo = V9EpisodeOut()
-                    wseed = sd9_world_seed(stage_base, w_idx)
-                    lib.v9_run_baseline(bmode, stage, args.max_ticks, 1, 1, 1, wseed, ctypes.byref(bo))
+                    rc = lib.v9_run_baseline_matched(
+                        bmode, dna.ctypes.data_as(fp), hc, hl, args.n_max, args.n_init_hid,
+                        stage, args.max_ticks, na, 1, 1, 1, stage_base, w_idx, ctypes.byref(bo),
+                    )
+                    if rc != 0:
+                        raise RuntimeError(f"v9_run_baseline_matched failed at stage={stage}, w={w_idx}, rc={rc}")
                     bouts.append(bo)
                 base_rows[bname] = _summarize(bouts)
             report["matched_baselines"][f"stage_{stage}"] = base_rows

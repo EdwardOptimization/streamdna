@@ -162,6 +162,7 @@ struct WorldPhysicsConfig {
   bool enable_morph_rand;    // ALWAYS true in Stage 3+ (false ONLY for Check 13 ablation)
   bool enable_agc;           // Physical receptor AGC at organ boundary (default true)
   bool spawn_nutrients;      // Default true (false ONLY for nutrient-free starvation control!)
+  bool enable_respawn;       // Default true (false ONLY in isolated crevice target-ingestion probe!)
   int  midlife_event_tick;   // Mid-life novel body / acute injury probe tick (default 220)
   int  elder_prewarm_ticks;  // Stage 5+: ticks elders live & learn online before newborn spawns
 
@@ -181,6 +182,7 @@ struct WorldPhysicsConfig {
     c.enable_morph_rand   = true;
     c.enable_agc          = true;
     c.spawn_nutrients     = true;
+    c.enable_respawn      = true;
     c.midlife_event_tick  = 220;
     c.elder_prewarm_ticks = (stage >= 5) ? 180 : 0;
     return c;
@@ -623,19 +625,22 @@ struct World2DV9 {
         for (int c = 0; c < 3; ++c) tz.rgb[c] = trap_rgb[c];
       }
 
-      // Unbypassable U-shaped narrow crevice (3 static capsules: left wall, right wall, back wall)
-      // Entrance gap = 0.84 m: strictly wider than nutrient diameter (0.48 m -> zero initial wall
-      // overlap & clean outward extraction with slender generic rigid bodies!) and strictly narrower
-      // than minimum torso diameter (2 * 0.612 = 1.224 m; r_wall + min_r_body = 1.412 > side_x = 1.22).
+      // Unbypassable deep U-shaped narrow crevice (3 thick static capsules: left, right, back wall)
+      // Entrance gap = 0.84 m (> 0.48 m nutrient diam -> 0 initial wall overlap; < 1.224 m min torso).
+      // Thick walls (r = 1.20 m, side_x = 1.62 m) + deepened slot (length = 6.0 m -> entrance plane
+      // y_ent = cy - 1.80 m; nutrient at y = cy + 0.40 m; back inner face cy + 1.20 m) ensure the
+      // nutrient sits strictly BEYOND max anatomical bare-gripper reach (scale=0.72, max_limb=2.00 m
+      // -> max capture y = cy + 0.078 < cy + 0.40 from front, and > 0.74 m clearance from sides/back),
+      // while remaining reachable by a legal generator tool (width=0.33, aspect=4.19 -> length=1.38 m)!
       if (slot + 4 <= W9_MAX_BODIES) {
         Real cx = crevice_cx, cy = crevice_cy;
-        Real wall_w = Real(1.6), wall_r = Real(0.8), gap = Real(0.84);
-        Real side_x = wall_r + Real(0.5) * gap; // 1.22 m from center -> clear opening = 0.84 m
+        Real wall_w = Real(2.4), wall_r = Real(1.2), gap = Real(0.84);
+        Real side_x = wall_r + Real(0.5) * gap; // 1.62 m from center -> clear opening = 0.84 m
         for (int s = -1; s <= 1; s += 2) {
           RigidBody &wl = bodies[slot++];
           std::memset(&wl, 0, sizeof(RigidBody));
           wl.active = 1; wl.inv_m = Real(0); wl.mass = Real(1e6);
-          wl.width = wall_w; wl.length = Real(4.4); wl.angle = Real(1.5707963);
+          wl.width = wall_w; wl.length = Real(6.0); wl.angle = Real(1.5707963);
           wl.x = cx + Real(s) * side_x; wl.y = cy;
           wl.restitution = Real(0.35); wl.friction = Real(0.2);
           wl.rgb[0] = wl.rgb[1] = wl.rgb[2] = Real(0.30);
@@ -643,15 +648,15 @@ struct World2DV9 {
         RigidBody &bk = bodies[slot++];
         std::memset(&bk, 0, sizeof(RigidBody));
         bk.active = 1; bk.inv_m = Real(0); bk.mass = Real(1e6);
-        bk.width = wall_w; bk.length = Real(4.2); bk.angle = Real(0);
-        bk.x = cx; bk.y = cy + Real(2.2);
+        bk.width = wall_w; bk.length = Real(5.6); bk.angle = Real(0);
+        bk.x = cx; bk.y = cy + Real(2.4);
         bk.restitution = Real(0.75); bk.friction = Real(0.10);
         bk.rgb[0] = bk.rgb[1] = bk.rgb[2] = Real(0.30);
 
         if (cfg.spawn_nutrients) {
           crevice_food_idx = slot;
           spawn_nutrient_body(slot, true, false);
-          bodies[slot].x = cx; bodies[slot].y = cy + Real(0.35);
+          bodies[slot].x = cx; bodies[slot].y = cy + Real(0.40);
           bodies[slot].width = bodies[slot].length = Real(0.48); // 0.48 m < 0.84 m gap (0 wall overlap!)
           bodies[slot].food_energy = Real(28.0);
           total_spawned_food_energy += Real(8.0); // Delta over base 20.0
@@ -1400,7 +1405,7 @@ struct World2DV9 {
     Real season_mult = (cfg.max_stage >= 4)
         ? (Real(0.70) + Real(0.30) * std::cos(Real(6.2831853) * Real(tick) / Real(600.0)))
         : Real(1.0);
-    if (cfg.spawn_nutrients && rand_u01() < Real(0.10) * season_mult) {
+    if (cfg.enable_respawn && cfg.spawn_nutrients && rand_u01() < Real(0.10) * season_mult) {
       int food_lo = (cfg.max_stage >= 4) ? 4 : 0;
       for (int bi = food_lo; bi < food_lo + 28 && bi < W9_MAX_BODIES; ++bi) {
         if (!bodies[bi].active) {
@@ -1409,6 +1414,17 @@ struct World2DV9 {
         }
       }
     }
+  }
+
+  // Direct remaining active positive edible energy in the world (for demand-driven duplication gate!)
+  SD9_HD inline Real remaining_edible_energy() const {
+    Real rem = Real(0);
+    for (int bi = 0; bi < W9_MAX_BODIES; ++bi) {
+      if (bodies[bi].active && bodies[bi].is_edible && bodies[bi].food_energy > Real(0)) {
+        rem += bodies[bi].food_energy;
+      }
+    }
+    return rem;
   }
 };
 

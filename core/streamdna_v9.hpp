@@ -126,6 +126,18 @@ SD9_HD static inline Real sd9_hash_normal(uint64_t k1, uint64_t k2) {
   return std::sqrt(Real(-2) * std::log(u1)) * std::cos(Real(6.28318530718) * u2);
 }
 
+// Deterministic birth-weight reference for exact CPU/GPU plasticity checksum (zero extra VRAM!)
+SD9_HD static inline Real sd9_birth_weight_ref(
+    uint64_t birth_seed, int n_init, int i, int j, uint64_t uid_i, uint64_t uid_j) {
+  if (i == j || i >= n_init || j >= n_init) return Real(0);
+  uint64_t bseed  = birth_seed ? birth_seed : 0x123456789abcdef1ULL;
+  uint64_t exp_ui = sd9_mix64(bseed ^ (uint64_t(i + 1) * 0x9e3779b97f4a7c15ULL));
+  uint64_t exp_uj = sd9_mix64(bseed ^ (uint64_t(j + 1) * 0x9e3779b97f4a7c15ULL));
+  if (uid_i != exp_ui || uid_j != exp_uj) return Real(0);
+  Real w_scale = Real(1) / std::sqrt(Real(n_init > 1 ? n_init : 1));
+  return Real(0.25) * w_scale * sd9_hash_normal(uid_i, uid_j);
+}
+
 // Variable-width DNA container (H_c=10, H_l=10 -> 260 floats = 1,040 B ~ 1 KB)
 struct StreamDNAv9 {
   int H_c;

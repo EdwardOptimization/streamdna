@@ -40,6 +40,8 @@ class GpuLifeResult(ctypes.Structure):
         ("total_brain_atp", ctypes.c_float),
         ("total_ingested", ctypes.c_float),
         ("spawned_food_energy", ctypes.c_float),
+        ("remaining_edible_energy", ctypes.c_float),
+        ("weight_l1_delta", ctypes.c_float),
         ("ticks_alive", ctypes.c_int),
         ("repro_count", ctypes.c_int),
         ("food_eaten", ctypes.c_int),
@@ -71,6 +73,8 @@ class CpuEpisodeOut(ctypes.Structure):
         ("max_energy_err", ctypes.c_double),
         ("acoustic_peak", ctypes.c_double),
         ("spawned_food_energy", ctypes.c_double),
+        ("remaining_edible_energy", ctypes.c_double),
+        ("weight_l1_delta", ctypes.c_double),
         ("elders_alive_at_birth", ctypes.c_int),
         ("elders_alive_at_end", ctypes.c_int),
         ("runtime_allocs", ctypes.c_uint64),
@@ -117,7 +121,7 @@ def validate_gpu_dims(hc: int, hl: int, n_max: int, n_init_hid: int, max_h: int,
 
 
 def verify_and_extract_fitness(res_buf, count: int, context: str) -> np.ndarray:
-    """Independently recompute physical fitness on host and assert exact match with GPU result."""
+    """Independently recompute physical fitness on host, assert <1e-4 match, and RETURN host recomp for ranking!"""
     gpu_fits = np.empty(count, dtype=np.float64)
     recomp = np.empty(count, dtype=np.float64)
     for i in range(count):
@@ -127,11 +131,11 @@ def verify_and_extract_fitness(res_buf, count: int, context: str) -> np.ndarray:
     if not (np.all(np.isfinite(gpu_fits)) and np.all(np.isfinite(recomp))):
         raise RuntimeError(f"Non-finite GPU fitness or physical fields during {context}")
     max_diff = float(np.max(np.abs(gpu_fits - recomp)))
-    if max_diff > 1e-3:
+    if max_diff > 1e-4:
         raise RuntimeError(
             f"Host physical-fitness recomputation mismatch during {context}: max|gpu-recomp|={max_diff:.3e}"
         )
-    return gpu_fits
+    return recomp
 
 
 def load_verified_ckpt(bin_path: pathlib.Path) -> tuple[np.ndarray, dict]:
@@ -225,10 +229,11 @@ def verify_cuda_parity(lib: ctypes.CDLL, n_max: int, n_init_hid: int) -> None:
                 if rc_c != 0:
                     raise RuntimeError(f"CPU parity run {tag} failed rc={rc_c}")
 
-                # Non-vacuous checks: sustained life >= 50 ticks, active firing ATP, motor work & growth/pruning
-                if c_res.ticks_alive < 50 or c_res.total_brain_atp < 0.5 or c_res.total_muscle < 0.05:
+                # Non-vacuous checks: sustained life >= 50 ticks, active firing ATP, motor work, plasticity & growth/pruning
+                if c_res.ticks_alive < 50 or c_res.total_brain_atp < 0.5 or c_res.total_muscle < 0.05 or c_res.weight_l1_delta < 0.1:
                     raise RuntimeError(
-                        f"Vacuous parity fixture {tag}: ticks={c_res.ticks_alive}, atp={c_res.total_brain_atp:.3f}, mus={c_res.total_muscle:.3f}"
+                        f"Vacuous parity fixture {tag}: ticks={c_res.ticks_alive}, atp={c_res.total_brain_atp:.3f}, "
+                        f"mus={c_res.total_muscle:.3f}, w_l1_delta={c_res.weight_l1_delta:.3f}"
                     )
                 if expect_mode == "mitosis" and c_res.mitosis_total <= 0:
                     raise RuntimeError(f"Parity fixture {tag} failed to trigger mitosis (mit={c_res.mitosis_total})")
@@ -239,21 +244,23 @@ def verify_cuda_parity(lib: ctypes.CDLL, n_max: int, n_init_hid: int) -> None:
                 dnet = abs(float(g_res[0].cum_net_energy) - c_res.cum_net_energy)
                 datp = abs(float(g_res[0].total_brain_atp) - c_res.total_brain_atp)
                 de   = abs(float(g_res[0].energy_final) - c_res.energy_final)
+                dw_rel = abs(float(g_res[0].weight_l1_delta) - c_res.weight_l1_delta) / max(1.0, abs(c_res.weight_l1_delta))
                 print(
                     f"[PARITY {tag:16s}] ticks={c_res.ticks_alive}/{g_res[0].ticks_alive} "
                     f"aw={c_res.n_awake_final}/{g_res[0].awake_final} "
                     f"mit={c_res.mitosis_total}/{g_res[0].mitosis_total} "
                     f"apo={c_res.apoptosis_total}/{g_res[0].apoptosis_total} "
+                    f"wL1={c_res.weight_l1_delta:.2f} (rel={dw_rel:.2e}) "
                     f"|dfit|={dfit:.2e} |dnet|={dnet:.2e} |datp|={datp:.2e} |dE|={de:.2e}"
                 )
-                if (dfit > 1e-3 or dnet > 1e-3 or datp > 1e-3 or de > 1e-3
+                if (dfit > 1e-3 or dnet > 1e-3 or datp > 1e-3 or de > 1e-3 or dw_rel > 1e-3
                         or g_res[0].ticks_alive != c_res.ticks_alive
                         or g_res[0].awake_final != c_res.n_awake_final
                         or g_res[0].mitosis_total != c_res.mitosis_total
                         or g_res[0].apoptosis_total != c_res.apoptosis_total):
                     raise RuntimeError(
                         f"CPU/CUDA parity exceeded strict 1e-3 tolerance on {tag}: "
-                        f"dfit={dfit:.2e} dnet={dnet:.2e} datp={datp:.2e} de={de:.2e}"
+                        f"dfit={dfit:.2e} dnet={dnet:.2e} datp={datp:.2e} de={de:.2e} dw_rel={dw_rel:.2e}"
                     )
             finally:
                 lib.v9_gpu_destroy(ws)
@@ -425,26 +432,26 @@ def main() -> None:
         else:
             best_fit = float(fresh[1])
 
-        # Measure real ecological unharvested energy on the selected champion's fresh worlds
+        # Measure real ecological unharvested energy directly as remaining active positive edible energy!
         sel_slice = [res_buf[sel_idx * args.worlds + w] for w in range(args.worlds)]
         mean_spawned_food = float(np.mean([float(r.spawned_food_energy) for r in sel_slice]))
-        mean_digested = float(np.mean([max(0.0, float(r.total_ingested)) for r in sel_slice]))
-        unharvested_mean = mean_spawned_food - mean_digested
+        mean_digested = float(np.mean([float(r.total_ingested) for r in sel_slice]))
+        unharvested_mean = float(np.mean([float(r.remaining_edible_energy) for r in sel_slice]))
         unharvested_remaining = bool(unharvested_mean > UNHARVESTED_ENERGY_THRESHOLD)
         print(
             f"[S{args.stage} FRESH] mu={fresh[0]:+6.2f} vs best={fresh[1]:+6.2f} -> selected={best_fit:+6.2f} "
-            f"| unharvested={unharvested_mean:.1f} (spawned={mean_spawned_food:.1f}, digested={mean_digested:.1f})"
+            f"| remaining_edible={unharvested_mean:.1f} (spawned={mean_spawned_food:.1f}, focal_ing={mean_digested:+.1f})"
         )
     finally:
         lib.v9_gpu_destroy(ws)
 
-    # Genuine non-declining plateau check over last 25% vs previous 25% of generations
+    # Strict non-negative plateau check over last 25% vs previous 25% of generations (rejects negative drift!)
     plateau_gain = None
     plateau_reached = False
     if len(mu_history) >= 40:
         q = len(mu_history) // 4
         plateau_gain = float(np.mean(mu_history[-q:]) - np.mean(mu_history[-2 * q : -q]))
-        plateau_reached = bool(-2.0 <= plateau_gain <= 1.5)
+        plateau_reached = bool(0.0 <= plateau_gain <= 1.5)
 
     bin_path = out_dir / f"{stem}.bin"
     best_dna.astype(np.float32).tofile(bin_path)

@@ -106,14 +106,17 @@ def scan_world_text(world_src: str) -> list[str]:
 
 
 def scan_cuda_trainer_text(cu_src: str, py_src: str) -> list[str]:
-    """Alias-proof strict whitelist on `.fitness` in CUDA + purity checks on Python runner."""
+    """Pointer-proof & alias-proof strict whitelist on `.fitness` in CUDA + purity checks on Python runner."""
     code = _strip_cpp_comments(cu_src)
     errors: list[str] = []
     banned = [
         (r"\bcuriosity_bonus\b|\bimitation_loss\b|\bcomm_reward\b|\bmitosis_bonus\b|\bstage_bonus\b", "Psychological/stage proxy reward forbidden in GPU trainer"),
         (r"\bS_layer_max\b|\bG_omega\b|\bc_time\b|\bbool\s+learn\b|\breset_state\b", "Legacy brain scaffold forbidden in CUDA kernel"),
         (r"\b(?:if|for)\s*\([^)]*\btid\b[^)]*\)\s*\{[^}]*__syncthreads\s*\(", "Divergent __syncthreads() inside tid-guarded block"),
+        (r"->\s*fitness\b", "Pointer dereference ->fitness forbidden in CUDA kernel"),
         (r"&\s*[A-Za-z0-9_\[\]]+\.fitness\b", "Taking pointer to .fitness forbidden"),
+        (r"&\s*r\b", "Taking pointer/address of local GpuLifeResult r forbidden"),
+        (r"\bGpuLifeResult\s*[*&]\s*[A-Za-z_]\w*\s*=", "Pointer/reference aliasing to GpuLifeResult forbidden"),
     ]
     for pat, msg in banned:
         if re.search(pat, code):
@@ -126,7 +129,7 @@ def scan_cuda_trainer_text(cu_src: str, py_src: str) -> list[str]:
         stmt = " ".join(raw_stmt.split())
         if not stmt:
             continue
-        if re.search(r"\.fitness\s*(?:=|\+=|-=|\*=|/=|\+\+|--)", stmt):
+        if re.search(r"(?:\.|->)\s*fitness\s*(?:=|\+=|-=|\*=|/=|\+\+|--)", stmt):
             fitness_writes.append(stmt)
         if re.search(r"\bfit\s*(?:=|\+=|-=|\*=|/=|\+\+|--)", stmt):
             fit_writes.append(stmt)
@@ -313,7 +316,7 @@ def compile_bridge(tmp: pathlib.Path, include_dir: pathlib.Path = ROOT, tag: str
     ]
     lib.v9_probe_perm_world_decoupled.argtypes = [ctypes.c_int]; lib.v9_probe_perm_world_decoupled.restype = ctypes.c_double
     lib.v9_probe_tool_independence.argtypes = [ctypes.c_int, ctypes.c_int, dp, dp]
-    lib.v9_probe_crevice_unbypassable.argtypes = [ip, ip, ip, ip]
+    lib.v9_probe_crevice_unbypassable.argtypes = [ip, ip, ip, ip, ip, ip]
     lib.v9_probe_stage5_elders.argtypes = [fp, ctypes.c_int, ctypes.c_int, dp, ip, ip]
     lib.v9_probe_stage6_coop.argtypes = [ctypes.c_int, ip, ip, ip, ip, ip, ip, ip]
     lib.v9_probe_agc.argtypes = [dp, dp, dp]
@@ -342,6 +345,8 @@ class V9EpisodeOut(ctypes.Structure):
         ("max_energy_err", ctypes.c_double),
         ("acoustic_peak", ctypes.c_double),
         ("spawned_food_energy", ctypes.c_double),
+        ("remaining_edible_energy", ctypes.c_double),
+        ("weight_l1_delta", ctypes.c_double),
         ("elders_alive_at_birth", ctypes.c_int),
         ("elders_alive_at_end", ctypes.c_int),
         ("runtime_allocs", ctypes.c_uint64),
@@ -763,13 +768,18 @@ def check16_atp_matched_feasibility(bridge: ctypes.CDLL) -> None:
 
 
 def check17_crevice_elders_coop(bridge: ctypes.CDLL) -> None:
-    # 1. P0-B: Valid Stage-4 alcove (0 initial wall overlap, 0/16 torso eats, true outward crossing + tool ingestion!)
-    t_eats, init_ov, crossed, tool_eat = ctypes.c_int(), ctypes.c_int(), ctypes.c_int(), ctypes.c_int()
-    bridge.v9_probe_crevice_unbypassable(ctypes.byref(t_eats), ctypes.byref(init_ov), ctypes.byref(crossed), ctypes.byref(tool_eat))
-    _req(init_ov.value == 0 and t_eats.value == 0 and crossed.value == 1 and tool_eat.value >= 1,
-         f"[FAIL 17/17] Alcove failed: init_ov={init_ov.value} torso={t_eats.value}/16 crossed={crossed.value} tool_eats={tool_eat.value}")
+    # 1. P0-B: Deepened Stage-4 alcove (0 init overlap, 0/16 torso eats, 0/17 bare-gripper grasps & eats,
+    #    true outward crossing + EXACT target +28.0 ingestion via legal generator tool width=0.33, aspect=4.19!)
+    t_eats, init_ov, bg_g, bg_e, crossed, tgt_eat = [ctypes.c_int() for _ in range(6)]
+    bridge.v9_probe_crevice_unbypassable(
+        ctypes.byref(t_eats), ctypes.byref(init_ov),
+        ctypes.byref(bg_g), ctypes.byref(bg_e),
+        ctypes.byref(crossed), ctypes.byref(tgt_eat),
+    )
+    _req(init_ov.value == 0 and t_eats.value == 0 and bg_g.value == 0 and bg_e.value == 0 and crossed.value == 1 and tgt_eat.value == 1,
+         f"[FAIL 17/17] Alcove failed: init_ov={init_ov.value} torso={t_eats.value}/16 bare_grip=({bg_g.value}g,{bg_e.value}e)/17 crossed={crossed.value} target_eat={tgt_eat.value}")
 
-    # 2. P0-A: Surviving experienced Stage-5 elders (>= 1 alive at tick 180, dW > 0.05, >= 50t live coexistence!)
+    # 2. P0-A: Surviving experienced Stage-5 elders (>= 1 alive at tick 180, dW > 0.05 on SURVIVING elders, >= 50t live coexistence!)
     dna = make_active_v9_dna(10, 10, trophic_bias=-1.5, thresh_bias=1.4)
     e_dw, e_alive, e_coex = ctypes.c_double(), ctypes.c_int(), ctypes.c_int()
     bridge.v9_probe_stage5_elders(
@@ -788,7 +798,7 @@ def check17_crevice_elders_coop(bridge: ctypes.CDLL) -> None:
     _req(ov6.value == 0 and zc.value == 0 and ze.value == 0 and lsc.value == 0 and lse.value == 0 and pc.value >= 8 and pe.value >= 8,
          f"[FAIL 17/17] Stage-6 coop failed: init_ov={ov6.value} zero=({zc.value}c,{ze.value}e) loaded_solo=({lsc.value}c,{lse.value}e) pair=({pc.value}c,{pe.value}e)")
     print(
-        f"[PASS 17/17] Alcove (ov=0, torso=0/16, out=1, ingest={tool_eat.value}) | Stage-5 Elders (alive={e_alive.value}/2, dW={e_dw.value:.2f}, coex={e_coex.value}t) "
+        f"[PASS 17/17] Deep Alcove (ov=0, torso=0/16, bare_grip=0/17, legal_tool_target_eat=1) | Stage-5 Elders (alive={e_alive.value}/2, dW={e_dw.value:.2f}, coex={e_coex.value}t) "
         f"| Stage-6 Coop (256w ov=0, zero=0/512, loaded_solo=0/10, pair_eat={pe.value}/10)."
     )
 
@@ -884,15 +894,19 @@ def check11_negative_mutations() -> None:
     _req(len(scan_core_text(core_orig + "\nstatic inline double b10(bool is_ood){ if (is_ood) return 0; return 1; }\n")) >= 1, "Mut10")
     caught += 1
     # Mut 11 (P0-D): Codex's exact aliased CUDA fitness peeking (`float extra = float(s_mitosis_tot); r.fitness += extra;`)!
-    m11 = cu_orig.replace("out_res[life_id]      = r;", "float extra = float(s_mitosis_tot); r.fitness += extra; out_res[life_id] = r;", 1)
-    _req(len(scan_cuda_trainer_text(m11, py_orig)) >= 1, "Mut11 (aliased r.fitness += extra) not caught!")
+    m11 = cu_orig.replace("out_res[life_id]          = r;", "float extra = float(s_mitosis_tot); r.fitness += extra; out_res[life_id] = r;", 1)
+    _req(m11 != cu_orig and len(scan_cuda_trainer_text(m11, py_orig)) >= 1, "Mut11 (aliased r.fitness += extra) not caught!")
     caught += 1
     # Mut 13 (P0-C): Category-specific terrain-fracture exception in world
     m13 = world_orig + "\nstatic inline void b13(int i, int j){ if (!bodies[i].is_heavy_coop || bodies[j].inv_m > 0) {} }\n"
     _req(len(scan_world_text(m13)) >= 1, "Mut13 (is_heavy_coop fracture exception) not caught!")
     caught += 1
+    # Mut 14 (P0-D): Codex's exact pointer-aliased fitness mutation (`GpuLifeResult *p = &r; p->fitness += 0.0009f * float(s_mitosis_tot > 0);`)!
+    m14 = cu_orig.replace("out_res[life_id]          = r;", "GpuLifeResult *p = &r; p->fitness += 0.0009f * float(s_mitosis_tot > 0); out_res[life_id] = r;", 1)
+    _req(m14 != cu_orig and len(scan_cuda_trainer_text(m14, py_orig)) >= 1, "Mut14 (GpuLifeResult *p = &r; p->fitness += ...) not caught!")
+    caught += 1
 
-    print(f"[PASS 11/17] Deliberate Negative Mutation Fixtures: {caught}/13 violations cleanly caught (incl. aliased fitness, zero-jitter & fracture exception)!")
+    print(f"[PASS 11/17] Deliberate Negative Mutation Fixtures: {caught}/14 violations cleanly caught (incl. pointer-aliased p->fitness, zero-jitter & fracture exception)!")
 
 
 def check12_hygiene() -> None:

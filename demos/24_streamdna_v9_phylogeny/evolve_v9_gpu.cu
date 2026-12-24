@@ -88,6 +88,8 @@ struct GpuLifeResult {
   float total_brain_atp;
   float total_ingested;
   float spawned_food_energy;
+  float remaining_edible_energy;
+  float weight_l1_delta;
   int   ticks_alive;
   int   repro_count;
   int   food_eaten;
@@ -470,25 +472,50 @@ __global__ void eval_v9_phylogeny_kernel(
     __syncthreads();
   }
 
-  // 5. Write strictly immutable physical Darwinian survival fitness (ZERO internal-state peeking!)
-  if (tid == 0) {
-    const OrganismBody &ag = s_world.agents[0];
-    GpuLifeResult r{};
-    r.cum_net_energy      = ag.cum_net_energy;
-    r.energy_final        = ag.energy;
-    r.total_brain_atp     = ag.total_brain_atp;
-    r.total_ingested      = ag.total_ingested;
-    r.spawned_food_energy = s_world.total_spawned_food_energy;
-    r.ticks_alive         = ag.ticks_alive;
-    r.repro_count         = ag.repro_count;
-    r.food_eaten          = ag.food_eaten;
-    r.toxin_eaten         = ag.toxin_eaten;
-    r.awake_final         = (na > 1) ? d_nodes[size_t(life_id) * na].n_awake : s_n_awake;
-    r.mitosis_total       = s_mitosis_tot;
-    r.apoptosis_total     = s_apoptosis_tot;
-    float fit             = sd9_physical_fitness(ag);
-    r.fitness             = isfinite(fit) ? fit : -1e6f;
-    out_res[life_id]      = r;
+  // 5. Compute lightweight awake-synapse plasticity checksum & write immutable physical fitness!
+  __shared__ float s_wdelta_part[GPU_BLOCK_THREADS];
+  {
+    const size_t syn_base0 = size_t(life_id) * na * nn;
+    const uint64_t bseed0  = sd9_brain_seed(world_seed, 0);
+    const int n_aw0 = (na > 1) ? d_nodes[size_t(life_id) * na].n_awake : s_n_awake;
+    const int *act0 = (na > 1) ? d_nodes[size_t(life_id) * na].active_idx : s_active_idx;
+    const uint64_t *uid0 = (na > 1) ? d_nodes[size_t(life_id) * na].uid : s_uid;
+    float local_dw = 0.0f;
+    for (int ai = tid; ai < n_aw0; ai += GPU_BLOCK_THREADS) {
+      int i = act0[ai];
+      uint64_t ui = uid0[i];
+      for (int aj = 0; aj < n_aw0; ++aj) {
+        int j = act0[aj];
+        float w_cur = d_W_T[syn_base0 + size_t(j) * n_max + i];
+        float w_ref = sd9_birth_weight_ref(bseed0, n_init, i, j, ui, uid0[j]);
+        local_dw += fabsf(w_cur - w_ref);
+      }
+    }
+    s_wdelta_part[tid] = local_dw;
+    __syncthreads();
+    if (tid == 0) {
+      float w_l1_delta = 0.0f;
+      for (int k = 0; k < GPU_BLOCK_THREADS; ++k) w_l1_delta += s_wdelta_part[k];
+      const OrganismBody &ag = s_world.agents[0];
+      GpuLifeResult r{};
+      r.cum_net_energy          = ag.cum_net_energy;
+      r.energy_final            = ag.energy;
+      r.total_brain_atp         = ag.total_brain_atp;
+      r.total_ingested          = ag.total_ingested;
+      r.spawned_food_energy     = s_world.total_spawned_food_energy;
+      r.remaining_edible_energy = s_world.remaining_edible_energy();
+      r.weight_l1_delta         = w_l1_delta;
+      r.ticks_alive             = ag.ticks_alive;
+      r.repro_count             = ag.repro_count;
+      r.food_eaten              = ag.food_eaten;
+      r.toxin_eaten             = ag.toxin_eaten;
+      r.awake_final             = n_aw0;
+      r.mitosis_total           = s_mitosis_tot;
+      r.apoptosis_total         = s_apoptosis_tot;
+      float fit                 = sd9_physical_fitness(ag);
+      r.fitness                 = isfinite(fit) ? fit : -1e6f;
+      out_res[life_id]          = r;
+    }
   }
 }
 
