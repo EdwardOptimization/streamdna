@@ -147,7 +147,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt", type=str, default="")
     ap.add_argument("--worlds", type=int, default=16)
-    ap.add_argument("--max-ticks", type=int, default=600)
+    ap.add_argument("--max-ticks", type=int, default=1200)
     ap.add_argument("--n-max", type=int, default=64)
     ap.add_argument("--n-init-hid", type=int, default=8)
     ap.add_argument("--base-seed", type=int, default=900001)

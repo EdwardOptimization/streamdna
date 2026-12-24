@@ -315,7 +315,9 @@ void v9_run_baseline(
       for (int r = 0; r < 6; ++r) {
         Real g_minus_r = x_bnd[r * 3 + 1] - x_bnd[r * 3 + 0];
         steer += Real(1.6) * ray_sgn[r] * g_minus_r;
-        if (r == 2 || r == 3) fwd += Real(0.35) * g_minus_r;
+        if (r == 2 || r == 3) fwd += Real(0.65) * g_minus_r;
+        if (r == 2 && g_minus_r < Real(-0.15)) steer += Real(0.8);
+        if (r == 3 && g_minus_r < Real(-0.15)) steer -= Real(0.8);
       }
       Real turn = sd9_clamp(steer, Real(-1), Real(1));
       fwd = sd9_clamp(fwd, Real(-0.4), Real(0.9));
@@ -380,7 +382,7 @@ void v9_run_baseline(
           Real rd2 = rx * rx + ry * ry;
           Real rad_lim = is_pred ? Real(36.0) : (is_tox ? Real(6.0) : Real(4.5));
           if (rd2 < rad_lim) {
-            Real wrep = (is_pred ? Real(10.0) : Real(1.8)) / (rd2 + Real(0.25));
+            Real wrep = (is_pred ? Real(10.0) : (is_tox ? Real(2.8) : Real(1.8))) / (rd2 + Real(0.20));
             gx += rx * wrep; gy += ry * wrep; has_dir = true;
           }
         }
@@ -1067,12 +1069,66 @@ void v9_probe_stage56(
   *corr_talk_over     = pearson(ear_talk, true_peer);
 }
 
-// Check 18: Strictly wire-permutation-equivariant (perm_all=true, random W_0, exact 48-cell ATP,
-// zero oracle positions) 3-factor online learner vs passive_stone, spinning, constant_thrust & eta=0!
+// Probe 0/256 initial overlaps across ALL 6 stages (body-body + agent-body; excluding only the 3 connected alcove corner walls i<3, j<3)
+void v9_probe_all_stage_overlaps(int n_worlds, int *overlaps_per_stage_out) {
+  World2DV9 *w = new World2DV9();
+  for (int st = 1; st <= 6; ++st) {
+    int ov_worlds = 0;
+    int na = (st >= 5) ? 3 : 1;
+    for (int s = 0; s < n_worlds; ++s) {
+      WorldPhysicsConfig cfg = WorldPhysicsConfig::defaults(st);
+      cfg.elder_prewarm_ticks = 0;
+      w->init_world(sd9_world_seed(88000ULL + uint64_t(st) * 1009ULL, s), cfg, na);
+      bool has_ov = false;
+      for (int i = 0; i < W9_MAX_BODIES && !has_ov; ++i) {
+        if (!w->bodies[i].active) continue;
+        Real a0x, a0y, b0x, b0y, r0;
+        capsule_geom(w->bodies[i], a0x, a0y, b0x, b0y, r0);
+        for (int j = i + 1; j < W9_MAX_BODIES; ++j) {
+          if (!w->bodies[j].active) continue;
+          if (st >= 4 && i < 3 && j < 3) continue; // Alcove U-walls intentionally join at corners
+          Real a1x, a1y, b1x, b1y, r1, c0x, c0y, c1x, c1y;
+          capsule_geom(w->bodies[j], a1x, a1y, b1x, b1y, r1);
+          closest_pts_seg_seg(a0x, a0y, b0x, b0y, a1x, a1y, b1x, b1y, c0x, c0y, c1x, c1y);
+          Real d = std::sqrt((c1x - c0x) * (c1x - c0x) + (c1y - c0y) * (c1y - c0y));
+          if (d < r0 + r1 - Real(1e-4)) { has_ov = true; break; }
+        }
+        for (int a = 0; a < na && !has_ov; ++a) {
+          if (!w->agents[a].alive) continue;
+          Real cx, cy;
+          closest_pt_seg(w->agents[a].x, w->agents[a].y, a0x, a0y, b0x, b0y, cx, cy);
+          Real d = std::sqrt((w->agents[a].x - cx) * (w->agents[a].x - cx) + (w->agents[a].y - cy) * (w->agents[a].y - cy));
+          if (d < r0 + w->agents[a].r_body - Real(1e-4)) { has_ov = true; break; }
+        }
+      }
+      for (int a = 0; a < na && !has_ov; ++a) {
+        if (!w->agents[a].alive) continue;
+        for (int b = a + 1; b < na; ++b) {
+          if (!w->agents[b].alive) continue;
+          Real dx = w->agents[b].x - w->agents[a].x, dy = w->agents[b].y - w->agents[a].y;
+          Real d = std::sqrt(dx * dx + dy * dy);
+          if (d < w->agents[a].r_body + w->agents[b].r_body - Real(1e-4)) { has_ov = true; break; }
+        }
+      }
+      if (has_ov) ov_worlds++;
+    }
+    overlaps_per_stage_out[st - 1] = ov_worlds;
+  }
+  delete w;
+}
+
+// Check 18: Strictly wire-permutation-equivariant (perm_all=true, ONLY x_bnd[0..39] & blood last_dE,
+// ZERO wire IDs, ZERO stage branches, ZERO oracle positions, exact 48-cell ATP!) online learner
+// vs passive_stone, spinning, constant_thrust & eta=0 across disjoint 128-world seed families!
+// Uses 3 purely wire-equivariant local mechanisms (identical code on Stage 1 & Stage 2):
+//   1. Unsupervised 1-tick motor-sensory Jacobian J[s, m] (efference copy + inert motor suppression)
+//   2. Smoothness-weighted external critic v[0..39] with 1D sparse-touch-to-digestion lag alignment
+//   3. 1-step online motor stochastic gradient ascent (SGA) on unit-normalized V(x_ext) + aversive recoil
 void v9_probe_wire_eq_online_learner(
-    int stage, int n_worlds,
+    int stage, int n_worlds, uint64_t seed_base,
     double *fit_3f_out, double *fit_eta0_out,
     double *fit_stone_out, double *fit_spin_out, double *fit_const_out,
+    double *ci_lo_vs_stone_out, double *ci_lo_vs_eta0_out,
     double *ft_ratio_out, double *rep_3f_out) {
   World2DV9 *w = new World2DV9();
   WorldPhysicsConfig wcfg = WorldPhysicsConfig::defaults(stage);
@@ -1081,82 +1137,213 @@ void v9_probe_wire_eq_online_learner(
   const Real act_atp  = idle_atp + bcfg.c_spike_cost * Real(15.0);
   const int max_ticks = 1200;
 
-  auto run_mode = [&](int mode, double eta, double dec, double &ft_out, double &rep_out) -> double {
-    double sf = 0, sfd = 0, stx = 0, srp = 0;
-    for (int wi = 0; wi < n_worlds; ++wi) {
-      uint64_t wseed = sd9_world_seed(900998 + uint64_t(stage) * 997ULL, wi);
-      w->init_world(wseed, wcfg, 1);
-      const int N = 40;
-      double W[N * N], E1[N * N], E2[N * N], h[N], hp[N], ou[N], x_seen[N];
-      uint64_t rng = sd9_brain_seed(wseed, 0);
-      for (int i = 0; i < N; ++i) {
-        h[i] = hp[i] = ou[i] = x_seen[i] = 0.0;
-        for (int j = 0; j < N; ++j) { W[i * N + j] = 0.0; E1[i * N + j] = 0.0; E2[i * N + j] = 0.0; }
-      }
-      Real x_bnd[W9_N_BND], raw_m[W9_MAX_AGENTS][W9_N_MOT] = {}, atp[W9_MAX_AGENTS] = {};
-      for (int t = 0; t < max_ticks && w->agents[0].alive; ++t) {
-        for (int m = 0; m < W9_N_MOT; ++m) raw_m[0][m] = Real(0);
-        if (mode == 5) {
-          atp[0] = idle_atp;
-        } else if (mode == 6) {
-          raw_m[0][0] = Real(-0.8); raw_m[0][1] = Real(0.8); atp[0] = act_atp;
-        } else if (mode == 7) {
-          raw_m[0][0] = Real(0.8);  raw_m[0][1] = Real(0.8); atp[0] = act_atp;
-        } else {
-          w->build_brain_input(0, x_bnd);
-          double dE = w->agents[0].last_dE;
-          double r_sig = (dE > 5.0) ? 1.0 : ((dE < -5.0) ? -1.0 : 0.0);
-          double spk = 0.0;
-          for (int i = 0; i < N; ++i) {
-            hp[i] = h[i];
-            x_seen[i] = 0.95 * x_seen[i] + 0.05 * std::abs(x_bnd[i]);
-          }
-          for (int i = 0; i < N; ++i) {
-            double cur = 0.0;
-            for (int j = 0; j < N; ++j) cur += W[i * N + j] * hp[j];
-            rng += 0x9e3779b97f4a7c15ULL;
-            ou[i] = 0.88 * ou[i] + 0.25 * sd9_hash_normal(rng, uint64_t(t + 1));
-            double g_sens = sd9_sig(20.0 * (x_seen[i] - 0.01));
-            double hi = g_sens * x_bnd[i] + (1.0 - g_sens) * sd9_tanh(cur + ou[i]);
-            h[i] = hi;
-            spk += std::abs(hi);
-          }
-          for (int i = 0; i < N; ++i) {
-            for (int j = 0; j < N; ++j) {
-              if (i == j) continue;
-              // Dual-timescale local eligibility traces (mirroring Pure-2-Cell's s1, s2!)
-              E1[i * N + j] = dec * E1[i * N + j] + (1.0 - dec) * (hp[j] * ou[i]);
-              E2[i * N + j] = 0.990 * E2[i * N + j] + 0.010 * (hp[j] * ou[i]);
-              if (r_sig != 0.0) {
-                double e_comb = E1[i * N + j] + 0.5 * E2[i * N + j];
-                W[i * N + j] = sd9_clamp(W[i * N + j] + eta * r_sig * e_comb, -1.8, 1.8);
-              }
-              W[i * N + j] *= 0.999;
-            }
-          }
-          w->extract_motor_raw(0, h, raw_m[0]);
-          atp[0] = idle_atp + bcfg.c_spike_cost * spk;
+  double *e_ring = new double[224 * W9_N_BND];
+
+  auto run_one = [&](int wi, int mode, double lr_scale, int &fd_o, int &tx_o, int &rp_o) -> double {
+    uint64_t wseed = sd9_world_seed(seed_base + uint64_t(stage) * 997ULL, wi);
+    w->init_world(wseed, wcfg, 1);
+    const int N = W9_N_BND;
+    double v[N] = {}, e1[N] = {}, u[N] = {}, eps[N] = {}, eps_prev[N] = {};
+    double h[N] = {}, hp[N] = {}, xp[N] = {}, x_seen[N] = {};
+    double J[N * N] = {}, mot_pow[N] = {}, sens_self[N] = {};
+    double x_abs_ema[N] = {}, dx_abs_ema[N] = {};
+    double spk_ring[224] = {}, lag_score[224] = {}, x_bite[N] = {};
+    for (int i = 0; i < N; ++i) { mot_pow[i] = 1.0; x_abs_ema[i] = 0.02; dx_abs_ema[i] = 0.05; }
+    for (int k = 0; k < 224 * N; ++k) e_ring[k] = 0.0;
+
+    uint64_t rng = sd9_brain_seed(wseed, 0);
+    Real x_bnd[W9_N_BND], raw_m[W9_MAX_AGENTS][W9_N_MOT] = {}, atp[W9_MAX_AGENTS] = {};
+    double V_prev = 0.0;
+    bool waiting_first = false;
+    int first_bite_t = -1, learned_lag = -1, wait_ticks = 0, n_digs = 0;
+
+    for (int t = 0; t < max_ticks && w->agents[0].alive; ++t) {
+      for (int m = 0; m < W9_N_MOT; ++m) raw_m[0][m] = Real(0);
+      if (mode == 5) {
+        atp[0] = idle_atp;
+      } else if (mode == 6) {
+        raw_m[0][0] = Real(-0.8); raw_m[0][1] = Real(0.8); atp[0] = act_atp;
+      } else if (mode == 7) {
+        raw_m[0][0] = Real(0.8);  raw_m[0][1] = Real(0.8); atp[0] = act_atp;
+      } else {
+        w->build_brain_input(0, x_bnd);
+        double dE = w->agents[0].last_dE;
+        double r_sig = (dE > 5.0) ? 1.0 : ((dE < -5.0) ? -1.0 : 0.0);
+
+        double dx[N];
+        bool contact_event = false;
+        for (int i = 0; i < N; ++i) {
+          dx[i] = x_bnd[i] - xp[i];
+          hp[i] = h[i];
+          x_seen[i] = 0.94 * x_seen[i] + 0.06 * std::abs(x_bnd[i]);
+          if (t >= 8 && x_abs_ema[i] < 0.09 && x_bnd[i] > 0.65 && dx[i] > 0.55) contact_event = true;
+          x_abs_ema[i]  = 0.97 * x_abs_ema[i]  + 0.03 * std::abs(x_bnd[i]);
+          dx_abs_ema[i] = 0.97 * dx_abs_ema[i] + 0.03 * std::abs(dx[i]);
         }
-        w->step_world(raw_m, atp);
+
+        if (t >= 1) {
+          for (int m = 0; m < N; ++m) {
+            if (x_seen[m] > 0.01) continue;
+            double jn2 = 0.0;
+            for (int s = 0; s < N; ++s) {
+              if (x_seen[s] <= 0.01) continue;
+              J[s * N + m] = 0.97 * J[s * N + m] + 0.03 * (dx[s] * hp[m]);
+              jn2 += J[s * N + m] * J[s * N + m];
+            }
+            mot_pow[m] = 0.95 * mot_pow[m] + 0.05 * std::sqrt(jn2);
+          }
+          for (int s = 0; s < N; ++s) {
+            if (x_seen[s] <= 0.01) continue;
+            double sn2 = 0.0;
+            for (int m = 0; m < N; ++m) if (x_seen[m] <= 0.01) sn2 += J[s * N + m] * J[s * N + m];
+            sens_self[s] = 0.95 * sens_self[s] + 0.05 * std::sqrt(sn2);
+          }
+        }
+        double max_mp = 1e-4, max_ss = 1e-4, max_sm = 1e-4;
+        double sm_raw[N] = {};
+        for (int i = 0; i < N; ++i) {
+          if (x_seen[i] <= 0.01 && mot_pow[i] > max_mp) max_mp = mot_pow[i];
+          if (x_seen[i] >  0.01 && sens_self[i] > max_ss) max_ss = sens_self[i];
+          if (x_seen[i] >  0.01) {
+            sm_raw[i] = x_abs_ema[i] / (dx_abs_ema[i] + 0.05);
+            if (sm_raw[i] > max_sm) max_sm = sm_raw[i];
+          }
+        }
+
+        double x_ext[N];
+        for (int s = 0; s < N; ++s) {
+          if (x_seen[s] <= 0.01) { x_ext[s] = 0.0; continue; }
+          double ext_w = 1.0 - 0.90 * sd9_sig(8.0 * (sens_self[s] / max_ss - 0.40));
+          double sm_w  = 0.25 + 1.25 * std::pow(sm_raw[s] / max_sm, 2.0);
+          if (x_abs_ema[s] < 0.09) sm_w = 0.05;
+          x_ext[s] = ext_w * sm_w * x_bnd[s];
+        }
+
+        if (contact_event && !waiting_first && n_digs == 0 && t >= 10) {
+          waiting_first = true;
+          first_bite_t  = t;
+          wait_ticks    = 0;
+          for (int j = 0; j < N; ++j) x_bite[j] = e1[j];
+        }
+        if (waiting_first) {
+          wait_ticks++;
+          if (wait_ticks > 205) waiting_first = false;
+        }
+
+        if (r_sig != 0.0) {
+          n_digs++;
+          if (lr_scale > 0.0) {
+            if (waiting_first && first_bite_t >= 0) {
+              learned_lag = std::max(1, std::min(205, t - first_bite_t));
+              for (int j = 0; j < N; ++j) if (x_seen[j] > 0.01)
+                v[j] = sd9_clamp(v[j] + 4.5 * lr_scale * r_sig * x_bite[j], -4.0, 4.0);
+              waiting_first = false;
+            } else {
+              int max_l  = std::min(t, 205);
+              int best_l = (learned_lag > 0) ? learned_lag : 1;
+              double best_sc = -1e9;
+              for (int l = 1; l <= max_l; ++l) {
+                double s = 0.0;
+                for (int dl = -7; dl <= 7; ++dl) {
+                  int ll = l + dl;
+                  if (ll >= 1 && ll <= max_l) s += spk_ring[(t - ll + 224) % 224] * (1.0 - 0.08 * std::abs(dl));
+                }
+                lag_score[l] = 0.90 * lag_score[l] + s;
+                if (lag_score[l] > best_sc) { best_sc = lag_score[l]; best_l = l; }
+              }
+              if (learned_lag < 0 && best_sc > 0.5) learned_lag = best_l;
+              int lg = (learned_lag > 0) ? learned_lag : 1;
+              int lo = (lg <= 3) ? 1 : std::max(1, lg - 10);
+              int hi = (lg <= 3) ? std::min(max_l, 2) : std::min(max_l, lg + 10);
+              double xa[N] = {}, wsum = 0.0;
+              for (int l = lo; l <= hi; ++l) {
+                int id = (t - l + 224) % 224;
+                double wt = 0.02 + spk_ring[id];
+                for (int j = 0; j < N; ++j) xa[j] += wt * e_ring[id * N + j];
+                wsum += wt;
+              }
+              if (wsum > 1e-9) {
+                for (int j = 0; j < N; ++j) if (x_seen[j] > 0.01)
+                  v[j] = sd9_clamp(v[j] + 4.5 * lr_scale * r_sig * (xa[j] / wsum), -4.0, 4.0);
+              }
+            }
+          } else {
+            waiting_first = false;
+          }
+        }
+
+        int cur = t % 224;
+        for (int j = 0; j < N; ++j) {
+          e_ring[cur * N + j] = e1[j];
+          e1[j] = 0.90 * e1[j] + 0.10 * x_ext[j];
+        }
+        spk_ring[cur] = contact_event ? 1.0 : 0.0;
+
+        double vn2 = 0.0, vdot = 0.0;
+        for (int j = 0; j < N; ++j) { vn2 += v[j] * v[j]; vdot += v[j] * x_ext[j]; }
+        double V = (vn2 > 1e-4) ? (2.6 * vdot / (std::sqrt(vn2) + 0.10)) : 0.0;
+        double dV = V - V_prev; V_prev = V;
+        double g_sig  = sd9_tanh(5.0 * dV);
+        double danger = (lr_scale > 0.0) ? sd9_sig(-3.0 * V - 1.5) * sd9_sig(-5.0 * dV) : 0.0;
+        double rho_u  = 0.95 - 0.35 * danger;
+        double n_eps  = 0.45 + 0.30 * danger;
+
+        double spk = 0.0;
+        for (int i = 0; i < N; ++i) {
+          if (x_seen[i] > 0.01) {
+            h[i] = x_bnd[i];
+          } else if (waiting_first) {
+            h[i] = 0.0; u[i] *= 0.90; eps[i] *= 0.90; eps_prev[i] = 0.0;
+          } else {
+            double me = (t < 25) ? 1.0 : sd9_sig(12.0 * (mot_pow[i] / max_mp - 0.25));
+            if (lr_scale > 0.0) u[i] = sd9_clamp(rho_u * u[i] + 0.90 * g_sig * eps_prev[i], -1.8, 1.8);
+            else                u[i] *= 0.95;
+            rng += 0x9e3779b97f4a7c15ULL;
+            eps_prev[i] = eps[i];
+            eps[i] = 0.65 * eps[i] + n_eps * sd9_hash_normal(rng, uint64_t(t + 1));
+            h[i] = me * sd9_tanh(u[i] + eps[i]);
+          }
+          spk += std::abs(h[i]);
+          xp[i] = x_bnd[i];
+        }
+        w->extract_motor_raw(0, h, raw_m[0]);
+        atp[0] = idle_atp + bcfg.c_spike_cost * spk;
       }
-      const OrganismBody &ag = w->agents[0];
-      sf  += sd9_physical_fitness(ag);
-      sfd += ag.food_eaten;
-      stx += ag.toxin_eaten;
-      srp += ag.repro_count;
+      w->step_world(raw_m, atp);
     }
-    ft_out  = sfd / (stx + 1e-6);
-    rep_out = srp / double(n_worlds);
-    return sf / double(n_worlds);
+    const OrganismBody &ag = w->agents[0];
+    fd_o = ag.food_eaten; tx_o = ag.toxin_eaten; rp_o = ag.repro_count;
+    return sd9_physical_fitness(ag);
   };
 
-  double dummy_ft = 0, dummy_rep = 0;
-  double dec = 0.96;
-  *fit_3f_out    = run_mode(0, 4.0, dec, *ft_ratio_out, *rep_3f_out);
-  *fit_eta0_out  = run_mode(0, 0.0, dec, dummy_ft, dummy_rep);
-  *fit_stone_out = run_mode(5, 0.0, dec, dummy_ft, dummy_rep);
-  *fit_spin_out  = run_mode(6, 0.0, dec, dummy_ft, dummy_rep);
-  *fit_const_out = run_mode(7, 0.0, dec, dummy_ft, dummy_rep);
+  double s3f = 0, s0 = 0, sst = 0, ssp = 0, sco = 0, sfd = 0, stx = 0, srp = 0;
+  double d_st_sum = 0, d_st_sq = 0, d_e0_sum = 0, d_e0_sq = 0;
+  for (int wi = 0; wi < n_worlds; ++wi) {
+    int f3, t3, r3, fd, tx, rp;
+    double v3f = run_one(wi, 0, 1.0, f3, t3, r3);
+    double v0  = run_one(wi, 0, 0.0, fd, tx, rp);
+    double vst = run_one(wi, 5, 0.0, fd, tx, rp);
+    double vsp = run_one(wi, 6, 0.0, fd, tx, rp);
+    double vco = run_one(wi, 7, 0.0, fd, tx, rp);
+    s3f += v3f; s0 += v0; sst += vst; ssp += vsp; sco += vco;
+    sfd += f3; stx += t3; srp += r3;
+    double dst = v3f - vst, de0 = v3f - v0;
+    d_st_sum += dst; d_st_sq += dst * dst;
+    d_e0_sum += de0; d_e0_sq += de0 * de0;
+  }
+  double nw = double(n_worlds);
+  double m_st = d_st_sum / nw, var_st = (d_st_sq - nw * m_st * m_st) / (nw > 1 ? nw - 1 : 1);
+  double m_e0 = d_e0_sum / nw, var_e0 = (d_e0_sq - nw * m_e0 * m_e0) / (nw > 1 ? nw - 1 : 1);
+  *fit_3f_out         = s3f / nw;
+  *fit_eta0_out       = s0  / nw;
+  *fit_stone_out      = sst / nw;
+  *fit_spin_out       = ssp / nw;
+  *fit_const_out      = sco / nw;
+  *ci_lo_vs_stone_out = m_st - 1.96 * std::sqrt(std::max(0.0, var_st) / nw);
+  *ci_lo_vs_eta0_out  = m_e0 - 1.96 * std::sqrt(std::max(0.0, var_e0) / nw);
+  *ft_ratio_out       = sfd / (stx + 1e-6);
+  *rep_3f_out         = srp / nw;
+  delete[] e_ring;
   delete w;
 }
 

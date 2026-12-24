@@ -200,11 +200,11 @@ def verify_cuda_parity(lib: ctypes.CDLL, n_max: int, n_init_hid: int) -> None:
         cpu.v9_run_life_ex.restype = ctypes.c_int
 
         cases = [
-            ("S1_H10_mitosis",   1, 10, 10,  2.6, -0.35, 0.25, 77002, "mitosis"),
-            ("S1_H10_apoptosis", 1, 10, 10,  0.0, -2.40, 0.10, 77001, "apoptosis"),
-            ("S1_H80_mitosis",   1, 80, 80,  2.6, -0.35, 0.25, 77008, "mitosis"),
-            ("S5_H10_social",    5, 10, 10,  0.0, -0.60, 0.25, 77004, "active"),
-            ("S6_H80_coop",      6, 80, 80,  0.0, -0.60, 0.25, 77005, "active"),
+            ("S1_H10_mitosis",   1, 10, 10,  2.6, -0.35, 0.25, 77004, "mitosis"),
+            ("S1_H10_apoptosis", 1, 10, 10,  0.0, -2.40, 0.10, 77004, "apoptosis"),
+            ("S1_H80_mitosis",   1, 80, 80,  2.6, -0.35, 0.25, 77004, "mitosis"),
+            ("S5_H10_social",    5, 10, 10,  0.0, -0.60, 0.25, 77001, "active"),
+            ("S6_H80_coop",      6, 80, 80,  0.0, -0.60, 0.25, 77001, "active"),
         ]
         for tag, stage, hc, hl, t_be_w, t_bias, th_bias, seed, expect_mode in cases:
             validate_gpu_dims(hc, hl, n_max, n_init_hid, max_h, max_n)

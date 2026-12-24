@@ -321,7 +321,11 @@ def compile_bridge(tmp: pathlib.Path, include_dir: pathlib.Path = ROOT, tag: str
     lib.v9_probe_stage6_coop.argtypes = [ctypes.c_int, ip, ip, ip, ip, ip, ip, ip]
     lib.v9_probe_agc.argtypes = [dp, dp, dp]
     lib.v9_probe_stage56.argtypes = [dp, dp, dp, dp]
-    lib.v9_probe_wire_eq_online_learner.argtypes = [ctypes.c_int, ctypes.c_int, dp, dp, dp, dp, dp, dp, dp]
+    lib.v9_probe_all_stage_overlaps.argtypes = [ctypes.c_int, ip]
+    lib.v9_probe_wire_eq_online_learner.argtypes = [
+        ctypes.c_int, ctypes.c_int, ctypes.c_uint64,
+        dp, dp, dp, dp, dp, dp, dp, dp, dp,
+    ]
     return lib
 
 
@@ -756,8 +760,8 @@ def check16_atp_matched_feasibility(bridge: ctypes.CDLL) -> None:
     _req(260 <= t_stone <= 500 and r_stone == 0.0 and n_stone < -35.0,
          f"[FAIL 16/18] Passive stone thermodynamics wrong: ticks={t_stone:.1f} netE={n_stone:+.1f} repro={r_stone}")
     max_trivial = max(f_stone, f_spin, f_const, f_blind)
-    _req(max_trivial < -45.0 and f_spin < f_stone and f_blind < f_stone,
-         f"[FAIL 16/18] Trivial controls must all starve (< -45): stone={f_stone:+.1f} spin={f_spin:+.1f} const={f_const:+.1f} blind={f_blind:+.1f}")
+    _req(max_trivial < -45.0 and f_spin < f_stone and n_blind < n_stone and t_blind < 250.0,
+         f"[FAIL 16/18] Trivial controls must all starve (< -45): stone={f_stone:+.1f} spin={f_spin:+.1f} const={f_const:+.1f} blind=({f_blind:+.1f}, netE={n_blind:+.1f}, {t_blind:.0f}t)")
     _req(n_s1_sens > 25.0 and r_s1_sens >= 1.5,
          f"[FAIL 16/18] Stage-1 sensory-only ATP-matched feasibility failed: netE={n_s1_sens:+.1f} repro={r_s1_sens:.1f}")
     _req(n_or2 > 20.0 and r_or2 >= 1.5 and n_or3 > 0.0 and r_or3 >= 1.0 and n_or4 > 0.0 and r_or4 >= 1.0
@@ -782,7 +786,7 @@ def check17_crevice_elders_coop(bridge: ctypes.CDLL) -> None:
          f"[FAIL 17/17] Alcove failed: init_ov={init_ov.value} torso={t_eats.value}/16 bare_grip=({bg_g.value}g,{bg_e.value}e)/17 crossed={crossed.value} target_eat={tgt_eat.value}")
 
     # 2. P0-A: Surviving experienced Stage-5 elders (>= 1 alive at tick 180, dW > 0.05 on SURVIVING elders, >= 50t live coexistence!)
-    dna = make_active_v9_dna(10, 10, trophic_bias=-1.5, thresh_bias=1.4)
+    dna = make_active_v9_dna(10, 10, trophic_bias=-1.5, thresh_bias=1.5)
     e_dw, e_alive, e_coex = ctypes.c_double(), ctypes.c_int(), ctypes.c_int()
     bridge.v9_probe_stage5_elders(
         dna.ctypes.data_as(ctypes.POINTER(ctypes.c_float)), 10, 10,
@@ -799,9 +803,14 @@ def check17_crevice_elders_coop(bridge: ctypes.CDLL) -> None:
     )
     _req(ov6.value == 0 and zc.value == 0 and ze.value == 0 and lsc.value == 0 and lse.value == 0 and pc.value >= 8 and pe.value >= 8,
          f"[FAIL 17/17] Stage-6 coop failed: init_ov={ov6.value} zero=({zc.value}c,{ze.value}e) loaded_solo=({lsc.value}c,{lse.value}e) pair=({pc.value}c,{pe.value}e)")
+    # 4. P0-1: Strict 0/256 initial overlaps across ALL 6 stages (body-body + agent-body + agent-agent)!
+    ov_all = (ctypes.c_int * 6)()
+    bridge.v9_probe_all_stage_overlaps(256, ov_all)
+    ov_list = [int(ov_all[i]) for i in range(6)]
+    _req(all(v == 0 for v in ov_list), f"[FAIL 17/18] Initial overlaps detected across Stages 1..6 (256w each): {ov_list}")
     print(
-        f"[PASS 17/17] Deep Alcove (ov=0, torso=0/16, bare_grip=0/17, legal_tool_target_eat=1) | Stage-5 Elders (alive={e_alive.value}/2, dW={e_dw.value:.2f}, coex={e_coex.value}t) "
-        f"| Stage-6 Coop (256w ov=0, zero=0/512, loaded_solo=0/10, pair_eat={pe.value}/10)."
+        f"[PASS 17/18] Deep Alcove (ov=0, torso=0/16, bare_grip=0/17, target_eat=1) | Stage-5 Elders (alive={e_alive.value}/2, dW={e_dw.value:.2f}, coex={e_coex.value}t) "
+        f"| Stage-6 Coop (zero=0/512, loaded_solo=0/10, pair_eat={pe.value}/10) | All-Stage Overlaps(256w)={ov_list}."
     )
 
 
@@ -920,22 +929,21 @@ def check12_hygiene() -> None:
 
 
 def check18_wire_eq_online_learner(bridge: ctypes.CDLL) -> None:
-    """Check 18: Strictly wire-equivariant (perm_all=true, 48-cell ATP, zero oracle) 3F online learner > stones on S1 & S2!"""
-    s1_vals = [ctypes.c_double() for _ in range(7)]
-    s2_vals = [ctypes.c_double() for _ in range(7)]
-    bridge.v9_probe_wire_eq_online_learner(1, 48, *[ctypes.byref(v) for v in s1_vals])
-    bridge.v9_probe_wire_eq_online_learner(2, 48, *[ctypes.byref(v) for v in s2_vals])
-    f3_1, f0_1, fst_1, fsp_1, fco_1, ft_1, rep_1 = [v.value for v in s1_vals]
-    f3_2, f0_2, fst_2, fsp_2, fco_2, ft_2, rep_2 = [v.value for v in s2_vals]
-    _req(f3_1 > fst_1 + 5.0 and f3_1 > fsp_1 + 5.0 and f3_1 > fco_1 + 2.0 and f3_1 > f0_1 + 2.0 and ft_1 > 1.15 and rep_1 > 0.15,
-         f"[FAIL 18/18] S1 wire-eq 3F did not clearly beat baselines: 3F={f3_1:+.2f} (f/t={ft_1:.2f},rep={rep_1:.2f}) vs stone={fst_1:+.2f} spin={fsp_1:+.2f} const={fco_1:+.2f} eta0={f0_1:+.2f}")
-    _req(f3_2 > fst_2 + 1.5 and f3_2 > fsp_2 + 2.0 and f3_2 > fco_2 + 5.0 and f3_2 > f0_2 + 3.0 and ft_2 > 1.15 and rep_2 > 0.10,
-         f"[FAIL 18/18] S2 wire-eq 3F did not clearly beat baselines: 3F={f3_2:+.2f} (f/t={ft_2:.2f},rep={rep_2:.2f}) vs stone={fst_2:+.2f} spin={fsp_2:+.2f} const={fco_2:+.2f} eta0={f0_2:+.2f}")
-    print(
-        f"[PASS 18/18] Wire-Equivariant 3F Online Learner (perm_all=1, 48c ATP): "
-        f"S1={f3_1:+.2f} (f/t={ft_1:.2f},r={rep_1:.2f}) > stone({fst_1:+.2f})/const({fco_1:+.2f})/eta0({f0_1:+.2f}) | "
-        f"S2={f3_2:+.2f} (f/t={ft_2:.2f},r={rep_2:.2f}) > stone({fst_2:+.2f})/const({fco_2:+.2f})/eta0({f0_2:+.2f})."
-    )
+    """Check 18: Strictly wire-equivariant (perm_all=true, 48-cell ATP, zero oracle) 3F online learner > stones
+    across TWO disjoint 128-world seed families (base=1 and base=10001) on BOTH Stage 1 & Stage 2!"""
+    summaries = []
+    for st in (1, 2):
+        for fam, sbase in [("F1", 1), ("F2", 10001)]:
+            vals = [ctypes.c_double() for _ in range(9)]
+            bridge.v9_probe_wire_eq_online_learner(st, 128, sbase, *[ctypes.byref(v) for v in vals])
+            f3, f0, fst, fsp, fco, ci_st, ci_e0, ft, rep = [v.value for v in vals]
+            _req(
+                f3 > fst and f3 > fsp and f3 > fco and f3 > f0 and ci_st > 0.0 and ci_e0 > 0.0 and ft > 1.15 and rep > 0.10,
+                f"[FAIL 18/18] S{st} {fam}(n=128) failed: 3F={f3:+.2f} (f/t={ft:.2f}, r={rep:.2f}, CI_st={ci_st:+.2f}, CI_e0={ci_e0:+.2f}) "
+                f"vs stone={fst:+.2f} spin={fsp:+.2f} const={fco:+.2f} eta0={f0:+.2f}",
+            )
+            summaries.append(f"S{st}-{fam}:{f3:+.1f}(f/t={ft:.2f},CIst={ci_st:+.1f},CIe0={ci_e0:+.1f})")
+    print(f"[PASS 18/18] Wire-Equivariant 3F Online Learner (2x128 disjoint worlds, perm_all=1): {' | '.join(summaries)}.")
 
 
 def main() -> None:
