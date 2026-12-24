@@ -284,8 +284,9 @@ def main() -> None:
     ap.add_argument("--gens", type=int, default=400)
     ap.add_argument("--max-ticks", type=int, default=600)
     ap.add_argument("--seed", type=int, default=101)
-    ap.add_argument("--lr", type=float, default=0.04)
-    ap.add_argument("--sigma", type=float, default=0.18)
+    ap.add_argument("--lr", type=float, default=0.05)
+    ap.add_argument("--sigma", type=float, default=0.35)
+    ap.add_argument("--init-screen", type=int, default=4, help="Gen-0 wide multi-scale screening batches on cold start")
     ap.add_argument("--init-from", type=str, default="")
     ap.add_argument("--duplicate-from", type=str, default="")
     ap.add_argument("--force-duplicate", action="store_true")
@@ -356,12 +357,40 @@ def main() -> None:
     t0 = time.perf_counter()
 
     try:
+        # Pure black-box Gen-0 wide multi-scale screening on cold start (escapes -54.4 mitosis cliff)
+        if not args.init_from and not args.duplicate_from and args.init_screen > 0:
+            screen_scales = [0.35, 0.65, 1.00, 1.45]
+            scr_best_fit = -1e18
+            scr_best_dna = mu.copy()
+            for bi in range(args.init_screen):
+                sc = screen_scales[bi % len(screen_scales)]
+                pop_buf[:] = (rng.standard_normal((args.pop, n_f)) * sc).astype(np.float32)
+                rc = lib.v9_gpu_eval_generation(
+                    ws, pop_buf.ctypes.data_as(fp),
+                    args.pop, args.worlds, n_f, hc, hl,
+                    args.n_max, args.n_init_hid, args.stage, args.max_ticks, num_agents,
+                    int(args.seed) * 1000003 + 700001 + bi * 131, res_buf,
+                )
+                if rc != 0:
+                    raise RuntimeError(f"Gen-0 screen failed with rc={rc}")
+                s_fits = verify_and_extract_fitness(res_buf, args.pop * args.worlds, f"screen_{bi}")
+                s_fits = s_fits.reshape(args.pop, args.worlds).mean(axis=1)
+                ti = int(np.argmax(s_fits))
+                if float(s_fits[ti]) > scr_best_fit:
+                    scr_best_fit = float(s_fits[ti])
+                    scr_best_dna = pop_buf[ti].copy()
+            mu = scr_best_dna.copy()
+            best_dna = scr_best_dna.copy()
+            best_fit = scr_best_fit
+            print(f"[S{args.stage} SCREEN] {args.init_screen * args.pop} wide candidates -> init mu fit={scr_best_fit:+.2f}")
+
         for gen in range(1, args.gens + 1):
             half = args.pop // 2
             eps = rng.standard_normal((half, n_f)).astype(np.float32)
             eps[0] = 0.0
             pop_buf[0:half] = mu[None, :] + sigma[None, :] * eps
             pop_buf[half:] = mu[None, :] - sigma[None, :] * eps
+            pop_buf[half] = best_dna  # Evaluate current running elite on matched gen seeds
 
             gen_seed = int(args.seed) * 1000003 + gen * 9176
             rc = lib.v9_gpu_eval_generation(
@@ -376,33 +405,44 @@ def main() -> None:
             raw_fits = verify_and_extract_fitness(res_buf, args.pop * args.worlds, f"gen_{gen}")
             fits = raw_fits.reshape(args.pop, args.worlds).mean(axis=1)
             mu_history.append(float(fits[0]))
+            fit_std = float(np.std(fits))
 
-            r_pos = fits[1:half]
-            r_neg = fits[half + 1:]
-            eps_p = eps[1:half]
-            adv = r_pos - r_neg
-            std_adv = float(np.std(adv)) + 1e-6
-            grad_mu = ((adv / std_adv)[:, None] * eps_p).mean(axis=0).astype(np.float32)
-            if not np.all(np.isfinite(grad_mu)):
-                continue
+            # Centered-rank shaping (OpenAI-ES / Rank-NES): compresses -54 mitosis cliff without any proxy reward!
+            ranks = np.empty(args.pop, dtype=np.float64)
+            order = np.argsort(fits)
+            ranks[order] = np.linspace(-0.5, 0.5, args.pop)
+            # Zero-variance dead-zone escape (prevents permanent freeze inside |u|<=th passive-stone basin!)
+            if fit_std < 1e-3:
+                sigma = np.clip(sigma * 1.35, 0.05, 1.00).astype(np.float32)
+                mu = np.clip(0.85 * mu + 0.15 * best_dna, -6.0, 6.0).astype(np.float32)
+            else:
+                r_pos = ranks[1:half]
+                r_neg = ranks[half + 1:]
+                eps_p = eps[1:half]
+                adv = r_pos - r_neg
+                std_adv = float(np.std(adv)) + 1e-6
+                grad_mu = ((adv / std_adv)[:, None] * eps_p).mean(axis=0).astype(np.float32)
+                if np.all(np.isfinite(grad_mu)):
+                    pair_avg = 0.5 * (r_pos + r_neg)
+                    base_r = float(np.mean(pair_avg))
+                    std_r = float(np.std(pair_avg)) + 1e-6
+                    grad_sig = (((pair_avg - base_r) / std_r)[:, None] * (eps_p * eps_p - 1.0)).mean(axis=0).astype(np.float32)
 
-            pair_avg = 0.5 * (r_pos + r_neg)
-            base_r = float(np.mean(pair_avg))
-            std_r = float(np.std(pair_avg)) + 1e-6
-            grad_sig = (((pair_avg - base_r) / std_r)[:, None] * (eps_p * eps_p - 1.0)).mean(axis=0).astype(np.float32)
-
-            b1, b2 = 0.9, 0.999
-            m_adam = b1 * m_adam + (1.0 - b1) * grad_mu
-            v_adam = b2 * v_adam + (1.0 - b2) * (grad_mu * grad_mu)
-            m_hat = m_adam / (1.0 - b1 ** gen)
-            v_hat = v_adam / (1.0 - b2 ** gen)
-            mu = np.clip(mu + args.lr * m_hat / (np.sqrt(v_hat) + 1e-8), -6.0, 6.0)
-            sigma = np.clip(sigma * np.exp(0.05 * np.clip(grad_sig, -1.0, 1.0)), 0.02, 0.40).astype(np.float32)
+                    b1, b2 = 0.9, 0.999
+                    m_adam = b1 * m_adam + (1.0 - b1) * grad_mu
+                    v_adam = b2 * v_adam + (1.0 - b2) * (grad_mu * grad_mu)
+                    m_hat = m_adam / (1.0 - b1 ** gen)
+                    v_hat = v_adam / (1.0 - b2 ** gen)
+                    mu = np.clip(mu + args.lr * m_hat / (np.sqrt(v_hat) + 1e-8), -6.0, 6.0)
+                    sigma = np.clip(sigma * np.exp(0.04 * np.clip(grad_sig, -1.0, 1.0)), 0.05, 0.95).astype(np.float32)
 
             top_i = int(np.argmax(fits))
             if float(fits[top_i]) > best_fit:
                 best_fit = float(fits[top_i])
                 best_dna = pop_buf[top_i].copy()
+            elif float(fits[half]) > float(fits[0]) + 10.0 and fit_std > 1e-2:
+                # Gentle pure-fitness elite pull if mu drifted far below verified elite
+                mu = np.clip(0.95 * mu + 0.05 * best_dna, -6.0, 6.0).astype(np.float32)
 
             if gen == 1 or gen % 20 == 0 or gen == args.gens:
                 el = time.perf_counter() - t0
@@ -412,7 +452,7 @@ def main() -> None:
                 mean_rep = float(np.mean([res_buf[i].repro_count for i in range(args.pop * args.worlds)]))
                 mean_aw = float(np.mean([res_buf[i].awake_final for i in range(args.pop * args.worlds)]))
                 print(
-                    f"[S{args.stage} G{gen:4d}/{args.gens}] fit(mu={fits[0]:+6.2f} best={fits[top_i]:+6.2f}) "
+                    f"[S{args.stage} G{gen:4d}/{args.gens}] fit(mu={fits[0]:+6.2f} best={fits[top_i]:+6.2f} std={fit_std:5.2f}) "
                     f"food={mean_food:.2f} tox={mean_tox:.2f} repro={mean_rep:.2f} awake={mean_aw:.1f} "
                     f"sig={float(np.mean(sigma)):.3f} gen_ticks={tot_ticks:,d} ({el:.1f}s)"
                 )
