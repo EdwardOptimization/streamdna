@@ -1,0 +1,61 @@
+{
+  "dna_source": "results/02_voice_embodied_puppy/champ_voice_puppy_v2_seed101.bin",
+  "n_blind_seeds": 16,
+  "arms": {
+    "D_Unified_StreamDNA_v3.2": {
+      "voice_sit": 1.0,
+      "read_sit": 0.8125,
+      "read_sit_pitch": -12.747606671427665,
+      "read_sit_st": 0.9375,
+      "read_run": 0.875,
+      "read_run_vel": 0.16576331812538167,
+      "read_run_st": 0.9375,
+      "read_jump": 0.8125,
+      "read_jump_paw_cm": 5.768942430745199,
+      "read_jump_st": 1.0,
+      "read_unseen_sit": 0.75,
+      "read_ood": 1.0,
+      "read_ood_u": 8.653459803454223e-07,
+      "max_silent_u": 0.0,
+      "cols": 11.0,
+      "max_silent_u_absmax": 0.0
+    },
+    "Ablation_NoMyelin": {
+      "voice_sit": 1.0,
+      "read_sit": 0.625,
+      "read_sit_pitch": -11.378669472060215,
+      "read_sit_st": 0.875,
+      "read_run": 0.75,
+      "read_run_vel": 0.18224503034445388,
+      "read_run_st": 0.875,
+      "read_jump": 0.5625,
+      "read_jump_paw_cm": 4.415273310568137,
+      "read_jump_st": 1.0,
+      "read_unseen_sit": 0.625,
+      "read_ood": 1.0,
+      "read_ood_u": 0.0003965534151306467,
+      "max_silent_u": 0.0,
+      "cols": 11.0,
+      "max_silent_u_absmax": 0.0
+    },
+    "Ablation_System1_NoLoop": {
+      "voice_sit": 1.0,
+      "read_sit": 0.0,
+      "read_sit_pitch": 0.39331820208513685,
+      "read_sit_st": 0.0,
+      "read_run": 0.0,
+      "read_run_vel": -4.614874981426362e-06,
+      "read_run_st": 0.0,
+      "read_jump": 0.0,
+      "read_jump_paw_cm": -0.02812341411561328,
+      "read_jump_st": 0.0,
+      "read_unseen_sit": 0.0,
+      "read_ood": 1.0,
+      "read_ood_u": 9.170535526085378e-07,
+      "max_silent_u": 0.0,
+      "cols": 11.0,
+      "max_silent_u_absmax": 0.0
+    }
+  },
+  "wall_seconds": 29.79
+}

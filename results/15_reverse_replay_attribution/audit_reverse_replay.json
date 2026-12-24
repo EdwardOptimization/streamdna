@@ -1,0 +1,38 @@
+{
+  "dna_bytes": 512,
+  "lives_per_arm": 120,
+  "arms": {
+    "FULL_Reverse_Replay": {
+      "d15": 1.0,
+      "d24_unseen": 0.9291666666666667,
+      "two_event_distant": 1.0,
+      "oneshot_d15": 1.0,
+      "spurious_leak": 0.2440118286359669,
+      "max_u_replay": 0.0
+    },
+    "Ablation_No_Replay": {
+      "d15": 0.26875,
+      "d24_unseen": 0.24583333333333332,
+      "two_event_distant": 0.25416666666666665,
+      "oneshot_d15": 0.004166666666666667,
+      "spurious_leak": 0.017712059652810547,
+      "max_u_replay": 0.0
+    },
+    "Ablation_Forward": {
+      "d15": 0.24791666666666667,
+      "d24_unseen": 0.25625,
+      "two_event_distant": 0.24791666666666667,
+      "oneshot_d15": 0.020833333333333332,
+      "spurious_leak": 0.05094996452266365,
+      "max_u_replay": 0.0
+    },
+    "Ablation_Shuffled": {
+      "d15": 0.275,
+      "d24_unseen": 0.25625,
+      "two_event_distant": 0.2625,
+      "oneshot_d15": 0.025,
+      "spurious_leak": 0.06243663867433791,
+      "max_u_replay": 0.0
+    }
+  }
+}

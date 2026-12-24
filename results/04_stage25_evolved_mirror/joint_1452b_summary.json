@@ -1,0 +1,239 @@
+{
+  "genome_bytes": 1452,
+  "genome_floats": 363,
+  "architecture": "Single 1,452 B zero-NLMS unified genome (323-float cortex + 40-float naked 4->8->1 bias-free SiLU cell), 3-stage phylogenetic co-evolution, ZERO crutches",
+  "evo_seeds": [
+    101,
+    202,
+    303
+  ],
+  "best_joint_seed": 303,
+  "nlms_6stress_baseline": {
+    "S1_Clean_8D": {
+      "fwd": 0.7507988402831697,
+      "inv": 0.8502048926477871,
+      "mean": 0.8005018664654784
+    },
+    "S2_Clean_20D": {
+      "fwd": 0.753573998103995,
+      "inv": 0.7864639626268906,
+      "mean": 0.7700189803654427
+    },
+    "S3_Spikes_12D": {
+      "fwd": -0.7032820213482143,
+      "inv": 0.4579672081198052,
+      "mean": -0.12265740661420454
+    },
+    "S4_Rewire_12D": {
+      "fwd": 0.7522938831360324,
+      "inv": 0.7950076207493479,
+      "mean": 0.7736507519426902
+    },
+    "S5_Hard_16D": {
+      "fwd": -0.5464472122145299,
+      "inv": 0.371064358907455,
+      "mean": -0.08769142665353744
+    },
+    "S6_Sparse_20D": {
+      "fwd": 0.747764814860987,
+      "inv": 0.8088342174207582,
+      "mean": 0.7782995161408726
+    },
+    "overall_mean": 0.4853537136077903
+  },
+  "seeds": {
+    "101": {
+      "mirror_6stress": {
+        "S1_Clean_8D": {
+          "fwd": 0.8001888583140517,
+          "inv": 0.7205310304770305,
+          "mean": 0.7603599443955411
+        },
+        "S2_Clean_20D": {
+          "fwd": 0.7479479760156749,
+          "inv": 0.6747875156719085,
+          "mean": 0.7113677458437917
+        },
+        "S3_Spikes_12D": {
+          "fwd": 0.2850318068700219,
+          "inv": 0.1112657563008137,
+          "mean": 0.1981487815854178
+        },
+        "S4_Rewire_12D": {
+          "fwd": 0.7840604224281664,
+          "inv": 0.6607898621732781,
+          "mean": 0.7224251423007222
+        },
+        "S5_Hard_16D": {
+          "fwd": 0.15625829722520806,
+          "inv": 0.08277150446334239,
+          "mean": 0.11951490084427523
+        },
+        "S6_Sparse_20D": {
+          "fwd": 0.03652838440705061,
+          "inv": 0.14808834595214868,
+          "mean": 0.09230836517959964
+        },
+        "overall_mean": 0.4340208133582246
+      },
+      "law_summary": {
+        "zero_drift_abs": 0.0,
+        "silent_pre_mean_abs": 0.00766317947238221,
+        "silent_post_mean_abs": 0.0029741495314521372
+      },
+      "demo03_0db_reading": {
+        "n_blind": 16,
+        "voice_sit": 1.0,
+        "read_sit": 0.0625,
+        "read_run": 0.125,
+        "read_jump": 0.1875,
+        "read_unseen_sit": 0.0625,
+        "read_ood": 1.0,
+        "read_mean": 0.109375,
+        "max_silent_u_absmax": 0.0,
+        "mean_silent_steps_sit": 0.1875
+      },
+      "demo03_system1_ablation": {
+        "n_blind": 16,
+        "voice_sit": 1.0,
+        "read_sit": 0.0,
+        "read_run": 0.0,
+        "read_jump": 0.0,
+        "read_unseen_sit": 0.0,
+        "read_ood": 1.0,
+        "read_mean": 0.0,
+        "max_silent_u_absmax": 0.0,
+        "mean_silent_steps_sit": 0.0
+      }
+    },
+    "202": {
+      "mirror_6stress": {
+        "S1_Clean_8D": {
+          "fwd": 0.7394282204733398,
+          "inv": 0.8283586700129988,
+          "mean": 0.7838934452431693
+        },
+        "S2_Clean_20D": {
+          "fwd": 0.45382979037666743,
+          "inv": 0.745734013024139,
+          "mean": 0.5997819017004032
+        },
+        "S3_Spikes_12D": {
+          "fwd": 0.34904273888184856,
+          "inv": 0.11349038754455248,
+          "mean": 0.23126656321320052
+        },
+        "S4_Rewire_12D": {
+          "fwd": 0.7429493706055668,
+          "inv": 0.7510620057624253,
+          "mean": 0.747005688183996
+        },
+        "S5_Hard_16D": {
+          "fwd": 0.2688304001748512,
+          "inv": -0.5965874392414722,
+          "mean": -0.16387851953331048
+        },
+        "S6_Sparse_20D": {
+          "fwd": 0.5392255349355762,
+          "inv": 0.5098866521210931,
+          "mean": 0.5245560935283347
+        },
+        "overall_mean": 0.45377086205596556
+      },
+      "law_summary": {
+        "zero_drift_abs": 0.0,
+        "silent_pre_mean_abs": 0.002611052772923203,
+        "silent_post_mean_abs": 0.0015203893255992804
+      },
+      "demo03_0db_reading": {
+        "n_blind": 16,
+        "voice_sit": 0.9375,
+        "read_sit": 0.0,
+        "read_run": 0.0,
+        "read_jump": 0.0,
+        "read_unseen_sit": 0.0,
+        "read_ood": 1.0,
+        "read_mean": 0.0,
+        "max_silent_u_absmax": 0.0,
+        "mean_silent_steps_sit": 0.0
+      },
+      "demo03_system1_ablation": {
+        "n_blind": 16,
+        "voice_sit": 0.9375,
+        "read_sit": 0.1875,
+        "read_run": 0.0,
+        "read_jump": 0.0625,
+        "read_unseen_sit": 0.1875,
+        "read_ood": 1.0,
+        "read_mean": 0.109375,
+        "max_silent_u_absmax": 0.0,
+        "mean_silent_steps_sit": 0.0
+      }
+    },
+    "303": {
+      "mirror_6stress": {
+        "S1_Clean_8D": {
+          "fwd": 0.8325423198629531,
+          "inv": 0.8165372723854132,
+          "mean": 0.8245397961241832
+        },
+        "S2_Clean_20D": {
+          "fwd": 0.8439966218751871,
+          "inv": 0.7529583943603523,
+          "mean": 0.7984775081177697
+        },
+        "S3_Spikes_12D": {
+          "fwd": 0.14840374069356,
+          "inv": 0.10458655302626821,
+          "mean": 0.1264951468599141
+        },
+        "S4_Rewire_12D": {
+          "fwd": 0.8202915790740538,
+          "inv": 0.712590911849446,
+          "mean": 0.76644124546175
+        },
+        "S5_Hard_16D": {
+          "fwd": 0.011320944013028213,
+          "inv": 0.09475445149046419,
+          "mean": 0.0530376977517462
+        },
+        "S6_Sparse_20D": {
+          "fwd": 0.5911860580037246,
+          "inv": 0.5625236036745712,
+          "mean": 0.5768548308391479
+        },
+        "overall_mean": 0.5243077041924186
+      },
+      "law_summary": {
+        "zero_drift_abs": 0.0,
+        "silent_pre_mean_abs": 0.0011350393487807792,
+        "silent_post_mean_abs": 0.0005430469615926364
+      },
+      "demo03_0db_reading": {
+        "n_blind": 16,
+        "voice_sit": 1.0,
+        "read_sit": 1.0,
+        "read_run": 0.75,
+        "read_jump": 0.875,
+        "read_unseen_sit": 1.0,
+        "read_ood": 1.0,
+        "read_mean": 0.90625,
+        "max_silent_u_absmax": 0.0,
+        "mean_silent_steps_sit": 1.0
+      },
+      "demo03_system1_ablation": {
+        "n_blind": 16,
+        "voice_sit": 1.0,
+        "read_sit": 0.0,
+        "read_run": 0.0,
+        "read_jump": 0.0,
+        "read_unseen_sit": 0.0,
+        "read_ood": 1.0,
+        "read_mean": 0.0,
+        "max_silent_u_absmax": 0.0,
+        "mean_silent_steps_sit": 0.0
+      }
+    }
+  },
+  "elapsed_s": 96.75
+}

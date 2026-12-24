@@ -1,0 +1,91 @@
+{
+  "dna_bytes": 2560,
+  "status": "HONEST_ARCHITECTURAL_CEILING_VERIFIED",
+  "finding": "Frozen v7.1 (zero synaptic eligibility trace, zero layer-occupancy write gate, RMSNorm=1.0 on every distractor) solves D=1 (67-70%) cleanly, drops to ~30-35% at D=2, and hits 25% random chance for D>=3 across both 1000-gen CUDA PGPE and 200-step curriculum PyTorch BPTT.",
+  "g1_r5_zero_shot_120_lives": [
+    {
+      "geom": "L3_Std  {20,64,64}",
+      "d15": 0.24166666666666667,
+      "d24_unseen": 0.24375,
+      "two_event_distant": 0.2375,
+      "oneshot_d15": 0.17708333333333334,
+      "spurious_leak": 0.10721362523336848,
+      "act": 0.6132417224702381,
+      "max_u_sil": 0.0
+    },
+    {
+      "geom": "L3_Wide {20,128,128}",
+      "d15": 0.25625,
+      "d24_unseen": 0.2375,
+      "two_event_distant": 0.25,
+      "oneshot_d15": 0.17291666666666666,
+      "spurious_leak": 0.11142484810427897,
+      "act": 0.6885463169642857,
+      "max_u_sil": 0.0
+    },
+    {
+      "geom": "L4_Deep {20,64,64,64}",
+      "d15": 0.2125,
+      "d24_unseen": 0.2604166666666667,
+      "two_event_distant": 0.25833333333333336,
+      "oneshot_d15": 0.11458333333333333,
+      "spurious_leak": 0.1069391467294398,
+      "act": 0.650031001984127,
+      "max_u_sil": 0.0
+    }
+  ],
+  "g3_curriculum_routeB_s101_40_lives": [
+    {
+      "geom": "L3_Std  {20,64,64}",
+      "d15": 0.2625,
+      "d24_unseen": 0.2375,
+      "two_event_distant": 0.225,
+      "oneshot_d15": 0.06875,
+      "spurious_leak": 0.13986461299118974,
+      "act": 0.7854631696428571,
+      "max_u_sil": 0.0
+    },
+    {
+      "geom": "L3_Wide {20,128,128}",
+      "d15": 0.2875,
+      "d24_unseen": 0.3125,
+      "two_event_distant": 0.23125,
+      "oneshot_d15": 0.14375,
+      "spurious_leak": 0.1366678760116316,
+      "act": 0.8679338727678573,
+      "max_u_sil": 0.0
+    },
+    {
+      "geom": "L4_Deep {20,64,64,64}",
+      "d15": 0.275,
+      "d24_unseen": 0.26875,
+      "two_event_distant": 0.18125,
+      "oneshot_d15": 0.0125,
+      "spurious_leak": 0.11507487807397576,
+      "act": 0.8228283110119048,
+      "max_u_sil": 0.0
+    }
+  ],
+  "delay_curve_fp64": {
+    "G1-r5 (3 seeds)": {
+      "1": 0.5777777777777777,
+      "2": 0.2777777777777778,
+      "3": 0.24444444444444444,
+      "5": 0.23333333333333334,
+      "8": 0.25555555555555554,
+      "12": 0.22777777777777777,
+      "15": 0.23333333333333334,
+      "24": 0.21666666666666667
+    },
+    "G3-RouteB (S101)": {
+      "1": 0.64375,
+      "2": 0.34375,
+      "3": 0.23125,
+      "5": 0.21875,
+      "8": 0.24375,
+      "12": 0.25,
+      "15": 0.2625,
+      "24": 0.24375
+    }
+  }
+}

@@ -1,91 +1,132 @@
-# StreamDNA · Minimal Unified Substrate for Embodied Intelligence
+# StreamDNA (`v7.1`) · Zero-Crutch Digital DNA for Scale-Ready Embodied Intelligence
 
-> **Three First Principles**
-> 1. **Evolution discovers *developmental & local plasticity rules* (`1.29 KB` immutable unlabeled DNA), not static task weights.** What changes during life is the *entire growing network*, never the DNA.
-> 2. **No brain / cerebellum split — and no text / LLM / Whisper / CPG crutches.** Auditory comprehension, multi-step silent reasoning, motor imitation, limb-severance self-healing, anti-forgetting consolidation, curiosity, counterfactual avoidance, and OOD silence all emerge from **one single unmodified local cortex** ([`core/unified_cortex.hpp`](core/unified_cortex.hpp), `v3.2`).
-> 3. **If nature evolved this via physical selection, machines can evolve it orders of magnitude faster and scale capacity without retraining.**
+> **Companion Public Repositories**
+> - **Main Umbrella Paper (*Scaling Local Optimizers Up*, v0.4)**: [`EdwardOptimization/scaling-local-optimizers-up`](https://github.com/EdwardOptimization/scaling-local-optimizers-up)
+> - **Language Wing (Continuous Bilevel Local-Plasticity LM)**: [`EdwardOptimization/bilevel-llm`](https://github.com/EdwardOptimization/bilevel-llm)
+> - **Full Chronological Research History (`v3.2 → v7.1`)**: [`research/v7-scale-ready`](https://github.com/EdwardOptimization/streamdna/tree/research/v7-scale-ready) branch & [`JOURNEY.md`](JOURNEY.md)
 
-![Demo 02: Zero-Text Real 16 kHz Voice-Embodied 3D MuJoCo Puppy](media/demo_voice_puppy.gif)
+**StreamDNA v7.1** tests a single first-principles hypothesis: **evolution searches for a tiny, immutable, unlabeled local plasticity & neural dynamics program (`2,560 B = 640 float32`), not static task weights.** Born blank with zero backprop and strictly zero runtime heap allocation (`max_runtime_allocs = 0`), a single frozen `2,560 B` genome deploys across arbitrary network widths (`D = 64 → 2048`, **32× widening with zero retraining**), arbitrary depths (`L = 2..32`), and arbitrary wire permutations (`max|Δout| = 0.00e+00` in IEEE FP64) with real hardware Block-Zero Skipping.
 
-*Watch with synchronized real `16 kHz` Mandarin speech & brass bell audio: [`media/demo_voice_puppy.mp4`](media/demo_voice_puppy.mp4).*  
-*Born completely blank on an unknown random 20-DoF actuator permutation with **zero text, zero Whisper, zero LLM, zero CPG, and zero backprop**, the exact same unmodified `1,292 B` `UnifiedCortex v3.2` obeys real `16 kHz` Mandarin commands (`坐下` `100%`, zero-CPG `跑步` `100%`, 4-paw `跳起来` `68.8%`, unseen speaker `100% / 93.8%`, OOD `苹果` `100%` silence) and solves **2-hop `铃声 → 坐下` (`87.5%` vs `0.0%` without inner loop, `u_think ≡ 0.0`)**.*
+![StreamDNA v7.1 Zero-Retrain Ultra-Wide Deployment Scaling (D = 64 to 2048)](results/22_v71_deployment_scaling/fig_v71_deployment_scaling.png)
 
----
-
-## Three Core Equations (`v3.2` · One Unlabeled Residual Local Cortex)
-
-In **`v3.2` (`1,292 B = 323 float32`)**, all explicit control branches (`if(OOD)`, `if(listen)`, `if(think)`, `if(backtrack)`, `if(vel)`), external babbling/mirror/inhibition calls, and human-named cognitive modules are collapsed into **three strictly local equations** — running **100% unmodified** across both Demo 01 and Demo 02:
-
-1. **Balanced Open-Set `SparseCortex`** — Homeostatic local centering `obs_mean[j]` + `S2-S2` low-pass proprioceptive envelope `body_slow` + zero-centered `256/256`-bucket octant spatial hash (`O(1)` up to `4,096+` columns at `7.4–15.6 μs` CPU FP64) with unnormalized radial gating $p_k = \frac{\exp(-\beta_k d_k^2)}{\varepsilon_0 + \sum_j \exp(-\beta_j d_j^2)}$ (no global Softmax).
-2. **One Unlabeled Homogeneous Residual Micro-Circuit $M_\theta$ (`9 → 12 → 5 + skip`, `230` anonymous floats)** — Maps 9 permutation-invariant local physical observables to 5 continuous physical channels (`mental loop`, `motor thalamus`, `lateral inhibition`, `consolidation protection`, `epistemic salience`) evolved jointly from `mu = 0.0` with zero freezing.
-3. **Unlabeled Odd Synaptic Plasticity Cell `b[0..55]` + Plastic Spinal Reflexes + Causally Exact Local NLMS Dual Mirror `(prev_u[t-1] → obs_raw[t])`** — Anti-latching dorsal motor consolidation + plastic proprioceptive/IMU reflexes + divisive-normalized cortical associative cleanup.
+*Figure: Zero-retrain `32×` deployment width scaling (`D ∈ {64, 128, 256, 512, 1024, 2048}`, `n = 3` independent evolutionary seeds × `12` blind IEEE FP64 lives = `36` lives/width, unfiltered `ddof = 1`, `max_runtime_allocs = 0`) of frozen `2,560 B` `StreamDNA v7.1` across Gate-1 (`280D` hard continual & distractor working memory) and Gate-2 (Real 3D MuJoCo quadruped dynamics). Saturating power laws $y(D) = y_\infty - c D^{-\alpha}$ fit on `D ≤ 512` extrapolate to held-out `D ∈ {1024, 2048}` with aggregate **`MAE = 0.050`, `R² = 0.958`** ([JSON](results/22_v71_deployment_scaling/deployment_scaling_v71.json), [PDF](results/22_v71_deployment_scaling/fig_v71_deployment_scaling.pdf)).*
 
 ---
 
-## Verified Flagship Results (Native C++17 FP64 & Real 3D MuJoCo)
+## 1. Architecture & Anti-Crutch Constitution (`core/streamdna_v7.hpp`)
 
-### 1. Demo 01 · Stage-2 Unlabeled Unified Bridge (`3` Independent Evo Seeds × `32` FP64 Blind Seeds)
-*Exact same unmodified [`core/unified_cortex.hpp`](core/unified_cortex.hpp) (`v3.2`, `1,292 B`), unknown random `8×8` orthogonal body per life, zero `if`-branches, zero named control modules, bit-exact `288/288` FP64 replay (`max_diff = 0.000e+00`):*
+Following *The Bitter Lesson*, `v7.1` removes all legacy scaffolding from earlier prototypes (`CEM` planners, `W_tr[9][9]` 2D advection grids, `V_eta` sidecars, episodic `W_ep`/`W_fam` ring buffers, `reset_state()`, modality-specific skins, and Layer-0 hallucination loopback) and unifies everything inside **one homogeneous, arbitrary-depth stack** ([`core/streamdna_v7.hpp`](core/streamdna_v7.hpp)):
 
-![Demo 01: Unified StreamDNA v3.2 Bridge Results](media/fig1_unified_bridge.png)
-
-| Method (`3` Evo Seeds × `32` Blind FP64 Lives) | Motor Imit. | 2-Limb Heal (`F≡0N`) | Block-1 Retain | 1-Hop | 2-Hop | 3-Hop | UNSEEN 4-Hop | Silent Steps (`1h→3h→4h`, `u≡0`) | Counterf. Avoid | Curiosity (`y[4]`) | OOD Silence | Overall Fitness |
-|---|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|
-| `A · System-1 Reactive` | `0.986` | `0.816` | `0.986` | `100%` | `0.0%` | `0.0%` | `0.0%` | `0.00 → 0.00 → 0.00` | `99.0%` | `97.3%` | `100%` | `9.717 ± 0.046` |
-| `B · Split Frozen-Cerebellum` | `0.989` | `0.817` | `0.989` | `100%` | `7.3%` | `1.0%` | `0.0%` | `0.04 → 0.23 → 0.21` | `94.8%` | `95.5%` | `100%` | `9.438 ± 0.592` |
-| `C · Online BP + EWC` (64-hid MLP) | `0.796` | `0.825` | **`0.391`** *(forgets)* | — | `21.9%` | `3.1%` | — | — | **`0.0%`** | — | — | — |
-| **`D · Unified StreamDNA v3.2` (`1.29 KB`)** | **`0.963`** | **`0.777`** | **`0.958`** *(0 forgetting)* | **`100%`** | **`85.4%`** | **`67.7%`** | **`51.0%`** *(best `84.4%`)* | **`0.33 → 3.44 → 4.19`** *(all 3 seeds scale)* | **`76.0%`** *(seed303 `90.6%`)* | **`68.0%`** *(seed303 `78.9%`)* | **`97.9%`** *(2/3 `100%`)* | **`10.993 ± 0.782`** *(3/3 beats A & B)* |
-
-> **Zero-Retrain Physical H3 Scaling**: Freezing the evolved `1.29 KB` DNA and scaling only `SparseCortex` capacity `cap = 8 → 32 → 128 → 512` lifts sequential 256-maneuver physical mastery from **`13.4 → 18.0 → 28.7 → 38.9/256`** (`3.1×` Online BP+EWC `12.4/256`, zero retraining) at **`13.5 μs`** CPU FP64 `p99` (`15.6 μs` at `4,096` columns).
-
----
-
-### 2. Demo 02 · Zero-Text Voice-Embodied 3D MuJoCo Puppy (Unified Brain + Cerebellum)
-*Proves that text, tokenizers, Whisper/ASR, and LLMs are **not** required for unified embodied intelligence. Evolved from `mu = 0.0` on pure random synthetic 20D vectors (**zero MuJoCo, zero Mandarin speech during evolution**), then transferred zero-shot to `16` blind randomly permuted 20-DoF real 3D MuJoCo quadruped lives ([protocol & Scheme A disclosure](demos/02_voice_embodied_puppy/README.md), [real-audio MP4](media/demo_voice_puppy.mp4)):*
-
-![Demo 02: Zero-Text Voice-Embodied 3D MuJoCo Puppy](media/fig2_voice_puppy.png)
-
-| Blind 3D MuJoCo Test (`plastic = False`, Zero Caregiver) | Unified v3.2 (`seed101`) | Independent `seed202` | Ablation: No Myelin | Ablation: System-1 (No Loop) |
-|---|---:|---:|---:|---:|
-| Real `16 kHz` Mandarin **`坐下` (Sit)** | **`100.0%`** (`-19.5°`) | **`100.0%`** | `100.0%` | `100.0%` |
-| Real `16 kHz` Mandarin **`跑步` (Zero-CPG Trot)** | **`100.0%`** (`+0.22 m/s`) | **`100.0%`** | `100.0%` | `93.8%` |
-| Real `16 kHz` Mandarin **`跳起来` (4-Paw Airborne Leap)** | **`68.8%`** (`paw +7.2 cm`) | `56.2%` (`+6.8 cm`) | `50.0%` | `56.2%` |
-| **Unseen Speaker Voice (`变声`)** `坐下 / 跑步` | **`100.0% / 93.8%`** | **`100.0% / 100.0%`** | `100% / 94%` | `100% / 100%` |
-| **2-Hop Brain+Cerebellum: ONLY `铃声` → Silent Recall → `坐下`** | **`87.5%`** (`st=0.9`, **`u_think ≡ 0.0`**) | **`81.2%`** (`u_think ≡ 0.0`) | `81.2%` | **`0.0%`** (`st=0.0`) |
-| **Unseen OOD Speech (`苹果`, `天气不错`)** | **`100.0%`** (`max\|u\| = 0.000`) | **`100.0%`** | `100.0%` | `100.0%` |
+- **Frozen `2,560 B` (`640 float32`) Zero-Prior Genome (`mu = 0.0`)**:
+  - `C_theta` (`8 → 24 → 5`, `312` floats): local neuron cell governing membrane leak/timescale spectrum $\tau(c_t)$, drive, current-tick block competition thresholds (`rel_th`, `flr_th`), and exploration noise.
+  - `L_phi` (`8 → 20 → 3`, `220` floats): universal local synaptic plasticity & `(1 - m)` metaplasticity cell shared across `W_td`, `W_bu`, and `W_val` with unified temporal prediction residual `err_pred` and NLMS step scaling.
+  - `G_omega` (`6 → 14 → 1`, `98` floats): branchless continuous motor/output thalamus (`g_motor ∈ [0, 1]`).
+- **Zero-Crutch Mechanical Enforcement ([`tests/test_anti_crutch.py`](tests/test_anti_crutch.py) — 7/7 PASS)**:
+  1. Static red-line scan (`100%` pure GEMM, unified `err_pred`, `0` RNG branches, `0` runtime heap);
+  2. Sensor noise-floor Lipschitz blast (`1e-5` / `1e-4` perturbation continuity);
+  3. **Exact IEEE FP64 280-wire random permutation equivariance** (`max|do| = 0.00e+00`, `max|dh| = 0.00e+00`, `max|dg| = 0.00e+00` — zero implicit modality indices);
+  4. Multi-scale active stability (`D0 = 36..1024, L = 3..6`) & **`0` runtime `malloc`** via C++17 `operator new` hook;
+  5. Compact `Used`-only binary snapshot roundtrip bit-parity (`0.00e+00`);
+  6. CUDA kernel warp-race & evolution fitness purity scan (external physical outcomes + unconditional ATP burn only);
+  7. Repository secret & credential hygiene scan.
 
 ---
 
-## 10-Minute Quickstart & Bit-Exact Verification
+## 2. Flagship Results: `32×` Zero-Retrain Deployment Scaling (`D = 64 → 2048`)
+
+All numbers below are **strictly deployment-only** (zero retraining of the `2,560 B` DNA, native C++17 IEEE FP64, `n = 3` independent seeds `101, 202, 303` × `12` blind lives = `36` lives/width, unfiltered `ddof = 1`, `max_runtime_allocs = 0` at every width; [script](demos/22_v71_deployment_scaling/run_deployment_scaling_sweep.py), [primary JSON `G1-r5`](results/22_v71_deployment_scaling/deployment_scaling_v71.json), [companion JSON `G1-r3`](results/22_v71_deployment_scaling/deployment_scaling_v71_g1r3.json)):
+
+### A. Gate-1 (`280D` Hard Continual & Distractor Working Memory, `L3 {280, D, D}`, Frozen `G1-r5`)
+
+| Width `D` | `Vis_B` | `Vis_N` | `Vis_O` (25% Occ) | `PostRd` (`±SD`) | `PostRd_Hard` (12-obj) | `WM_Dist` | `Act` | `ms/t` (Learn / Inf) | `Arena` | `Allocs` |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `64` | `74.5%` | `72.2%` | `69.9%` | `11.1 ± 11.1%` | `3.7%` | `58.3%` | `59.2%` | `0.63` (`1.40 / 0.05`) | `730.5 KB` | `0` |
+| `128` | `88.9%` | `80.6%` | `81.5%` | `28.7 ± 17.0%` | `16.7%` | `65.3%` | `54.8%` | `1.41` (`3.14 / 0.10`) | `1.65 MB` | `0` |
+| `256` | `95.8%` | `88.9%` | `89.4%` | `61.1 ± 20.0%` | `26.9%` | `77.1%` | `52.2%` | `3.08` (`6.90 / 0.18`) | `4.27 MB` | `0` |
+| `512` | `98.6%` | `97.2%` | `91.2%` | `69.4 ± 4.8%` | `53.7%` | `82.6%` | `50.3%` | `7.86` (`17.66 / 0.42`) | `12.51 MB` | `0` |
+| `1024` | **`100.0%`** | **`100.0%`** | `94.4%` | **`73.1 ± 8.0%`** | **`64.8%`** | `86.8%` | `48.9%` | `21.95` (`49.46 / 1.05`) | `41.00 MB` | `0` |
+| `2048` | **`100.0%`** | **`100.0%`** | **`97.7%`** | `64.8 ± 1.6%` | `58.3%` | **`93.1%`** | **`47.2%`** | `55.23` (`123.67 / 3.24`) | `145.97 MB` | **`0`** |
+
+- **Power-Law Fidelity (`D ≤ 512 → 1024, 2048`)**:
+  - `Vis_Base`: **`R²_full = 0.999`** (`α = 1.18`, extrap err `+0.001 / +0.008`);
+  - `Vis_Occluded`: **`R²_full = 0.992`** (`α = 0.71`, extrap err `-0.011 / -0.035`; companion `G1-r3` reaches **`99.5%`** at `D = 2048`);
+  - **`WM_Distractor`**: **`R²_full = 0.980`** (`y_∞ = 1.000, α = 0.44`, extrap `1024: 86.5% vs 86.8%`, `2048: 89.9% vs 93.1%`);
+  - **`PostRd_Hard` (12-class opposite-sign continual overwrite)**: **`R²_full = 0.927`** (`3.7% → 64.8%` peak at `D=1024`).
+- **Real Hardware Block-Zero Skipping (`3.26×` C++ Speedup)**: Widening `32×` causes `G1-r5` (`ATP = -5.0`) to self-sparsify monotonically (`Active: 59.2% → 47.2%`), running **`3.26×` faster** in real CPU FP64 wall-clock time at `D = 2048` than denser `G1-r3` (`55.2 ms/t` vs `180.3 ms/t`, pure inference **`3.24 ms/t`**).
+
+### B. Gate-2 (Real 3D MuJoCo Quadruped `L2 {164, D}`, Zero-Shot Cross-Domain `G1-r5` & `Gate-2` Champion)
+
+| Width `D` | `G1-r5` Zero-Shot `VisR2` | `G1-r5` `ValCorr` | `G1-r5` `ValR2` | `G1-r5` `Act` / `ms/t` | `G2-Champ` `ValR2` / `ValCorr` / `VisR2` | `Arena` | `Allocs` |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `64` | `+0.701` | `+0.183` | `-0.819 ± 0.794` | `56.1%` / `0.64` | `-0.104 / +0.223 / +0.757` | `352 KB` | `0` |
+| `128` | `+0.749` | `+0.183` | `-0.747 ± 0.565` | `53.7%` / `1.20` | `-0.050 / +0.306 / +0.782` | `688 KB` | `0` |
+| `256` | `+0.780` | `+0.234` | `-0.642 ± 0.477` | `49.1%` / `2.31` | `-0.018 / +0.338 / +0.797` | `1.33 MB` | `0` |
+| `512` | `+0.807` | `+0.322` | `-0.487 ± 0.390` | `46.6%` / `4.39` | `+0.005 / +0.384 / +0.806` | `2.64 MB` | `0` |
+| `1024` | `+0.836` | `+0.417` | `-0.262 ± 0.233` | `43.8%` / `8.05` | `+0.027 / +0.434 / +0.809` | `5.26 MB` | `0` |
+| `2048` | **`+0.861`** | **`+0.504`** | **`-0.122 ± 0.224`** | **`41.4%`** / `16.26` | **`+0.030 / +0.456 / +0.806`** | `10.50 MB` | **`0`** |
+
+- Frozen `G1-r5` (evolved solely on 48D perception — zero MuJoCo, zero continuous control) scales cross-domain on Real 3D MuJoCo quadruped physics to **`VisR2 = +0.861` (`R²_full = 0.997`)** and **`ValCorr = +0.504`** while self-sparsifying (`Active: 56.1% → 41.4%`). Companion `G1-r3` crosses positive `ValR2` zero-shot (`-0.391 → +0.009`, `R²_full = 0.999`, `ValCorr → +0.520`, `R²_full = 0.996`).
+
+---
+
+## 3. Gate-1 Multi-Geometry Blind Audit (`108` FP64 Lives)
+
+Full 3-seed × 12-life = `36` lives/geometry audit of frozen `G1-r5` (`2,560 B`, zero retraining from 48D → 280D multimodal vision + real 16 kHz Mandarin speech + motor; [`audit_v71_gate1_grand_slam.json`](results/19_streamdna_v7_gate1/audit_v71_gate1_grand_slam.json), `max_runtime_allocs = 0`, `max|u_sil| = 0.0`):
+
+| Geometry (Zero-Retrain) | Vis (`Base / Nov / Occ`, `OccR²`) | Voice | Read | OOD | Post-Continual (`V / R`) | Seq (`R²`) | Native WM (`24 / 48 / Dist`) | Active |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | :--- | ---: |
+| `L3_Std  {280,128,128}` | `86.1 / 81.9 / 76.9% (+0.806)` | `85.2%` | **`83.3%`** | **`100.0%`** | `82.4 / 25.9%` | `100.0% (+0.974)` | `98.6 / 96.5 / 61.8%` | `56.6%` |
+| `L3_Wide {280,256,256}` | **`95.8 / 95.8 / 89.4% (+0.816)`** | `82.4%` | **`82.4%`** | **`100.0%`** | **`85.2 / 60.2%`** | `100.0% (+0.984)` | **`100.0 / 97.9 / 70.8%`** | **`53.6%`** |
+| `L4_Deep {280,128,128,128}` | `82.9 / 68.1* / 74.5% (+0.803)` | `79.6%` | **`81.5%`** | **`100.0%`** | `82.4 / 29.6%` | `100.0% (+0.974)` | `97.9 / 95.8 / 63.2%` | `57.3%` |
+
+*\*Honest Depth-Transfer Disclosure*: While `L4_Deep` transfers Reading (`81.5%`), OOD (`100.0%`), Sequence (`100.0%`), and `WM_Dist` (`63.2%`) cleanly, 3-shot novel vision drops **`-13.9 pp`** relative to `L3_Std` (`68.1%` vs `81.9%`, and `-27.7 pp` vs `L3_Wide 95.8%`) due to deeper untrained bottom-up compression at `W = 128`.
+
+---
+
+## 4. Honest Architectural Boundaries of Frozen `v7.1` (Zero Crutches, Zero Audit Watering)
+
+We rigorously tested the **exact same frozen `2,560 B` `v7.1` kernel** on Gate-2 and Gate-3 via both Stage-1 PyTorch BPTT (`Route B`, [`v7_torch_twin.py`](demos/20_streamdna_v7_gate2/v7_torch_twin.py) bit-exact `< 1e-12` parity) and Stage-2 CUDA PGPE (`Route A`), documenting two genuine, mathematically verified ceilings instead of smuggling back crutches:
+
+1. **Gate-2 Closed-Loop 3D MuJoCo Canyon Avoidance (`Pass = 0.0%` on `9×9`, `2.8%` on unseen `13×13`, [`audit_v71_gate2.json`](results/20_streamdna_v7_gate2/audit_v71_gate2.json))**:
+   - Even at `D = 2048` (`Pass = 0.0%`, `Prog = 25.2–32.1%`) and with Staged `B → A` reaching `+0.35..+0.48` centered 4-step visual motion `R²`, action-contrastive survival contrast `v_hat(+u) - v_hat(-u)` from identical canyon poses stays near chance (`corr = -0.032..+0.067`, `sign_acc = 51.6–52.3%`).
+   - **Root Cause**: Steering around novel unseen cliffs requires a **bilinear / multiplicative interaction `v_t ⊗ u_t`** (spatial advection). Purely additive `W_bu @ [v_t, u_t]` learned locally over 384–1,200 play frames scales passive physical dynamics smoothly (`VisR2 → +0.861`, `ValCorr → +0.520`), but cannot efficiently express pixel×action conjunctions without a modality-free multiplicative dendritic gate.
+2. **Gate-3 Long-Delay Causal Attribution (`D ≈ 1–2` distractor-flood horizon, [`audit_v71_gate3.json`](results/21_streamdna_v7_gate3/audit_v71_gate3.json))**:
+   - Hardened `1-Shot` audit (`v_bad < mean(v_other) - 0.05`) + exact FP64 delay-horizon curve (`L3_Std {20,64,64}`, `40–45` lives/point):
+     - `G1-r5` zero-shot: **`D1 = 57.8% → D2 = 27.8% → D3 = 24.4% → D5..24 = 21.7–25.6%`**
+     - `G3` Curriculum Route-B BPTT (`S101`): **`D1 = 64.4% → D2 = 34.4% → D3 = 23.1% → D5..24 = 21.9–26.2%`**
+   - **Root Cause**: `W_val` updates only from 1-tick-ago `h_prev[top]` (**zero synaptic eligibility trace `e_ij`**; `M` is metaplastic consolidation), while every distractor tick is `RMSNorm`-amplified to full `RMS = 1.0`. Solving `D = 15–24` without an episodic buffer requires a local 1-scalar biological eligibility trace `E` inside `L_phi`.
+
+---
+
+## 5. Quickstart & Reproducibility
 
 ```bash
-# 0. Drop-in pure PyTorch reference (~160 lines core, zero C++ build, loads sealed 1,292 B binary in <1s):
-python3 streamdna_minimal.py
+# 1. Run the 7-check automated anti-crutch, FP64 permutation-equivariance & zero-malloc gate (~3s):
+python3 tests/test_anti_crutch.py
 
-# 1. Verify all 4 hard invariants + bit-exact FP64 replay of all 288 Demo 01 blind lives + H3 + BP-EWC + Demo 02 + SHA-256:
-python3 audit/verify.py
+# 2. Reproduce the Gate-1 Grand Slam 108-life IEEE FP64 blind audit:
+python3 demos/19_streamdna_v7_gate1/audit_v7_gate1.py
 
-# 2. Run the 16-blind-seed real 3D MuJoCo voice-embodied puppy benchmark (~25s on CPU):
-python3 demos/02_voice_embodied_puppy/run_voice_puppy.py
+# 3. Reproduce the 32x Zero-Retrain Deployment Scaling Sweep (D = 64 -> 2048, FP64, 0-malloc):
+CUDA_VISIBLE_DEVICES="" python3 demos/22_v71_deployment_scaling/run_deployment_scaling_sweep.py
 
-# 3. Read the compiled 5-page arXiv-style Technical Report PDF:
-#    paper/streamdna_tech_report.pdf  (source: paper/streamdna_tech_report.tex)
+# 4. Reproduce the honest Gate-2 (Real 3D MuJoCo) and Gate-3 (Delay-Horizon) FP64 blind audits:
+CUDA_VISIBLE_DEVICES="" python3 demos/20_streamdna_v7_gate2/audit_v7_gate2.py --layers 2 --hidden 256
+python3 demos/21_streamdna_v7_gate3/audit_v7_gate3.py
 ```
 
 ---
 
-## Repository Map
+## 6. Historical Archive (`v3.2 → v6.1`) & Repository Map
 
-| Path | Purpose |
-|---|---|
-| [`streamdna_minimal.py`](streamdna_minimal.py) | **Standalone pure-PyTorch reference** (~160 lines core, loads sealed `1,292 B` binary in `<1s`, zero C++ compile) |
-| [`core/unified_cortex.hpp`](core/unified_cortex.hpp) | **Single header-only C++17/CUDA `UnifiedCortex v3.2`** (`1,292 B` unlabeled residual $M_\theta$, odd plasticity cell, causal NLMS dual mirror, divisive cleanup, balanced `SparseCortex`) |
-| [`bilevel/pgpe_clipup.py`](bilevel/pgpe_clipup.py) | Four-Pillar Bilevel PGPE-ClipUp outer evolution engine |
-| [`demos/01_unified_bridge/`](demos/01_unified_bridge/) | **Demo 01**: Stage-2 unified cognitive + motor bridge (`288/288` FP64 bit-exact, 1–4-hop silent planning, 2-limb self-healing, H3 scaling) |
-| [`demos/02_voice_embodied_puppy/`](demos/02_voice_embodied_puppy/) | **Demo 02**: Zero-text real `16 kHz` Mandarin voice & brass-bell 2-hop 3D MuJoCo puppy (real-audio MP4/GIF, Fig 2) |
-| [`audit/verify.py`](audit/verify.py) | Standalone C++17 FP64 bit-exact auditor & SHA-256 manifest checker |
-| [`paper/streamdna_tech_report.pdf`](paper/streamdna_tech_report.pdf) | **Compiled arXiv-style Technical Report PDF** ([LaTeX source](paper/streamdna_tech_report.tex)) |
-| [`CONJECTURE.md`](CONJECTURE.md) | Formal H1–H4 propositions & hard falsification criteria |
-| [`JOURNEY.md`](JOURNEY.md) | Research thinking & counterexamples across the evolution of StreamDNA |
-| [`PRIORS_LEDGER.md`](PRIORS_LEDGER.md) | Honest separation of `1,292 B` evolved DNA vs fixed structural primitives |
-| [`docs/SCALE_OUT_GUIDE.md`](docs/SCALE_OUT_GUIDE.md) | 15–30 day blueprint for cluster scaling (64–1,024 GPUs) & 1 kHz robot deployment |
+All earlier scaffolded milestones — including `v3.2` zero-text 16 kHz Mandarin voice control ([`media/demo_voice_puppy.gif`](media/demo_voice_puppy.gif)), `0 dB` silent visual flashcard reading ([`media/demo_visual_reading.gif`](media/demo_visual_reading.gif)), `v6.1` `1,664 B` all-7-capability unified organism (`demos/17_streamdna_v61_grand_unified/`), and the technical report ([`paper/streamdna_tech_report.pdf`](paper/streamdna_tech_report.pdf)) — are preserved alongside `v7.1` and documented chronologically in [`JOURNEY.md`](JOURNEY.md) and [`PRIORS_LEDGER.md`](PRIORS_LEDGER.md).
+
+| Directory | Contents |
+| :--- | :--- |
+| [`core/streamdna_v7.hpp`](core/streamdna_v7.hpp) | Sealed zero-crutch `v7.1` (`2,560 B`) homogeneous stack (single flat arena, `0` runtime `malloc`) |
+| [`tests/test_anti_crutch.py`](tests/test_anti_crutch.py) | 7-check destructive anti-crutch, FP64 permutation-equivariance, snapshot parity & hygiene gate |
+| [`demos/19_streamdna_v7_gate1/`](demos/19_streamdna_v7_gate1/) | Gate-1 `280D` multimodal continual learning, silent reading & working-memory evolution + FP64 audit |
+| [`demos/20_streamdna_v7_gate2/`](demos/20_streamdna_v7_gate2/) | Bit-exact PyTorch twin (`v7_torch_twin.py`), Staged `B → A` Gate-2 pipeline & Real 3D MuJoCo FP64 audit |
+| [`demos/21_streamdna_v7_gate3/`](demos/21_streamdna_v7_gate3/) | Staged `B → A` Gate-3 long-delay attribution pipeline & FP64 delay-horizon audit |
+| [`demos/22_v71_deployment_scaling/`](demos/22_v71_deployment_scaling/) | `32×` Zero-Retrain Ultra-Wide Deployment Scaling Sweep (`D = 64 → 2048`) & power-law analysis |
+| [`results/19..22_*/`](results/) | Sealed `2,560 B` `.bin` champions, complete per-seed FP64 JSON audits & summary figures |
