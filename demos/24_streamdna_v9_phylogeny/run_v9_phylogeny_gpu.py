@@ -83,7 +83,7 @@ class CpuEpisodeOut(ctypes.Structure):
 
 def compile_gpu_lib(arch: str = "native") -> ctypes.CDLL:
     cmd = [
-        "nvcc", "-O3", "--use_fast_math", "-std=c++17",
+        "nvcc", "-O3", "-std=c++17",
         f"-arch={arch}",
         "-Xcompiler", "-fPIC", "-shared",
         f"-I{ROOT}", str(CU_SRC), "-o", str(SO_OUT),
