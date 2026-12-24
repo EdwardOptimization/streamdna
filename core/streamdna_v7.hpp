@@ -19,11 +19,11 @@
 //   - Synchronized two-phase continuous tick (NO reset_state(), NO off-by-one bug)
 //   - ZERO hand-tuned biological scalar ranges in decode() (pure weight copy!)
 //
-// Immutable Digital DNA Layout (288 float32 = EXACTLY 1,152 BYTES = 1.125 KB):
-//   [0..129]   520 B Universal Neuron Cell  C_theta (8->10->5, includes v_hat & bias)
-//   [130..239] 440 B Universal Synapse Cell L_phi   (8->10->3, includes valence & bias)
-//   [240..281] 168 B Continuous Motor Gate  G_omega (6->6->1,  includes v_hat & bias)
-//   [282..287]  24 B 32-byte alignment padding
+// Immutable Digital DNA Layout (640 float32 = EXACTLY 2,560 BYTES = 2.50 KB):
+//   [  0..311] 1,248 B Universal Neuron Cell  C_theta (8->24->5, includes v_hat & bias)
+//   [312..531]   880 B Universal Synapse Cell L_phi   (8->20->3, metaplastic (1-m), includes valence & bias)
+//   [532..629]   392 B Continuous Motor Gate  G_omega (6->14->1, includes v_hat & bias)
+//   [630..639]    40 B 32-byte alignment padding
 // ============================================================================
 
 #include <cmath>
@@ -47,7 +47,7 @@ using Real = double;
 using Real = float;
 #endif
 
-static constexpr int SD7_DNA_FLOATS = 288; // EXACTLY 1,152 BYTES (1.125 KB) immutable DNA!
+static constexpr int SD7_DNA_FLOATS = 640; // EXACTLY 2,560 BYTES (2.50 KB) immutable v7.1 DNA!
 static constexpr int SD7_MAX_LAYERS = 32;  // Arbitrary depth L = 2..32 with ZERO recompile!
 
 SD7_HD static inline Real sd7_clamp(Real x, Real lo, Real hi) { return x < lo ? lo : (x > hi ? hi : x); }
@@ -85,18 +85,18 @@ struct Rng {
 // 1. Immutable Digital DNA (1,152 B = 3 Unbiased Micro-Circuits, ZERO ranges!)
 // ============================================================================
 struct StreamDNAv7 {
-  Real c_theta[130]; // Neuron cell  (8->10->5): 80 + 50 = 130 floats (520 B)
-  Real l_phi[110];   // Synapse cell (8->10->3): 80 + 30 = 110 floats (440 B)
-  Real g_omega[42];  // Motor gate   (6->6->1):  36 +  6 =  42 floats (168 B)
+  Real c_theta[312]; // Neuron cell  (8->24->5): 192 + 120 = 312 floats (1,248 B)
+  Real l_phi[220];   // Synapse cell (8->20->3): 160 +  60 = 220 floats (  880 B)
+  Real g_omega[98];  // Motor gate   (6->14->1):  84 +  14 =  98 floats (  392 B)
 
   // Pure copy — ZERO hand-tuned biological scalar ranges!
   SD7_HD void decode(const float *raw) {
-    for (int i = 0; i < 130; i++) c_theta[i] = Real(raw[i]);
-    for (int i = 0; i < 110; i++) l_phi[i]   = Real(raw[130 + i]);
-    for (int i = 0; i < 42;  i++) g_omega[i] = Real(raw[240 + i]);
+    for (int i = 0; i < 312; i++) c_theta[i] = Real(raw[i]);
+    for (int i = 0; i < 220; i++) l_phi[i]   = Real(raw[312 + i]);
+    for (int i = 0; i < 98;  i++) g_omega[i] = Real(raw[532 + i]);
   }
 
-  // Micro-Circuit 1: Universal Local Neuron Cell C_theta (8->10->5)
+  // Micro-Circuit 1: Universal Local Neuron Cell C_theta (8->24->5)
   // Learns timescale spectrum tau(c_t), integration gain, homeostatic bias,
   // current-tick relative/floor lateral competition thresholds, and valence-sensitive
   // spontaneous exploration noise natively!
@@ -107,28 +107,29 @@ struct StreamDNAv7 {
       Real &floor_th_out, Real &noise_out) const {
     Real x[8] = {u_k, bu_k, td_k, rate_k, v_hat, c_depth, c_time, Real(1)};
     Real o0 = Real(0), o1 = Real(0), o2 = Real(0), o3 = Real(0), o4 = Real(0);
-    for (int h = 0; h < 10; h++) {
+    for (int h = 0; h < 24; h++) {
       const Real *wh = &c_theta[h * 8];
       Real z = Real(0);
       for (int j = 0; j < 8; j++) z += wh[j] * x[j];
       Real a = sd7_silu(z);
-      o0 += c_theta[80 + h]  * a;
-      o1 += c_theta[90 + h]  * a;
-      o2 += c_theta[100 + h] * a;
-      o3 += c_theta[110 + h] * a;
-      o4 += c_theta[120 + h] * a;
+      o0 += c_theta[192 + h] * a;
+      o1 += c_theta[216 + h] * a;
+      o2 += c_theta[240 + h] * a;
+      o3 += c_theta[264 + h] * a;
+      o4 += c_theta[288 + h] * a;
     }
     leak_out     = sd7_sig(o0);         // continuous leak in (0, 1)
     drive_out    = o1;                  // membrane drive & homeostatic bias
-    rel_th_out   = sd7_sig(o2);         // fraction of CURRENT-TICK block peak u_blk_max
+    rel_th_out   = sd7_sig(o2);         // fraction of CURRENT-TICK layer peak S_layer_max
     floor_th_out = sd7_relu_tanh(o3);   // minimum firing floor (>= 0)
     noise_out    = sd7_relu_tanh(o4);   // spontaneous noise amplitude (>= 0)
   }
 
-  // Micro-Circuit 2: Universal Local 3-Factor Synaptic Cell L_phi (8->10->3)
-  // Enforces ONLY the 2 physical conservation laws:
-  //   (1) Exact locality:    x_pre == 0 => dw = dm = 0 (enables Block-Zero Skip)
-  //   (2) Exact equilibrium: err == 0   => Hebbian term = 0 (zero drift)
+  // Micro-Circuit 2: Universal Local 3-Factor Metaplastic Synapse Cell L_phi (8->20->3)
+  // Enforces ONLY physical conservation & metaplasticity laws:
+  //   (1) Exact locality:       x_pre == 0 => dw = dm = 0 (enables Block-Zero Skip)
+  //   (2) Exact equilibrium:    err == 0   => Hebbian term = 0 (zero drift)
+  //   (3) Synaptic metaplasticity: (1 - m) directly scales plasticity while L_phi controls dm!
   // Receives raw local residual `r_layer` AND grounded survival `valence`!
   SD7_HD inline void eval_synapse(
       Real x_pre, Real err_local, Real y_pred,
@@ -136,31 +137,31 @@ struct StreamDNAv7 {
       Real &dw, Real &dm) const {
     Real x[8] = {x_pre, err_local, y_pred, w, m, r_layer, valence, Real(1)};
     Real o0 = Real(0), o1 = Real(0), o2 = Real(0);
-    for (int h = 0; h < 10; h++) {
+    for (int h = 0; h < 20; h++) {
       const Real *wh = &l_phi[h * 8];
       Real z = Real(0);
       for (int j = 0; j < 8; j++) z += wh[j] * x[j];
       Real a = sd7_silu(z);
-      o0 += l_phi[80 + h]  * a;
-      o1 += l_phi[90 + h]  * a;
-      o2 += l_phi[100 + h] * a;
+      o0 += l_phi[160 + h] * a;
+      o1 += l_phi[180 + h] * a;
+      o2 += l_phi[200 + h] * a;
     }
     Real pre_g = sd7_tanh(sd7_abs(x_pre));
-    dw = pre_g * (sd7_tanh(err_local) * sd7_tanh(o0) - sd7_relu_tanh(o1) * w);
+    dw = (Real(1) - m) * pre_g * (sd7_tanh(err_local) * sd7_tanh(o0) - sd7_relu_tanh(o1) * w);
     dm = pre_g * sd7_tanh(o2);
   }
 
-  // Micro-Circuit 3: Continuous Branchless Motor Gate G_omega (6->6->1)
+  // Micro-Circuit 3: Continuous Branchless Motor Gate G_omega (6->14->1)
   // Reads 4 generic boundary summaries + brain-predicted valence `v_hat` -> g_motor in [0, 1]
   SD7_HD inline Real eval_gate(Real r_0, Real norm_x0_hat, Real norm_htop,
                                Real delta_htop, Real v_hat) const {
     Real x[6] = {r_0, norm_x0_hat, norm_htop, delta_htop, v_hat, Real(1)};
     Real o = Real(0);
-    for (int h = 0; h < 6; h++) {
+    for (int h = 0; h < 14; h++) {
       const Real *wh = &g_omega[h * 6];
       Real z = Real(0);
       for (int j = 0; j < 6; j++) z += wh[j] * x[j];
-      o += g_omega[36 + h] * sd7_silu(z);
+      o += g_omega[84 + h] * sd7_silu(z);
     }
     return sd7_relu_tanh(o);
   }
@@ -386,26 +387,14 @@ struct StreamBrainV7 {
     }
     v_hat_prev = v_hat;
 
-    // Two-stream boundary balance for bottom-up input (`x0_bu` in bu_buf[0]):
-    // External reality (m0 * x0_ext) and internal feedback ((1-m0) * x_hat[0]) are balanced
-    // by their own L2 norms so a wide imagined modality (e.g. 256D/1M-D vision) NEVER drowns out
-    // a narrow observed modality (16D voice), while inner speech stays strong during Silent Reading
-    // and pure silence (m0=0 everywhere) reverberates at full strength via RMSNorm!
-    // Meanwhile, `x0_eff` for exact physical residual `err_pred[0]` stays in raw physical units.
-    Real obs_n2 = Real(0), img_n2 = Real(0);
-    for (int i = 0; i < D0; i++) {
-      Real m_i = (ext_mask != nullptr) ? ext_mask[i] : Real(1);
-      Real xo = m_i * x0_ext[i];
-      Real xi = (Real(1) - m_i) * x_hat[0][i];
-      obs_n2 += xo * xo;
-      img_n2 += xi * xi;
-    }
-    Real inv_obs = Real(1) / std::sqrt(obs_n2 + Real(1e-2));
-    Real inv_img = Real(0.5) / std::sqrt(img_n2 + Real(1e-2));
+    // Pure physical sensory boundary (`x0_bu` in bu_buf[0]):
+    // ZERO two-stream split, ZERO 0.5 factor, ZERO Layer-0 hallucination echo!
+    // Observed sensations enter feedforward W_bu[0]; ALL imagination, Silent Reading,
+    // Occlusion Completion & Closed-Eye Working Memory emerge natively inside L1 <-> L2 <-> ... <-> L_top!
     Real *x0_bu = bu_buf[0];
     for (int i = 0; i < D0; i++) {
       Real m_i = (ext_mask != nullptr) ? ext_mask[i] : Real(1);
-      x0_bu[i] = m_i * x0_ext[i] * inv_obs + (Real(1) - m_i) * x_hat[0][i] * inv_img;
+      x0_bu[i] = m_i * x0_ext[i];
     }
 
     // ---- Phase A.2: Temporal prediction from h_prev (t-1 -> t) & time-aligned err_pred ----
@@ -582,7 +571,7 @@ struct StreamBrainV7 {
                 Real dw, dm;
                 dna.eval_synapse(hpk, ep_lo[i], xp_lo[i], wk[i], mk[i], rl, valence, dw, dm);
                 wk[i] = sd7_clamp(wk[i] + td_step * dw, Real(-3.5), Real(3.5));
-                mk[i] = sd7_clamp(mk[i] + Real(0.15) * dm, Real(0), Real(1));
+                mk[i] = sd7_clamp(mk[i] + Real(0.15) * dm, Real(0), Real(0.96));
               }
             }
           }
@@ -599,7 +588,7 @@ struct StreamBrainV7 {
                 Real dw, dm;
                 dna.eval_synapse(hk, ep_lo[i] * inv_ep, xp_lo[i] * inv_ep, wk[i], mk[i], rl, valence, dw, dm);
                 wk[i] = sd7_clamp(wk[i] + bu_step * dw, Real(-3.5), Real(3.5));
-                mk[i] = sd7_clamp(mk[i] + Real(0.15) * dm, Real(0), Real(1));
+                mk[i] = sd7_clamp(mk[i] + Real(0.15) * dm, Real(0), Real(0.96));
               }
             }
           }
@@ -627,7 +616,7 @@ struct StreamBrainV7 {
           Real dw, dm;
           dna.eval_synapse(hpk, v_err, v_hat_prev, W_val[k], M_val[k], layer_res[top], valence, dw, dm);
           W_val[k] = sd7_clamp(W_val[k] + v_step * dw, Real(-4.0), Real(4.0));
-          M_val[k] = sd7_clamp(M_val[k] + Real(0.15) * dm, Real(0), Real(1));
+          M_val[k] = sd7_clamp(M_val[k] + Real(0.15) * dm, Real(0), Real(0.96));
         }
       }
     }

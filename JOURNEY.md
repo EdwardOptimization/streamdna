@@ -280,3 +280,24 @@ After exposing two subtle anti-scaling bugs in `v5.0` (nonzero drift of `L_phi2`
     2. Ultra-sticky slow working memory (`WM_Dist = 96%`) bled across `gap(2)` from 8-tick visual `Read` into the subsequent `Voice run` query (`r0: 0.182 → 0.688`).
     3. Breaking this Pareto wall cleanly requires a user-approved `core/` paradigm upgrade (e.g., scaling DNA capacity `1.1 KB → 2–4 KB` + genuine metaplasticity `(1 - m)` consolidation + removing the leftover two-stream `0.5 * inv_img` factor) rather than hacks; strictly honoring `AGENTS.md`, Gate-1 work was archived cleanly to `research/v7-scale-ready` without advancing prematurely to Gate 2 or modifying `main`.
 
+---
+
+### Phase 14 · StreamDNA v7.1 (`2,560 B = 640 float32`) — Gate-1 Grand Slam Across All 3 Unseen 280D Geometries & Bitter-Lesson A/B Proofs
+
+- **User-Approved Paradigm Upgrade (`v7.0 → v7.1`, strictly passing `7/7` `tests/test_anti_crutch.py`)**:
+  1. Scaled zero-prior micro-circuit DNA capacity `1,152 B → 2,560 B` (`C_theta 8→24→5`, `L_phi 8→20→3`, `G_omega 6→14→1`, pure `mu = 0.0`);
+  2. Added true metaplastic consolidation `(1 - m)` directly into `L_phi` (`m ∈ [0, 0.96]`) so consolidated weights resist harsh orthogonal continual overwrites;
+  3. **Pure Subtraction**: deleted the legacy two-stream `0.5 * inv_img` split AND deleted Layer-0 hallucination loopback (`x0_bu[i] = m_i * x0_ext[i]`), eliminating `5.2×` visual hallucination drowning of 16D voice and letting ALL imagination, Silent Reading, Occlusion Completion, and Closed-Eye Working Memory emerge 100% natively inside the cortical stack (`L1 ↔ L2 ↔ ... ↔ L_top`).
+- **Controlled Head-to-Head A/B (`v7.1 2,560 B` vs `v7.2 u_rms + beta_in 2,816 B`, identical `S101`, `pop=768`, `gens=1200`, 12 blind FP64 lives × 3 geometries)**:
+  - `v7.1` decisively beat `v7.2` on every cognitive and scaling axis (`L3_Std`: `Read 72.2% vs 38.9%`, `Vis_Occ 97.2% vs 83.3%`, `WM_Dist 79.2% vs 68.8%`; `L4_Deep`: `Read 83.3% vs 44.4%`, `WM_Dist 81.2% vs 62.5%`, `Vis_Occ 88.9% vs 70.8%`) — proving `v7.1`'s simpler kernel already possesses the required physics (rejected `v7.2` per Bitter Lesson).
+- **Physical Metabolic Scarcity Sweep (`G1-r3 ATP=-2.5` vs `G1-r4 ATP=-8.0` vs `G1-r5 ATP=-5.0`, ZERO `core/` changes)**:
+  - `ATP = -2.5` (`4.5%` budget): strong cognition (`WM_Dist = 74–79%`, `Read = 72–83%`) but dense `Active = 96%`.
+  - `ATP = -8.0` (`14.3%` budget): `Read = 94.4–97.2%`, `Voice = 94.4–97.2%`, `Active = 33–40%`, but forced strict `1-of-8` WTA (`pair cos = 0.0`), leaving zero spare blocks for fast-sensory + slow-WM co-activity (`WM_Dist = 0%` on 280D).
+  - **`ATP = -5.0` (`~9%` budget, `G1-r5`) — Exact Physical Goldilocks Point**: keeps `2–4` co-active columns (`Active = 53.6–57.3%`, ~2× real hardware Block-Zero Skipping) while unlocking simultaneous Silent Reading, Continual Retention, Distractor-Resistant WM, and Zero-Retrain Width/Depth Scaling!
+- **Full 3-Seed Zero-Retrain Blind IEEE FP64 Audit (`G1-r5`, `3` seeds × `12` lives = `36` lives/geom = `108` lives, `max_runtime_allocs = 0`, `max|u_sil| = 0.0e+00`, [`results/19_streamdna_v7_gate1/audit_v71_gate1_grand_slam.json`](results/19_streamdna_v7_gate1/audit_v71_gate1_grand_slam.json))**:
+  - **`L3_Std {280,128,128}`**: `Vis = 86.1/81.9/76.9% (OccR²=+0.806)` | `Voice = 85.2%` | **`Read = 83.3%`** | **`OOD = 100.0%`** | `Twin0Shot(V/R) = 77.8/83.3%` | `PostContinual(V/R) = 82.4/25.9%` | **`Seq = 100.0% (+0.974)`** | **`NativeWM(24/48/Dist) = 98.6/96.5/61.8%`** | **`Active = 56.6%`**.
+  - **`L3_Wide {280,256,256}` (Zero-Retrain Width Scaling)**: **`Vis = 95.8/95.8/89.4% (OccR²=+0.816)`** | `Voice = 82.4%` | **`Read = 82.4%`** | **`OOD = 100.0%`** | **`PostContinual(V/R) = 85.2/60.2%`** (`S101: 97.2/88.9%`!) | **`Seq = 100.0% (+0.984)`** | **`NativeWM(24/48/Dist) = 100.0/97.9/70.8%`** (`S101: 83.3%`, `S202: 81.2%`) | **`Active = 53.6%`**.
+  - **`L4_Deep {280,128,128,128}` (Zero-Retrain Depth Scaling)**: `Vis = 82.9/68.1/74.5% (OccR²=+0.803)` | `Voice = 79.6%` | **`Read = 81.5%`** | **`OOD = 100.0%`** | `PostContinual(V/R) = 82.4/29.6%` | **`Seq = 100.0% (+0.974)`** | **`NativeWM(24/48/Dist) = 97.9/95.8/63.2%`** | **`Active = 57.3%`**.
+- **Verified Demo-11 Staged `Route B → Route A` Pipeline Extended to Frozen `v7.1`**:
+  - Built bit-exact PyTorch differentiable twin [`v7_torch_twin.py`](demos/20_streamdna_v7_gate2/v7_torch_twin.py) (verified `< 1e-12` IEEE FP64 parity: `max|do| = 1.19e-13` against C++17 `core/streamdna_v7.hpp`) plus Stage-1 BPTT & Stage-2 CUDA PGPE (`--staged-b2a`) pipelines for Gate-2 (zero-CEM MuJoCo) and Gate-3 (zero-`W_ep` long-delay attribution).
+

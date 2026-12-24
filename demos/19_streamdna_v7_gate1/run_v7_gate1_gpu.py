@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 OUT_DIR = ROOT / "results" / "19_streamdna_v7_gate1"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-DNA_FLOATS = 288
+DNA_FLOATS = 640
 
 
 def compile_cuda() -> ctypes.CDLL:
@@ -49,7 +49,7 @@ def evolve_seed(lib, seed: int, gens: int, n_pop: int, n_worlds: int) -> None:
     best_mu, best_fit = mu.copy(), -1e9
     t0 = time.time()
 
-    print(f"\n================ StreamDNA v7.0 GATE-1 GPU (1,152 B, ZERO-PRIOR) SEED {seed} (gens={gens}, pop={n_pop}, worlds={n_worlds}) ================", flush=True)
+    print(f"\n================ StreamDNA v7.1 GATE-1 GPU (2,560 B, ZERO-PRIOR) SEED {seed} (gens={gens}, pop={n_pop}, worlds={n_worlds}) ================", flush=True)
     for g in range(gens):
         half = n_pop // 2
         eps = rng.standard_normal((half, DNA_FLOATS)).astype(np.float32)
@@ -70,10 +70,10 @@ def evolve_seed(lib, seed: int, gens: int, n_pop: int, n_worlds: int) -> None:
         grad_sig = (0.5 * (r_pos + r_neg)[:, None] * (eps * eps - 1.0) * sigma[None, :]).mean(axis=0)
 
         prog = g / float(gens)
-        lr = 0.25 * (0.12 + 0.88 * 0.5 * (1.0 + math.cos(math.pi * prog)))
+        lr = 0.35 * (0.12 + 0.88 * 0.5 * (1.0 + math.cos(math.pi * prog)))
         vel = 0.80 * vel + lr * (grad_mu / (float(np.linalg.norm(grad_mu)) + 1e-8))
         vn = float(np.linalg.norm(vel))
-        if vn > 0.35: vel *= (0.35 / vn)
+        if vn > 0.55: vel *= (0.55 / vn)
         mu = np.clip(mu + vel, -6.0, 6.0)
         sigma = np.clip(sigma * np.exp(np.clip(0.05 * (grad_sig / (float(np.linalg.norm(grad_sig)) + 1e-8)), -0.15, 0.15)), 0.08, 0.75)
 
@@ -90,7 +90,7 @@ def evolve_seed(lib, seed: int, gens: int, n_pop: int, n_worlds: int) -> None:
     fc, mc = eval_pop(chk, seed * 999971 + 70)
     wi = 0 if fc[0] >= fc[1] else 1
     m = mc[wi]
-    out = OUT_DIR / f"champ_streamdna_v7_1152b_seed{seed}.bin"
+    out = OUT_DIR / f"champ_streamdna_v71_2560b_seed{seed}.bin"
     chk[wi].astype(np.float32).tofile(out)
     print(
         f"  [SAVED v7-GPU S{seed}] {out.name} ({out.stat().st_size} B) | fresh={fc[wi]:.2f} | "

@@ -259,7 +259,7 @@ def _eval_life(args) -> dict:
 
 def main() -> None:
     ensure_lib()
-    dnas = {sd: (OUT_DIR / f"champ_streamdna_v7_1152b_seed{sd}.bin").read_bytes() for sd in SEEDS}
+    dnas = {sd: (OUT_DIR / f"champ_streamdna_v71_atp5_2560b_seed{sd}.bin").read_bytes() for sd in SEEDS}
     aud_bank = {k: pa.wav_to_strf_16d(AUDIO_DIR / f"{k}.wav") for k in ["train_sit", "train_run", "train_jump", "ood_apple", "ood_weather"]}
 
     geoms = [
@@ -268,7 +268,7 @@ def main() -> None:
         ("L4_Deep {280,128,128,128}", [280, 128, 128, 128]),
     ]
     n_workers = min(18, os.cpu_count() or 8)
-    print(f"=== StreamDNA v7.0 GATE-1 ZERO-RETRAIN BLIND FP64 AUDIT (1,152 B DNA, {n_workers} CORES, 36 LIVES/GEOM) ===", flush=True)
+    print(f"=== StreamDNA v7.1 GATE-1 ZERO-RETRAIN BLIND FP64 AUDIT (2,560 B DNA, {n_workers} CORES, 36 LIVES/GEOM) ===", flush=True)
     all_out = {}
     with ProcessPoolExecutor(max_workers=n_workers) as pool:
         for name, dims in geoms:

@@ -224,25 +224,14 @@ __device__ static void compute_residuals_coop(SharedBrain &S) {
 __device__ static void step_stream_coop(SharedBrain &S, WPtrs &W, bool learn) {
   int tx = threadIdx.x, L = S.n_layers, D0 = S.dims[0];
 
-  // Phase A.1: backup t-1 state & two-stream sensory-vs-imagination balance into S.bu[0]
+  // Phase A.1: backup t-1 state & pure physical sensory boundary into S.bu[0]
+  // ZERO two-stream split, ZERO 0.5 factor, ZERO Layer-0 hallucination echo!
   for (int l = 1; l < L; l++) {
     if (tx < S.dims[l]) S.h_prev[l][tx] = S.h[l][tx];
     if (tx < S.n_blocks[l]) S.act_prev[l][tx] = S.act[l][tx];
   }
-  float xo_l = 0.0f, xi_l = 0.0f;
-  if (tx < D0) {
-    float mi = S.m0[tx];
-    xo_l = mi * S.x0[tx];
-    xi_l = (1.0f - mi) * S.x_hat[0][tx];
-  }
-  S.red0[tx] = xo_l * xo_l; S.red1[tx] = xi_l * xi_l;
+  if (tx < D0) S.bu[0][tx] = S.m0[tx] * S.x0[tx];
   if (tx == 0) S.v_hat_prev = S.v_hat;
-  __syncthreads();
-  float obs_n2 = 0.0f, img_n2 = 0.0f;
-  for (int i = 0; i < D0; i++) { obs_n2 += S.red0[i]; img_n2 += S.red1[i]; }
-  if (tx < D0) {
-    S.bu[0][tx] = xo_l / sqrtf(obs_n2 + 1e-2f) + 0.5f * xi_l / sqrtf(img_n2 + 1e-2f);
-  }
   __syncthreads();
 
   // Phase A.2: Temporal prediction from h_prev & aligned err_pred
@@ -399,7 +388,7 @@ __device__ static void step_stream_coop(SharedBrain &S, WPtrs &W, bool learn) {
               Real dw, dm;
               S.dna.eval_synapse(hpk, S.err_pred[l][i], S.x_pred[l][i], wt[i], mt[i], rl, 0.0f, dw, dm);
               wt[i] = sd7_clamp(wt[i] + td_step * dw, -3.5f, 3.5f);
-              mt[i] = sd7_clamp(mt[i] + 0.15f * dm, 0.0f, 1.0f);
+              mt[i] = sd7_clamp(mt[i] + 0.15f * dm, 0.0f, 0.96f);
             }
           }
         }
@@ -412,7 +401,7 @@ __device__ static void step_stream_coop(SharedBrain &S, WPtrs &W, bool learn) {
               Real dw, dm;
               S.dna.eval_synapse(hk, S.err_pred[l][i] * inv_ep, S.x_pred[l][i] * inv_ep, wb[i], mb[i], rl, 0.0f, dw, dm);
               wb[i] = sd7_clamp(wb[i] + bu_step * dw, -3.5f, 3.5f);
-              mb[i] = sd7_clamp(mb[i] + 0.15f * dm, 0.0f, 1.0f);
+              mb[i] = sd7_clamp(mb[i] + 0.15f * dm, 0.0f, 0.96f);
             }
           }
         }
@@ -649,15 +638,15 @@ __global__ void eval_v7_gate1_coop_kernel(
   }
 
   if (tx == 0) {
-    // Pure external behavioral outcomes + unconditional physical ATP metabolic burn (-2.5 * act_frac).
-    // Symmetric physical survival stakes: acting on known commands vs refraining safely on unknown OOD hazards (14.0).
+    // Pure external behavioral outcomes + realistic unconditional physical ATP burn (-5.0 * act_frac).
+    // Symmetric physical survival stakes: acting on known commands vs refraining safely on unknown OOD hazards.
     // ZERO internal-state peeking, ZERO syn_gate coupling hacks, ZERO accuracy-multiplied metabolic bonuses!
     float fit = 4.0f * vis_acc + 2.0f * occ_r2
-              + 6.0f * cm_acc  + 6.0f * rd_acc  + 10.0f * ood_acc
+              + 6.0f * cm_acc  + 6.0f * rd_acc  + 8.0f * ood_acc
               + 4.0f * ret_cm  + 6.0f * ret_rd
               + 4.0f * seq_acc + 2.0f * seq_r2
-              + 6.0f * wm_sil  + 6.0f * wm_dist
-              - 2.5f * act_frac;
+              + 6.0f * wm_sil  + 8.0f * wm_dist
+              - 5.0f * act_frac;
     d_fit[bid] = fit;
     float *m = d_met + (size_t)bid * 11;
     m[0] = vis_acc; m[1] = occ_r2;  m[2] = cm_acc;    m[3] = rd_acc;    m[4] = ood_acc;

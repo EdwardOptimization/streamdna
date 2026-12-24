@@ -170,13 +170,15 @@ static StreamDNAv7 make_active_dna(uint64_t seed) {
   std::normal_distribution<float> nd(0.0f, 0.45f);
   float raw[SD7_DNA_FLOATS];
   for (int i = 0; i < SD7_DNA_FLOATS; i++) raw[i] = nd(g);
-  for (int h = 0; h < 10; h++) {
-    raw[h * 8 + 1] = 1.5f;       // bu -> hidden
-    raw[h * 8 + 7] = 0.5f;       // bias -> hidden
-    raw[90 + h]    = 0.8f;       // hidden -> drive
-    raw[110 + h]   = -0.5f;      // low floor_th
-    raw[130 + h * 8 + 7] = 0.8f; // L_phi bias -> hidden
-    raw[130 + 80 + h]    = 0.8f; // L_phi Hebbian gain > 0
+  for (int h = 0; h < 24; h++) {
+    raw[h * 8 + 1] = 1.2f;        // bu -> hidden (C_theta 8->24->5)
+    raw[h * 8 + 7] = 0.4f;        // bias -> hidden
+    raw[216 + h]   = 0.5f;        // hidden -> drive
+    raw[264 + h]   = -0.5f;       // low floor_th
+  }
+  for (int h = 0; h < 20; h++) {
+    raw[312 + h * 8 + 7] = 0.8f;  // L_phi bias -> hidden (8->20->3)
+    raw[312 + 160 + h]   = 0.6f;  // L_phi Hebbian gain > 0
   }
   StreamDNAv7 dna;
   dna.decode(raw);
