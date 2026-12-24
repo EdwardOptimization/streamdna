@@ -3,23 +3,23 @@
 
 MUST pass under `python3 -O tests/test_anti_crutch_v9.py` (zero side effects in assert).
 Verifies:
-  1. Static AST/Regex Zero-Crutch Scan (core, world, CUDA kernel, GPU runner) + step() <= 200 lines
+  1. Static AST/Regex Zero-Crutch Scan + Strict Single-Line `.fitness` Whitelist + step() <= 200 lines
   2. Strictly 0 runtime malloc across full brain + world simulation (Stages 1..6)
   3. Full Sensory+Motor Wire Permutation Equivariance (perm_sensory_motor)
   4. Exact Hidden-Neuron Permutation Equivariance across awake+dormant+mitosis (perm_hidden)
   5. Lossless 0 * W = 0 hardware tile zero-skipping vs. untiled dense (exact 0.00e+00)
   6. Mitosis awakening: exact 0.00e+00 shock AND direct W[:, dorm_k] == 0.0 inspection
-  7. Neutral gene duplication (10->20->40->80, 1 KB->8.3 KB) exact 0.00e+00 + isolated new-col perturbations
-  8. Exact physical energy conservation INCLUDING terminal death ticks + valid 0-spike silent fixture
+  7. Neutral gene duplication (10->20->40->80) exact 0.00e+00 + direct nonzero input jitter + isolated new-col perturbations
+  8. Exact physical energy conservation (incl. death tick) + explicit nutrient-free starvation control + dimension guards
   9. Decoupled perm_all RNG (0.00e+00 identical coords) + mandatory perm_all defeats fixed-wire reflex
  10. Stage-2 delayed-digestion poison (full [10, 200] range) defeats blind-eater baseline
- 11. Deliberate negative mutation fixtures (11/11 MUST be caught, incl. r.fitness += s_mitosis_tot!)
+ 11. Deliberate negative mutation fixtures (13/13 MUST be caught, incl. aliased fitness, zero jitter & fracture exception!)
  12. Repository secret, credential & personal-path hygiene scan
  13. True Body & Tool Adaptability: morphology/polarity + independent mass/aspect & color randomization
  14. Physical Receptor AGC: 100x DC-offset & 4x scale stabilization + exact 0.00e+00 channel perm
  15. Cross-Morphology Stage 5 elders/newborns & Stage 6 shared-air near-field own-voice masking
  16. ATP-Matched Physical Energy Feasibility + Anti-Stone / Anti-Spinning / Anti-Thrust Controls
- 17. Unbypassable Capsule Crevice + Experienced Stage-5 Elders + Zero-Solo / Zero-Tick0 Stage-6 Coop Prey
+ 17. Valid Alcove Outward Extraction+Ingestion + Surviving Stage-5 Elders + Overlap-Free & Loaded-Solo-Proof Stage-6 Coop
 """
 from __future__ import annotations
 
@@ -97,6 +97,7 @@ def scan_world_text(world_src: str) -> list[str]:
         (r"\bstd::vector\b|\bmalloc\b|\bcalloc\b|\bnew\s+", "Runtime heap allocation forbidden in world engine"),
         (r"\breset_state\b|\brewind\b", "State-rewind forbidden in irreversible life universe"),
         (r"\benum\b[^;{]*\b(?:Rock|Stick|ToolType)\b|\bstruct\s+(?:Rock|Stick)\b|\bis_rock\b|\bis_stick\b", "Hardcoded Rock/Stick tool enum/class forbidden"),
+        (r"is_heavy_coop[^;\n]*inv_m|inv_m[^;\n]*is_heavy_coop", "Category-specific terrain fracture exception (is_heavy_coop vs inv_m) forbidden"),
     ]
     for pat, msg in banned:
         if re.search(pat, code):
@@ -105,29 +106,49 @@ def scan_world_text(world_src: str) -> list[str]:
 
 
 def scan_cuda_trainer_text(cu_src: str, py_src: str) -> list[str]:
-    """Hardened CUDA kernel & runner purity scanner: catches ALL fitness mutations (=, +=, -=, *=, aliases)."""
+    """Alias-proof strict whitelist on `.fitness` in CUDA + purity checks on Python runner."""
     code = _strip_cpp_comments(cu_src)
     errors: list[str] = []
     banned = [
         (r"\bcuriosity_bonus\b|\bimitation_loss\b|\bcomm_reward\b|\bmitosis_bonus\b|\bstage_bonus\b", "Psychological/stage proxy reward forbidden in GPU trainer"),
         (r"\bS_layer_max\b|\bG_omega\b|\bc_time\b|\bbool\s+learn\b|\breset_state\b", "Legacy brain scaffold forbidden in CUDA kernel"),
         (r"\b(?:if|for)\s*\([^)]*\btid\b[^)]*\)\s*\{[^}]*__syncthreads\s*\(", "Divergent __syncthreads() inside tid-guarded block"),
+        (r"&\s*[A-Za-z0-9_\[\]]+\.fitness\b", "Taking pointer to .fitness forbidden"),
     ]
     for pat, msg in banned:
         if re.search(pat, code):
             errors.append(msg)
 
-    # Hardened fitness-statement audit: inspect EVERY statement touching `.fitness` or `fit`
-    internal_syms = re.compile(
-        r"\b(?:d_W_T|d_S1_T|d_S2_T|s_u|s_h|s_hprev|s_cur|s_rate|s_trophic|s_mitosis_tot|s_n_awake|s_n_hid|awake_final|mitosis_total|n_awake)\b"
-    )
-    for stmt in code.split(";"):
-        if re.search(r"(?:\.fitness|\bfit)\s*(?:=|\+=|-=|\*=|/=)", stmt):
-            if internal_syms.search(stmt):
-                errors.append(f"Internal-state peeking in fitness assignment: {stmt.strip()[:100]}")
+    # STRICT WHITELIST on EVERY statement touching `.fitness` or `fit`!
+    fitness_writes: list[str] = []
+    fit_writes: list[str] = []
+    for raw_stmt in re.split(r"[;{}]", code):
+        stmt = " ".join(raw_stmt.split())
+        if not stmt:
+            continue
+        if re.search(r"\.fitness\s*(?:=|\+=|-=|\*=|/=|\+\+|--)", stmt):
+            fitness_writes.append(stmt)
+        if re.search(r"\bfit\s*(?:=|\+=|-=|\*=|/=|\+\+|--)", stmt):
+            fit_writes.append(stmt)
+
+    allowed_fitness = {
+        "r.fitness = isfinite(fit) ? fit : -1e6f",
+        "r.fitness = sd9_physical_fitness(ag)",
+    }
+    allowed_fit = {
+        "float fit = sd9_physical_fitness(ag)",
+    }
+    if len(fitness_writes) != 1 or fitness_writes[0] not in allowed_fitness:
+        errors.append(f"Strict .fitness whitelist violated (must be exactly 1 whitelisted write): {fitness_writes}")
+    if len(fit_writes) != 1 or fit_writes[0] not in allowed_fit:
+        errors.append(f"Strict fit-local whitelist violated (must be exactly 1 whitelisted write): {fit_writes}")
 
     if re.search(r"curiosity|imitation_loss|comm_reward|mitosis_bonus", py_src, re.I):
         errors.append("Psychological/stage proxy reward forbidden in Python GPU runner")
+    if re.search(r'["\']unharvested_energy_remaining["\']\s*:\s*True', py_src):
+        errors.append("Hardcoded unharvested_energy_remaining=True forbidden in Python GPU runner")
+    if re.search(r'\.get\(\s*["\']unharvested_energy_remaining["\']\s*,\s*True\s*\)', py_src):
+        errors.append("Default True for missing unharvested_energy_remaining forbidden in Python GPU runner")
     return errors
 
 
@@ -278,15 +299,23 @@ def compile_bridge(tmp: pathlib.Path, include_dir: pathlib.Path = ROOT, tag: str
         ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
         ctypes.c_uint64, ctypes.c_int, ctypes.c_void_p,
     ]
+    lib.v9_run_life.restype = ctypes.c_int
+    lib.v9_run_life_ex.argtypes = [
+        fp, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        ctypes.c_uint64, ctypes.c_int, ctypes.c_void_p,
+    ]
+    lib.v9_run_life_ex.restype = ctypes.c_int
     lib.v9_run_baseline.argtypes = [
         ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
         ctypes.c_uint64, ctypes.c_void_p,
     ]
     lib.v9_probe_perm_world_decoupled.argtypes = [ctypes.c_int]; lib.v9_probe_perm_world_decoupled.restype = ctypes.c_double
     lib.v9_probe_tool_independence.argtypes = [ctypes.c_int, ctypes.c_int, dp, dp]
-    lib.v9_probe_crevice_unbypassable.argtypes = [ip, dp]
-    lib.v9_probe_stage5_elders.argtypes = [fp, ctypes.c_int, ctypes.c_int, dp, dp]
-    lib.v9_probe_stage6_coop.argtypes = [ctypes.c_int, ip, ip, ip, ip]
+    lib.v9_probe_crevice_unbypassable.argtypes = [ip, ip, ip, ip]
+    lib.v9_probe_stage5_elders.argtypes = [fp, ctypes.c_int, ctypes.c_int, dp, ip, ip]
+    lib.v9_probe_stage6_coop.argtypes = [ctypes.c_int, ip, ip, ip, ip, ip, ip, ip]
     lib.v9_probe_agc.argtypes = [dp, dp, dp]
     lib.v9_probe_stage56.argtypes = [dp, dp, dp, dp]
     return lib
@@ -312,6 +341,9 @@ class V9EpisodeOut(ctypes.Structure):
         ("total_damage", ctypes.c_double),
         ("max_energy_err", ctypes.c_double),
         ("acoustic_peak", ctypes.c_double),
+        ("spawned_food_energy", ctypes.c_double),
+        ("elders_alive_at_birth", ctypes.c_int),
+        ("elders_alive_at_end", ctypes.c_int),
         ("runtime_allocs", ctypes.c_uint64),
     ]
 
@@ -338,9 +370,9 @@ def make_truly_silent_v9_dna(hc: int = 10, hl: int = 10) -> np.ndarray:
     dna = np.zeros(hc * 14 + hl * 12, dtype=np.float32)
     cw1 = dna[0 : hc * 8].reshape(hc, 8)
     cw2 = dna[hc * 8 : hc * 14].reshape(6, hc)
-    cw1[0, 7] = 2.0        # Activates hidden unit 0 from constant bias input x[7] = 1.0
-    cw2[2, 0] = 8.0        # High firing threshold -> exact 0 spikes (non-vacuous!)
-    cw2[5, 0] = -3.0       # Negative trophic -> 0 mitosis
+    cw1[0, 7] = 2.0
+    cw2[2, 0] = 8.0
+    cw2[5, 0] = -3.0
     return dna
 
 
@@ -362,7 +394,7 @@ def check1_static_scan() -> None:
             depth -= 1
             if started and depth == 0: end_idx = idx + 1; break
     step_lines = sub[:end_idx].count("\n") + 1
-    print(f"[PASS 1/17] Static Zero-Crutch Scan (core+world+CUDA+runner): 100% clean; step() = {step_lines} lines (<= 200).")
+    print(f"[PASS 1/17] Static Zero-Crutch + Strict .fitness Whitelist (core+world+CUDA+runner): 100% clean; step() = {step_lines} lines.")
 
 
 def check2_zero_malloc(bridge: ctypes.CDLL) -> None:
@@ -372,7 +404,8 @@ def check2_zero_malloc(bridge: ctypes.CDLL) -> None:
     for stage in range(1, 7):
         out = V9EpisodeOut()
         na = 3 if stage >= 5 else 1
-        bridge.v9_run_life(dna.ctypes.data_as(fp), 10, 10, 64, 8, stage, 120, na, 1, 700 + stage, 0, ctypes.byref(out))
+        rc = bridge.v9_run_life(dna.ctypes.data_as(fp), 10, 10, 64, 8, stage, 120, na, 1, 700 + stage, 0, ctypes.byref(out))
+        _req(rc == 0, f"[FAIL 2/17] v9_run_life returned rc={rc} at stage {stage}")
         tot_allocs += int(out.runtime_allocs)
         _req(out.runtime_allocs == 0, f"[FAIL 2/17] Runtime malloc at stage {stage}: {out.runtime_allocs}")
     print(f"[PASS 2/17] Strictly 0 Runtime Malloc verified across all 6 stages (Stages 1..6, allocs={tot_allocs}).")
@@ -431,7 +464,7 @@ def check4_perm_hidden(lib: ctypes.CDLL) -> None:
 
 
 def check5_lossless_tiled_vs_dense(lib: ctypes.CDLL) -> None:
-    dp, fp, u8p = ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_float), ctypes.POINTER(ctypes.c_uint8)
+    dp, fp = ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_float)
     n_bnd, n_max, n_init_hid = 40, 96, 16
     dna = make_active_v9_dna(10, 10, trophic_bias=0.4, thresh_bias=0.5)
     bt = lib.t_create(dna.ctypes.data_as(fp), 10, 10, n_bnd, n_max, n_init_hid, 555)
@@ -483,7 +516,6 @@ def check6_mitosis_zero_shock(lib: ctypes.CDLL) -> None:
     _req(mit_m.value == 1 and mit_n.value == 0 and ah_m.value == ah_n.value + 1, "[FAIL 6/17] Mitosis did not fire")
     shock_t0 = float(np.max(np.abs(om - on)))
 
-    # DIRECT inspection of newly awakened cell's outgoing weights W[:, dorm_k] == 0.0!
     a_after = np.zeros(n_max, dtype=np.uint8)
     w_after = np.zeros((n_max, n_max), dtype=np.float64)
     h_after = np.zeros(n_max, dtype=np.float64)
@@ -523,6 +555,16 @@ def check7_neutral_gene_duplication(lib: ctypes.CDLL) -> None:
     lib.t_dup_2x(dna2.ctypes.data_as(fp), 20, 20, dna4.ctypes.data_as(fp), 0.05, 222)
     lib.t_dup_2x(dna4.ctypes.data_as(fp), 40, 40, dna8.ctypes.data_as(fp), 0.05, 333)
 
+    # P0-D: Direct inspection of duplicated input matrices W1_new - W1_old for BOTH C_theta & L_phi!
+    cw1_2 = dna2[0 : 20 * 8].reshape(20, 8)
+    cw1_diff = cw1_2[10:20] - cw1_2[0:10]
+    lw1_2 = dna2[20 * 14 : 20 * 14 + 20 * 9].reshape(20, 9)
+    lw1_diff = lw1_2[10:20] - lw1_2[0:10]
+    c_jmax, c_jnorm = float(np.max(np.abs(cw1_diff))), float(np.linalg.norm(cw1_diff))
+    l_jmax, l_jnorm = float(np.max(np.abs(lw1_diff))), float(np.linalg.norm(lw1_diff))
+    _req(c_jmax > 1e-5 and c_jnorm > 1e-5 and l_jmax > 1e-5 and l_jnorm > 1e-5,
+         f"[FAIL 7/17] Missing symmetry-breaking duplication jitter: C=({c_jmax:.2e},{c_jnorm:.2e}) L=({l_jmax:.2e},{l_jnorm:.2e})")
+
     b1 = lib.t_create(dna1.ctypes.data_as(fp), 10, 10, n_bnd, n_max, n_init_hid, 333)
     b2 = lib.t_create(dna2.ctypes.data_as(fp), 20, 20, n_bnd, n_max, n_init_hid, 333)
     b4 = lib.t_create(dna4.ctypes.data_as(fp), 40, 40, n_bnd, n_max, n_init_hid, 333)
@@ -544,14 +586,11 @@ def check7_neutral_gene_duplication(lib: ctypes.CDLL) -> None:
     for b in (b1, b2, b4, b8): lib.t_destroy(b)
     _req(max_h > 0.2 and d12 == 0.0 and d14 == 0.0 and d18 == 0.0, f"[FAIL 7/17] d=({d12},{d14},{d18})")
 
-    # Perturb ONLY newly duplicated columns [10:20] in C_theta (NEVER touching original [0:10]!)
+    # Perturb ONLY newly duplicated columns [10:20] in C_theta and L_phi
     dna2_c = dna2.copy()
-    cw2 = dna2_c[20 * 8 : 20 * 14].reshape(6, 20)
-    cw2[1, 10:20] = 0.25  # Only new columns of drive output!
-    # Perturb ONLY newly duplicated columns [10:20] in L_phi (NEVER touching original [0:10]!)
+    dna2_c[20 * 8 : 20 * 14].reshape(6, 20)[1, 10:20] = 0.25
     dna2_l = dna2.copy()
-    lw2 = dna2_l[20 * 14 + 20 * 9 :].reshape(3, 20)
-    lw2[0, 10:20] = 0.35  # Only new columns of dw output!
+    dna2_l[20 * 14 + 20 * 9 :].reshape(3, 20)[0, 10:20] = 0.35
 
     bc0 = lib.t_create(dna2.ctypes.data_as(fp), 20, 20, n_bnd, n_max, n_init_hid, 333)
     bc1 = lib.t_create(dna2_c.ctypes.data_as(fp), 20, 20, n_bnd, n_max, n_init_hid, 333)
@@ -566,7 +605,7 @@ def check7_neutral_gene_duplication(lib: ctypes.CDLL) -> None:
         pl_diff = max(pl_diff, float(np.max(np.abs(o1 - o4))))
     for b in (bc0, bc1, bl1): lib.t_destroy(b)
     _req(pc_diff > 1e-3 and pl_diff > 1e-4, f"[FAIL 7/17] Dead duplicated cols: C={pc_diff:.2e} L={pl_diff:.2e}")
-    print(f"[PASS 7/17] Neutral Gene Duplication (1,040->2,080->4,160->8,320 B): d=0.00e+00 | new_col_pert C={pc_diff:.3e} L={pl_diff:.3e}.")
+    print(f"[PASS 7/17] Neutral Gene Duplication (1,040->8,320 B): d=0.00e+00 | jit(C={c_jmax:.3f},L={l_jmax:.3f}) | pert(C={pc_diff:.2e},L={pl_diff:.2e}).")
 
 
 def check8_energy_conservation(bridge: ctypes.CDLL) -> None:
@@ -577,7 +616,8 @@ def check8_energy_conservation(bridge: ctypes.CDLL) -> None:
     for stage in range(1, 7):
         out_a = V9EpisodeOut()
         na = 3 if stage >= 5 else 1
-        bridge.v9_run_life(dna_act.ctypes.data_as(fp), 10, 10, 64, 8, stage, 600, na, 1, 800 + stage, 0, ctypes.byref(out_a))
+        rc = bridge.v9_run_life(dna_act.ctypes.data_as(fp), 10, 10, 64, 8, stage, 600, na, 1, 800 + stage, 0, ctypes.byref(out_a))
+        _req(rc == 0, f"[FAIL 8/17] v9_run_life failed rc={rc}")
         worst_err = max(worst_err, out_a.max_energy_err)
         _req(out_a.max_energy_err < 1e-11, f"[FAIL 8/17] Conservation error at Stage {stage}: {out_a.max_energy_err:.2e}")
         _req(out_a.total_brain_atp > 0.5 and out_a.total_muscle > 0.05, f"[FAIL 8/17] Zero metabolic cost at Stage {stage}")
@@ -586,17 +626,29 @@ def check8_energy_conservation(bridge: ctypes.CDLL) -> None:
         else:
             _req(out_a.acoustic_peak > 1e-3, f"[FAIL 8/17] Stage 6 acoustic silent: peak={out_a.acoustic_peak}")
 
-    # Verify truly silent 0-spike fixture survives past midlife (>= 220t), starves < 600t, and burns strictly less ATP/muscle!
+    # P0-F: Explicit nutrient-free physical starvation control (`spawn_nutrients = 0`):
+    # MUST survive past mid-life (>= 260t) AND strictly starve before 600t (energy_final == 0.0)!
     o_act, o_sil = V9EpisodeOut(), V9EpisodeOut()
-    bridge.v9_run_life(dna_act.ctypes.data_as(fp), 10, 10, 64, 8, 1, 600, 1, 1, 9123, 0, ctypes.byref(o_act))
-    bridge.v9_run_life(dna_sil.ctypes.data_as(fp), 10, 10, 64, 8, 1, 600, 1, 1, 9123, 0, ctypes.byref(o_sil))
-    _req(o_sil.total_muscle == 0.0 and o_sil.ticks_alive >= 260 and o_sil.max_energy_err < 1e-11,
-         f"[FAIL 8/17] Silent fixture check failed: mus={o_sil.total_muscle} ticks={o_sil.ticks_alive} err={o_sil.max_energy_err:.2e}")
+    rc_a = bridge.v9_run_life_ex(dna_act.ctypes.data_as(fp), 10, 10, 64, 8, 1, 600, 1, 1, 0, -1, 0, 9123, 0, ctypes.byref(o_act))
+    rc_s = bridge.v9_run_life_ex(dna_sil.ctypes.data_as(fp), 10, 10, 64, 8, 1, 600, 1, 1, 0, -1, 0, 9123, 0, ctypes.byref(o_sil))
+    _req(rc_a == 0 and rc_s == 0, f"[FAIL 8/17] Nutrient-free control rc=({rc_a},{rc_s})")
+    _req(o_sil.spawned_food_energy == 0.0 and o_sil.food_eaten == 0, "[FAIL 8/17] Nutrient-free world spawned food!")
+    _req(260 <= o_sil.ticks_alive < 600 and o_sil.energy_final == 0.0 and o_sil.total_muscle == 0.0 and o_sil.max_energy_err < 1e-11,
+         f"[FAIL 8/17] Nutrient-free starvation failed: ticks={o_sil.ticks_alive} E={o_sil.energy_final:.2f} mus={o_sil.total_muscle} err={o_sil.max_energy_err:.2e}")
     _req(o_sil.total_brain_atp / max(1, o_sil.ticks_alive) < 0.015,
          f"[FAIL 8/17] Silent fixture not truly 0-spike: atp/t={o_sil.total_brain_atp / max(1, o_sil.ticks_alive):.5f}")
     _req(o_act.total_brain_atp / max(1, o_act.ticks_alive) > 2.0 * (o_sil.total_brain_atp / max(1, o_sil.ticks_alive)),
          "[FAIL 8/17] Active brain ATP/tick not strictly above silent idle ATP/tick")
-    print(f"[PASS 8/17] Exact Physical Energy Conservation (incl. death tick, Stages 1..6): max|E_err|={worst_err:.2e} | silent life={o_sil.ticks_alive}t (mus=0.0).")
+
+    # P0-E: Explicit dimension-guard rejection checks!
+    bad = V9EpisodeOut()
+    _req(bridge.v9_run_life_ex(dna_sil.ctypes.data_as(fp), 10, 10, 32, 0, 1, 20, 1, 1, 1, -1, 0, 1, 0, ctypes.byref(bad)) < 0, "Guard failed: n_max=32")
+    _req(bridge.v9_run_life_ex(dna_sil.ctypes.data_as(fp), 10, 10, 50, 0, 1, 20, 1, 1, 1, -1, 0, 1, 0, ctypes.byref(bad)) < 0, "Guard failed: n_max%16!=0")
+    _req(bridge.v9_run_life_ex(dna_sil.ctypes.data_as(fp), 10, 10, 64, 30, 1, 20, 1, 1, 1, -1, 0, 1, 0, ctypes.byref(bad)) < 0, "Guard failed: n_init_hid>n_max-40")
+    _req(bridge.v9_run_life_ex(dna_sil.ctypes.data_as(fp), 0, 10, 64, 8, 1, 20, 1, 1, 1, -1, 0, 1, 0, ctypes.byref(bad)) < 0, "Guard failed: hc=0")
+    _req(bridge.v9_run_life_ex(dna_sil.ctypes.data_as(fp), 200, 10, 64, 8, 1, 20, 1, 1, 1, -1, 0, 1, 0, ctypes.byref(bad)) < 0, "Guard failed: hc>max_h")
+    _req(bridge.v9_run_life_ex(dna_sil.ctypes.data_as(fp), 10, 10, 64, 8, 1, 20, 1, 1, 1, -1, 9, 1, 0, ctypes.byref(bad)) < 0, "Guard failed: social_arm=9")
+    print(f"[PASS 8/17] Physical Energy Conservation (max|E_err|={worst_err:.2e}) | Nutrient-Free Starvation ({o_sil.ticks_alive}t, E=0.0) | 6/6 Dim Guards.")
 
 
 def check9_wire_perm_defeats_fixed_reflex(bridge: ctypes.CDLL) -> None:
@@ -678,8 +730,6 @@ def check15_stage56_social_acoustic(bridge: ctypes.CDLL) -> None:
 
 
 def check16_atp_matched_feasibility(bridge: ctypes.CDLL) -> None:
-    # Verify ATP-matched energy economy across Stages 1..4:
-    # Passive stone, spinning, constant-thrust, and blind eater all die/lose vs privileged upper-bound oracle!
     def eval_mode(mode: int, stage: int, perm: int = 1, n: int = 20) -> tuple[float, float, float, float]:
         fits, nets, ticks, repros = [], [], [], []
         for s in range(n):
@@ -692,7 +742,7 @@ def check16_atp_matched_feasibility(bridge: ctypes.CDLL) -> None:
     f_spin,  n_spin,  t_spin,  _       = eval_mode(6, 2)
     f_const, n_const, t_const, _       = eval_mode(7, 2)
     f_blind, n_blind, t_blind, _       = eval_mode(2, 2)
-    f_s1_sens, n_s1_sens, _, r_s1_sens = eval_mode(1, 1, perm=0) # Sensory-only ATP-matched Stage 1 witness!
+    f_s1_sens, n_s1_sens, _, r_s1_sens = eval_mode(1, 1, perm=0)
     f_or2, n_or2, _, r_or2 = eval_mode(3, 2)
     f_or3, n_or3, _, r_or3 = eval_mode(3, 3)
     f_or4, n_or4, _, r_or4 = eval_mode(3, 4)
@@ -713,27 +763,33 @@ def check16_atp_matched_feasibility(bridge: ctypes.CDLL) -> None:
 
 
 def check17_crevice_elders_coop(bridge: ctypes.CDLL) -> None:
-    # 1. Stage-4 unbypassable capsule crevice
-    t_eats, disp = ctypes.c_int(), ctypes.c_double()
-    bridge.v9_probe_crevice_unbypassable(ctypes.byref(t_eats), ctypes.byref(disp))
-    _req(t_eats.value == 0 and disp.value > 0.5,
-         f"[FAIL 17/17] Crevice bypass or tool failed: torso_eats={t_eats.value}/16 tool_disp={disp.value:.2f}m")
+    # 1. P0-B: Valid Stage-4 alcove (0 initial wall overlap, 0/16 torso eats, true outward crossing + tool ingestion!)
+    t_eats, init_ov, crossed, tool_eat = ctypes.c_int(), ctypes.c_int(), ctypes.c_int(), ctypes.c_int()
+    bridge.v9_probe_crevice_unbypassable(ctypes.byref(t_eats), ctypes.byref(init_ov), ctypes.byref(crossed), ctypes.byref(tool_eat))
+    _req(init_ov.value == 0 and t_eats.value == 0 and crossed.value == 1 and tool_eat.value >= 1,
+         f"[FAIL 17/17] Alcove failed: init_ov={init_ov.value} torso={t_eats.value}/16 crossed={crossed.value} tool_eats={tool_eat.value}")
 
-    # 2. Stage-5 truly experienced elders (online synaptic weight learning during prewarm!)
-    dna = make_active_v9_dna(10, 10, trophic_bias=-0.5)
-    e_dw, e_ticks = ctypes.c_double(), ctypes.c_double()
-    bridge.v9_probe_stage5_elders(dna.ctypes.data_as(ctypes.POINTER(ctypes.c_float)), 10, 10, ctypes.byref(e_dw), ctypes.byref(e_ticks))
-    _req(e_dw.value > 0.05 and e_ticks.value >= 100.0,
-         f"[FAIL 17/17] Stage-5 elders not truly experienced: max|dW|={e_dw.value:.3f} ticks={e_ticks.value:.0f}")
+    # 2. P0-A: Surviving experienced Stage-5 elders (>= 1 alive at tick 180, dW > 0.05, >= 50t live coexistence!)
+    dna = make_active_v9_dna(10, 10, trophic_bias=-1.5, thresh_bias=1.4)
+    e_dw, e_alive, e_coex = ctypes.c_double(), ctypes.c_int(), ctypes.c_int()
+    bridge.v9_probe_stage5_elders(
+        dna.ctypes.data_as(ctypes.POINTER(ctypes.c_float)), 10, 10,
+        ctypes.byref(e_dw), ctypes.byref(e_alive), ctypes.byref(e_coex),
+    )
+    _req(e_alive.value >= 1 and e_dw.value > 0.05 and e_coex.value >= 50,
+         f"[FAIL 17/17] Stage-5 elders failed: alive_at_birth={e_alive.value} dW={e_dw.value:.3f} coexist={e_coex.value}t")
 
-    # 3. Stage-6 cooperative prey (256 worlds zero-cmd = 0 cracks & 0 eats; 0 solo cracks; >=8/10 pair cracks)
-    zc, ze, sc, pc = ctypes.c_int(), ctypes.c_int(), ctypes.c_int(), ctypes.c_int()
-    bridge.v9_probe_stage6_coop(256, ctypes.byref(zc), ctypes.byref(ze), ctypes.byref(sc), ctypes.byref(pc))
-    _req(zc.value == 0 and ze.value == 0 and sc.value == 0 and pc.value >= 8,
-         f"[FAIL 17/17] Stage-6 coop physics failed: zero_cmd=({zc.value}c,{ze.value}e)/512 solo={sc.value}/10 pair={pc.value}/10")
+    # 3. P0-C: Overlap-free Stage-6 + uniform fracture + Codex loaded solo counterexample (0 cracks/eats) + pair eat!
+    ov6, zc, ze, lsc, lse, pc, pe = [ctypes.c_int() for _ in range(7)]
+    bridge.v9_probe_stage6_coop(
+        256, ctypes.byref(ov6), ctypes.byref(zc), ctypes.byref(ze),
+        ctypes.byref(lsc), ctypes.byref(lse), ctypes.byref(pc), ctypes.byref(pe),
+    )
+    _req(ov6.value == 0 and zc.value == 0 and ze.value == 0 and lsc.value == 0 and lse.value == 0 and pc.value >= 8 and pe.value >= 8,
+         f"[FAIL 17/17] Stage-6 coop failed: init_ov={ov6.value} zero=({zc.value}c,{ze.value}e) loaded_solo=({lsc.value}c,{lse.value}e) pair=({pc.value}c,{pe.value}e)")
     print(
-        f"[PASS 17/17] Capsule Crevice (torso=0/16, tool_disp={disp.value:.2f}m) | Stage-5 Elders (dW={e_dw.value:.2f}, {e_ticks.value:.0f}t) "
-        f"| Stage-6 Coop (256w zero-cmd=0/512, solo=0/10, pair={pc.value}/10)."
+        f"[PASS 17/17] Alcove (ov=0, torso=0/16, out=1, ingest={tool_eat.value}) | Stage-5 Elders (alive={e_alive.value}/2, dW={e_dw.value:.2f}, coex={e_coex.value}t) "
+        f"| Stage-6 Coop (256w ov=0, zero=0/512, loaded_solo=0/10, pair_eat={pe.value}/10)."
     )
 
 
@@ -779,7 +835,7 @@ def check11_negative_mutations() -> None:
         _req(dh5 > 1e-4, "Mut5")
         caught += 1
 
-        # Mut 6: Non-zero newborn w_out ONLY (keeping h[dorm_k] == 0!) -> caught by direct W[:,new] check!
+        # Mut 6: Non-zero newborn w_out ONLY (keeping h[dorm_k] == 0!)
         m6 = core_orig.replace("W[m * N_max + dorm_k]  = Real(0);", "W[m * N_max + dorm_k]  = Real(0.15);", 1)
         (tdir / "core/streamdna_v9.hpp").write_text(m6, encoding="utf-8")
         h6 = compile_harness(tdir, include_dir=tdir, tag="m6")
@@ -809,18 +865,34 @@ def check11_negative_mutations() -> None:
         _req(o8.max_energy_err > 0.1, "Mut8")
         caught += 1
 
+        # Mut 12 (P0-D): Zero-jitter duplication (`jit = 0.0f`) MUST be caught by Check 7!
+        (tdir / "core/world2d_v9.hpp").write_text(world_orig, encoding="utf-8")
+        m12 = re.sub(r"float jit = jitter_eps \* float\(sd9_hash_normal\([^;]+\);", "float jit = 0.0f;", core_orig)
+        _req(m12 != core_orig, "Mut12 regex did not match core")
+        (tdir / "core/streamdna_v9.hpp").write_text(m12, encoding="utf-8")
+        h12 = compile_harness(tdir, include_dir=tdir, tag="m12")
+        ok12 = False
+        try: check7_neutral_gene_duplication(h12)
+        except RuntimeError: ok12 = True
+        _req(ok12, "Mut12 (zero-jitter duplication) not caught!")
+        caught += 1
+
     # Mut 9: Hardcoded Rock/Stick enum in world
     _req(len(scan_world_text(world_orig + "\nenum ToolType { Rock, Stick };\n")) >= 1, "Mut9")
     caught += 1
     # Mut 10: Hardcoded if(is_ood) mode branch in core
     _req(len(scan_core_text(core_orig + "\nstatic inline double b10(bool is_ood){ if (is_ood) return 0; return 1; }\n")) >= 1, "Mut10")
     caught += 1
-    # Mut 11: Compound internal-state fitness peeking (`r.fitness += float(s_mitosis_tot);`) in CUDA!
-    m11 = cu_orig.replace("out_res[life_id] = r;", "r.fitness += float(s_mitosis_tot); out_res[life_id] = r;", 1)
-    _req(len(scan_cuda_trainer_text(m11, py_orig)) >= 1, "Mut11 (r.fitness += s_mitosis_tot) not caught!")
+    # Mut 11 (P0-D): Codex's exact aliased CUDA fitness peeking (`float extra = float(s_mitosis_tot); r.fitness += extra;`)!
+    m11 = cu_orig.replace("out_res[life_id]      = r;", "float extra = float(s_mitosis_tot); r.fitness += extra; out_res[life_id] = r;", 1)
+    _req(len(scan_cuda_trainer_text(m11, py_orig)) >= 1, "Mut11 (aliased r.fitness += extra) not caught!")
+    caught += 1
+    # Mut 13 (P0-C): Category-specific terrain-fracture exception in world
+    m13 = world_orig + "\nstatic inline void b13(int i, int j){ if (!bodies[i].is_heavy_coop || bodies[j].inv_m > 0) {} }\n"
+    _req(len(scan_world_text(m13)) >= 1, "Mut13 (is_heavy_coop fracture exception) not caught!")
     caught += 1
 
-    print(f"[PASS 11/17] Deliberate Negative Mutation Fixtures: {caught}/11 violations cleanly caught (incl. W_out-only & r.fitness+=s_mitosis_tot)!")
+    print(f"[PASS 11/17] Deliberate Negative Mutation Fixtures: {caught}/13 violations cleanly caught (incl. aliased fitness, zero-jitter & fracture exception)!")
 
 
 def check12_hygiene() -> None:

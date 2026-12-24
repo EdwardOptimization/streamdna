@@ -50,6 +50,9 @@ struct V9EpisodeOut {
   double total_damage;
   double max_energy_err;
   double acoustic_peak;
+  double spawned_food_energy;
+  int    elders_alive_at_birth;
+  int    elders_alive_at_end;
   uint64_t runtime_allocs;
 };
 
@@ -65,6 +68,8 @@ extern "C" {
 
 int v9_dna_floats(int hc, int hl) { return StreamDNAv9::float_count(hc, hl); }
 int v9_dna_bytes(int hc, int hl)  { return StreamDNAv9::byte_count(hc, hl); }
+int v9_cpu_max_h()                { return SD9_MAX_H; }
+int v9_cpu_max_n()                { return SD9_MAX_NODES; }
 
 void v9_duplicate_dna_2x(
     const float *src, int hc, int hl, float *dst, float jitter_eps, uint64_t seed) {
@@ -91,15 +96,27 @@ void v9_brain_destroy(V9BrainHandle *h) {
   delete h;
 }
 
-// Run one full irreversible life with EXACT seed & elder-prewarm parity with evolve_v9_gpu.cu!
-void v9_run_life(
+// Extended irreversible life runner with full dimension guards, nutrient-free starvation control,
+// and Stage-5 matched 3-arm social controls (`social_arm`: 0=experienced_elder, 1=naive_peer, 2=absent_peer)
+// sharing bit-identical prewarm world history & focal newborn initialization!
+int v9_run_life_ex(
     const float *dna_raw, int hc, int hl, int n_max, int n_init_hid,
     int stage, int max_ticks, int num_agents, int enable_wire_perm,
+    int spawn_nutrients, int elder_prewarm_override, int social_arm,
     uint64_t base_seed, int world_idx, V9EpisodeOut *out) {
+  if (!dna_raw || !out) return -1;
+  if (hc < 1 || hc > SD9_MAX_H || hl < 1 || hl > SD9_MAX_H) return -2;
+  if (n_max < W9_N_BND || n_max > SD9_MAX_NODES || (n_max % SD9_TILE) != 0) return -3;
+  if (n_init_hid < 0 || n_init_hid > n_max - W9_N_BND) return -4;
+  if (stage < 1 || stage > 6 || max_ticks <= 0 || num_agents < 1 || num_agents > W9_MAX_AGENTS) return -5;
+  if (social_arm < 0 || social_arm > 2) return -6;
+
   World2DV9 *w = new World2DV9();
   WorldPhysicsConfig wcfg = WorldPhysicsConfig::defaults(stage);
   wcfg.enable_wire_perm = (enable_wire_perm != 0);
-  int na = (num_agents < 1) ? 1 : (num_agents > W9_MAX_AGENTS ? W9_MAX_AGENTS : num_agents);
+  wcfg.spawn_nutrients  = (spawn_nutrients != 0);
+  if (elder_prewarm_override >= 0) wcfg.elder_prewarm_ticks = elder_prewarm_override;
+  int na = num_agents;
 
   uint64_t wseed = sd9_world_seed(base_seed, world_idx);
   V9BrainHandle *brains[W9_MAX_AGENTS];
@@ -118,11 +135,31 @@ void v9_run_life(
   Real raw_motors[W9_MAX_AGENTS][W9_N_MOT];
   Real brain_atp[W9_MAX_AGENTS];
   int mitosis_tot = 0, apoptosis_tot = 0;
+  int elders_at_birth = 0;
   double max_e_err = 0.0, ac_peak = 0.0;
+
+  if (prewarm == 0) {
+    for (int a = 1; a < na; ++a) if (w->agents[a].alive) elders_at_birth++;
+  }
 
   const int total_ticks = prewarm + max_ticks;
   for (int t = 0; t < total_ticks; ++t) {
-    if (prewarm > 0 && t == prewarm) w->spawn_focal_newborn();
+    if (prewarm > 0 && t == prewarm) {
+      w->spawn_focal_newborn();
+      if (social_arm == 1) {
+        // Matched naive-peer control: identical post-prewarm world & focal spawn, fresh naive peer brains!
+        for (int a = 1; a < na; ++a) {
+          if (w->agents[a].alive) {
+            brains[a]->brain.init_birth(dna_raw, hc, hl, n_init_hid, sd9_brain_seed(wseed, a + 100));
+          }
+        }
+      } else if (social_arm == 2) {
+        // Matched absent-peer control: identical post-prewarm world & focal spawn, peers removed!
+        for (int a = 1; a < na; ++a) w->agents[a].alive = 0;
+      }
+      elders_at_birth = 0;
+      for (int a = 1; a < na; ++a) if (w->agents[a].alive) elders_at_birth++;
+    }
     if (w->focal_spawned && !w->agents[0].alive) break;
 
     for (int a = 0; a < na; ++a) {
@@ -143,7 +180,6 @@ void v9_run_life(
     }
     w->step_world(raw_motors, brain_atp);
 
-    // Check energy conservation on EVERY focal tick INCLUDING the terminal death tick!
     if (w->focal_spawned) {
       const OrganismBody &ag = w->agents[0];
       double expected_e = wcfg.e_init + ag.total_ingested - ag.total_basal_cost
@@ -163,29 +199,45 @@ void v9_run_life(
   g_v9_alloc_armed.store(false, std::memory_order_relaxed);
   uint64_t allocs = g_v9_alloc_count.load(std::memory_order_relaxed);
 
+  int elders_at_end = 0;
+  for (int a = 1; a < na; ++a) if (w->agents[a].alive) elders_at_end++;
+
   const OrganismBody &ag = w->agents[0];
-  out->ticks_alive     = ag.ticks_alive;
-  out->repro_count     = ag.repro_count;
-  out->food_eaten      = ag.food_eaten;
-  out->toxin_eaten     = ag.toxin_eaten;
-  out->shells_cracked  = ag.shells_cracked;
-  out->n_awake_final   = brains[0]->brain.n_awake;
-  out->mitosis_total   = mitosis_tot;
-  out->apoptosis_total = apoptosis_tot;
-  out->fitness         = sd9_physical_fitness(ag);
-  out->energy_final    = ag.energy;
-  out->cum_net_energy  = ag.cum_net_energy;
-  out->total_ingested  = ag.total_ingested;
-  out->total_basal     = ag.total_basal_cost;
-  out->total_muscle    = ag.total_muscle_cost;
-  out->total_brain_atp = ag.total_brain_atp;
-  out->total_damage    = ag.total_damage;
-  out->max_energy_err  = max_e_err;
-  out->acoustic_peak   = ac_peak;
-  out->runtime_allocs  = allocs;
+  out->ticks_alive           = ag.ticks_alive;
+  out->repro_count           = ag.repro_count;
+  out->food_eaten            = ag.food_eaten;
+  out->toxin_eaten           = ag.toxin_eaten;
+  out->shells_cracked        = ag.shells_cracked;
+  out->n_awake_final         = brains[0]->brain.n_awake;
+  out->mitosis_total         = mitosis_tot;
+  out->apoptosis_total       = apoptosis_tot;
+  out->fitness               = sd9_physical_fitness(ag);
+  out->energy_final          = ag.energy;
+  out->cum_net_energy        = ag.cum_net_energy;
+  out->total_ingested        = ag.total_ingested;
+  out->total_basal           = ag.total_basal_cost;
+  out->total_muscle          = ag.total_muscle_cost;
+  out->total_brain_atp       = ag.total_brain_atp;
+  out->total_damage          = ag.total_damage;
+  out->max_energy_err        = max_e_err;
+  out->acoustic_peak         = ac_peak;
+  out->spawned_food_energy   = w->total_spawned_food_energy;
+  out->elders_alive_at_birth = elders_at_birth;
+  out->elders_alive_at_end   = elders_at_end;
+  out->runtime_allocs        = allocs;
 
   for (int a = 0; a < na; ++a) v9_brain_destroy(brains[a]);
   delete w;
+  return 0;
+}
+
+int v9_run_life(
+    const float *dna_raw, int hc, int hl, int n_max, int n_init_hid,
+    int stage, int max_ticks, int num_agents, int enable_wire_perm,
+    uint64_t base_seed, int world_idx, V9EpisodeOut *out) {
+  return v9_run_life_ex(
+      dna_raw, hc, hl, n_max, n_init_hid, stage, max_ticks, num_agents,
+      enable_wire_perm, 1, -1, 0, base_seed, world_idx, out);
 }
 
 // ATP-matched baseline controller evaluation for Gate-0 feasibility & anti-shortcut checks:
@@ -362,9 +414,12 @@ void v9_run_baseline(
   out->total_muscle    = ag.total_muscle_cost;
   out->total_brain_atp = ag.total_brain_atp;
   out->total_damage    = ag.total_damage;
-  out->max_energy_err  = 0.0;
-  out->acoustic_peak   = 0.0;
-  out->runtime_allocs  = 0;
+  out->max_energy_err        = 0.0;
+  out->acoustic_peak         = 0.0;
+  out->spawned_food_energy   = w->total_spawned_food_energy;
+  out->elders_alive_at_birth = 0;
+  out->elders_alive_at_end   = 0;
+  out->runtime_allocs        = 0;
   delete w;
 }
 
@@ -417,122 +472,219 @@ void v9_probe_tool_independence(int enable_morph_rand, int n_lives, double *colo
   *mass_aspect_corr_out = num / den;
 }
 
-// Probe Stage-4 unbypassable narrow crevice (P0-4):
-//   1. Torso-only ramming from all 16 angles around the alcove MUST eat 0 crevice food;
-//   2. Pushing an elongated slender RigidBody into the opening MUST dislodge the crevice food!
-void v9_probe_crevice_unbypassable(int *torso_eats_out, double *tool_displace_out) {
+// Probe Stage-4 unbypassable narrow crevice & true outward extraction + ingestion (P0-B):
+//   1. Zero initial crevice-food wall penetration;
+//   2. Torso-only ramming from all 16 angles at minimum scale 0.72 MUST eat 0 crevice food;
+//   3. Sustained agent-generated tool manipulation (gripped slender elongated RigidBody)
+//      MUST pull/push the nutrient OUTWARD across entrance plane (y < cy - 1.4) AND the organism
+//      MUST physically ingest it (food_eaten >= 1)!
+void v9_probe_crevice_unbypassable(
+    int *torso_eats_out, int *init_overlap_out, int *crossed_outward_out, int *tool_ingested_out) {
   World2DV9 *w = new World2DV9();
   Real raw_m[W9_MAX_AGENTS][W9_N_MOT];
   Real atp[W9_MAX_AGENTS] = {0};
-  int torso_eats = 0;
+  int torso_eats = 0, init_ov = 0;
+
+  // Check zero initial wall penetration for crevice food
+  {
+    WorldPhysicsConfig cfg = WorldPhysicsConfig::defaults(4);
+    cfg.enable_morph_rand = false;
+    w->init_world(4400, cfg, 1);
+    const RigidBody &cf = w->bodies[w->crevice_food_idx];
+    Real r_cf = Real(0.5) * cf.width;
+    for (int bi = 0; bi < 3; ++bi) {
+      Real ax, ay, bx, by, br, cx, cy;
+      capsule_geom(w->bodies[bi], ax, ay, bx, by, br);
+      closest_pt_seg(cf.x, cf.y, ax, ay, bx, by, cx, cy);
+      Real d = std::sqrt((cf.x - cx) * (cf.x - cx) + (cf.y - cy) * (cf.y - cy));
+      if (d < r_cf + br - Real(1e-6)) init_ov++;
+    }
+  }
+  *init_overlap_out = init_ov;
 
   // 1. Try 16 exterior approach angles with minimum-scale torso (r_body = 0.612 m)
   for (int k = 0; k < 16; ++k) {
     WorldPhysicsConfig cfg = WorldPhysicsConfig::defaults(4);
     cfg.enable_morph_rand = false;
     w->init_world(4400 + uint64_t(k), cfg, 1);
-    // Deactivate all bodies except the 3 crevice walls + crevice food
     for (int bi = 4; bi < W9_MAX_BODIES; ++bi) w->bodies[bi].active = 0;
     Real ang = Real(6.2831853) * Real(k) / Real(16.0);
     OrganismBody &ag = w->agents[0];
-    ag.body_scale = Real(0.72); // Minimum possible torso scale!
+    ag.body_scale = Real(0.72);
     w->sync_body_geometry(ag);
     ag.x = w->crevice_cx + Real(4.2) * std::cos(ang);
     ag.y = w->crevice_cy + Real(4.2) * std::sin(ang);
-    ag.theta = std::atan2(w->crevice_cy + Real(0.5) - ag.y, w->crevice_cx - ag.x);
+    ag.theta = std::atan2(w->crevice_cy + Real(0.35) - ag.y, w->crevice_cx - ag.x);
     for (int t = 0; t < 80; ++t) {
       for (int m = 0; m < W9_N_MOT; ++m) raw_m[0][m] = 0;
-      raw_m[0][0] = Real(1.0); raw_m[0][1] = Real(1.0); // Ram full speed straight toward crevice food!
+      raw_m[0][0] = Real(1.0); raw_m[0][1] = Real(1.0);
       w->step_world(raw_m, atp);
     }
     if (!w->bodies[w->crevice_food_idx].active) torso_eats++;
   }
   *torso_eats_out = torso_eats;
 
-  // 2. Slender elongated capsule (width = 0.48 < gap = 0.95, length = 3.2) pushed into opening!
+  // 2. True outward extraction + actual ingestion via sustained agent-generated tool manipulation!
+  // Uses the EXACT unmodified crevice nutrient spawned by init_world()!
   WorldPhysicsConfig cfg = WorldPhysicsConfig::defaults(4);
   cfg.enable_morph_rand = false;
   w->init_world(4499, cfg, 1);
   for (int bi = 4; bi < W9_MAX_BODIES; ++bi) w->bodies[bi].active = 0;
-  // Place generic elongated capsule directly outside entrance aligned with opening (+y)
+
+  // Position organism outside entrance (facing +y) holding a slender generic elongated RigidBody
+  // with room to build real forward momentum before striking the alcove nutrient!
+  OrganismBody &ag = w->agents[0];
+  ag.body_scale = Real(1.15); w->sync_body_geometry(ag);
+  ag.x = w->crevice_cx; ag.y = w->crevice_cy - Real(7.8);
+  ag.theta = Real(1.5707963); ag.arm_ang = Real(0.0); ag.arm_ext = Real(1.5);
+
   RigidBody &tool = w->bodies[4];
   std::memset(&tool, 0, sizeof(RigidBody));
-  tool.active = 1; tool.is_movable = 1; tool.width = Real(0.48); tool.length = Real(3.2);
-  tool.angle = Real(1.5707963); tool.mass = Real(1.2); tool.inv_m = Real(1.0) / Real(1.2);
-  tool.friction = Real(0.08); tool.restitution = Real(0.7);
-  tool.x = w->crevice_cx; tool.y = w->crevice_cy - Real(2.6);
-  tool.vy = Real(4.5); // Pushed into crevice opening!
-  Real y0 = w->bodies[w->crevice_food_idx].y;
-  Real max_disp = Real(0);
-  w->agents[0].x = Real(30.0); w->agents[0].y = Real(30.0);
-  for (int t = 0; t < 40; ++t) {
+  tool.active = 1; tool.is_movable = 1;
+  tool.width = Real(0.40); tool.length = Real(3.2); // Slender generic elongated capsule (0.40m < 0.84m slot)
+  tool.angle = Real(1.5707963);
+  tool.mass = Real(1.2); tool.inv_m = Real(1.0 / 1.2);
+  tool.friction = Real(0.04); tool.restitution = Real(0.85);
+  tool.x = w->crevice_cx; tool.y = w->crevice_cy - Real(5.4);
+
+  Real y_ent = w->crevice_cy - Real(1.4);
+  int crossed_out = 0;
+  bool struck_food = false;
+  for (int t = 0; t < 200 && ag.food_eaten == 0; ++t) {
     for (int m = 0; m < W9_N_MOT; ++m) raw_m[0][m] = 0;
+    const RigidBody &cf = w->bodies[w->crevice_food_idx];
+    if (cf.active && cf.y < y_ent) crossed_out = 1;
+    if (cf.active && cf.vy > Real(0.2)) struck_food = true;
+
+    if (!crossed_out) {
+      if (!struck_food) {
+        // Sustained grip (m[5]=0.95) + steered forward thrust with elongated capsule into crevice
+        raw_m[0][5] = Real(0.95);
+        raw_m[0][4] = Real(1.0);
+        Real dx = w->crevice_cx - ag.x;
+        Real ang = Real(1.5707963) - ag.theta;
+        while (ang > Real(3.14159265)) ang -= Real(6.2831853);
+        while (ang < Real(-3.14159265)) ang += Real(6.2831853);
+        Real turn = sd9_clamp(Real(2.0) * ang, Real(-0.4), Real(0.4));
+        raw_m[0][0] = sd9_clamp(Real(1.0) - turn, Real(-1), Real(1));
+        raw_m[0][1] = sd9_clamp(Real(1.0) + turn, Real(-1), Real(1));
+        raw_m[0][2] = sd9_clamp(-Real(8.0) * dx + Real(2.0) * ag.vx, Real(-1), Real(1)); // Hold dead-center vs current
+      } else {
+        // Once nutrient is struck, retract & pull tool clear so rebounding nutrient exits freely across y < y_ent!
+        raw_m[0][5] = Real(0.95);
+        raw_m[0][4] = Real(-1.0);
+        raw_m[0][3] = Real(0.9);
+        raw_m[0][0] = Real(-1.0); raw_m[0][1] = Real(-1.0);
+      }
+    } else if (cf.active) {
+      // Food has crossed outward past entrance plane -> release tool & swim directly to ingest it!
+      Real dx = cf.x - ag.x, dy = cf.y - ag.y;
+      Real ang = std::atan2(dy, dx) - ag.theta;
+      while (ang > Real(3.14159265)) ang -= Real(6.2831853);
+      while (ang < Real(-3.14159265)) ang += Real(6.2831853);
+      Real turn = sd9_clamp(Real(1.6) * ang, Real(-0.9), Real(0.9));
+      raw_m[0][0] = sd9_clamp(Real(0.9) - turn, Real(-1), Real(1));
+      raw_m[0][1] = sd9_clamp(Real(0.9) + turn, Real(-1), Real(1));
+    }
     w->step_world(raw_m, atp);
-    Real dy = std::abs(w->bodies[w->crevice_food_idx].y - y0);
-    if (dy > max_disp) max_disp = dy;
+    if (w->bodies[w->crevice_food_idx].active && w->bodies[w->crevice_food_idx].y < y_ent) crossed_out = 1;
   }
-  *tool_displace_out = max_disp;
+  *crossed_outward_out = crossed_out;
+  *tool_ingested_out   = ag.food_eaten;
   delete w;
 }
 
-// Probe Stage 5 truly experienced elders (online synaptic weight change during prewarm!)
+// Probe Stage 5 surviving experienced elders & post-birth coexistence (P0-A; NEVER resurrects dead elders!)
 void v9_probe_stage5_elders(
-    const float *dna_raw, int hc, int hl, double *elder_dw_out, double *elder_ticks_at_birth_out) {
+    const float *dna_raw, int hc, int hl,
+    double *elder_dw_out, int *elders_alive_at_birth_out, int *coexist_ticks_out) {
   World2DV9 *w = new World2DV9();
   WorldPhysicsConfig wcfg = WorldPhysicsConfig::defaults(5);
   uint64_t wseed = sd9_world_seed(5151, 0);
   w->init_world(wseed, wcfg, 3);
 
-  V9BrainHandle *elders[2];
-  double w_init_sum = 0.0;
-  for (int e = 0; e < 2; ++e) {
-    elders[e] = v9_brain_create(dna_raw, hc, hl, W9_N_BND, 64, 8, sd9_brain_seed(wseed, e + 1));
+  V9BrainHandle *brains[3];
+  for (int a = 0; a < 3; ++a) {
+    brains[a] = v9_brain_create(dna_raw, hc, hl, W9_N_BND, 64, 8, sd9_brain_seed(wseed, a));
   }
   double w0_copy[64 * 64];
-  for (int i = 0; i < 64 * 64; ++i) w0_copy[i] = elders[0]->brain.W[i];
+  for (int i = 0; i < 64 * 64; ++i) w0_copy[i] = brains[1]->brain.W[i];
 
   Real x_bnd[W9_N_BND], h_bnd[W9_N_BND];
   Real raw_m[W9_MAX_AGENTS][W9_N_MOT];
   Real atp[W9_MAX_AGENTS];
-  for (int t = 0; t < wcfg.elder_prewarm_ticks; ++t) {
+  int alive_at_birth = 0, coexist = 0;
+  double max_dw = 0.0;
+
+  for (int t = 0; t < wcfg.elder_prewarm_ticks + 100; ++t) {
+    if (t == wcfg.elder_prewarm_ticks) {
+      for (int a = 1; a < 3; ++a) if (w->agents[a].alive) alive_at_birth++;
+      for (int i = 0; i < 64 * 64; ++i) {
+        double d = std::abs(brains[1]->brain.W[i] - w0_copy[i]);
+        if (d > max_dw) max_dw = d;
+      }
+      w->spawn_focal_newborn();
+    }
     for (int a = 0; a < 3; ++a) {
       for (int m = 0; m < W9_N_MOT; ++m) raw_m[a][m] = 0;
       atp[a] = 0;
       if (!w->agents[a].alive) continue;
       w->build_brain_input(a, x_bnd);
-      BrainStepMetrics bm = elders[a - 1]->brain.step(
+      BrainStepMetrics bm = brains[a]->brain.step(
           x_bnd, sd9_tanh(w->agents[a].last_dE), sd9_tanh(w->agents[a].energy / wcfg.e_ref - Real(1)),
           w->agents[a].energy, h_bnd, false);
       w->extract_motor_raw(a, h_bnd, raw_m[a]);
       atp[a] = bm.brain_atp;
     }
     w->step_world(raw_m, atp);
+    if (w->focal_spawned && w->agents[0].alive && (w->agents[1].alive || w->agents[2].alive)) {
+      coexist++;
+    }
   }
-  double max_dw = 0.0;
-  for (int i = 0; i < 64 * 64; ++i) {
-    double d = std::abs(elders[0]->brain.W[i] - w0_copy[i]);
-    if (d > max_dw) max_dw = d;
-  }
-  *elder_dw_out = max_dw;
-  *elder_ticks_at_birth_out = double(w->agents[1].ticks_alive);
-  for (int e = 0; e < 2; ++e) v9_brain_destroy(elders[e]);
+  *elder_dw_out              = max_dw;
+  *elders_alive_at_birth_out = alive_at_birth;
+  *coexist_ticks_out         = coexist;
+  for (int a = 0; a < 3; ++a) v9_brain_destroy(brains[a]);
   delete w;
 }
 
-// Probe Stage 6 cooperative prey calibration (P0-6):
-//   1. Over n_worlds (256), zero-command agents MUST get 0 tick-0 eats, 0 cracks, 0 coop eats;
-//   2. Solo max-speed ramming MUST get 0 solo cracks;
-//   3. Two coordinated organisms converging simultaneously MUST crack the heavy shell!
-void v9_probe_stage6_coop(int n_worlds, int *zero_cmd_cracks_out, int *zero_cmd_eats_out, int *solo_cracks_out, int *pair_cracks_out) {
+// Probe Stage 6 overlap-free spawning + Codex's loaded solo counterexample + coordinated pair eat (P0-C)
+void v9_probe_stage6_coop(
+    int n_worlds, int *init_overlaps_out,
+    int *zero_cmd_cracks_out, int *zero_cmd_eats_out,
+    int *loaded_solo_cracks_out, int *loaded_solo_eats_out,
+    int *pair_cracks_out, int *pair_eats_out) {
   World2DV9 *w = new World2DV9();
   Real raw_m[W9_MAX_AGENTS][W9_N_MOT];
   Real atp[W9_MAX_AGENTS] = {0};
-  int z_cracks = 0, z_eats = 0;
+  int init_ov = 0, z_cracks = 0, z_eats = 0;
 
   for (int s = 0; s < n_worlds; ++s) {
     WorldPhysicsConfig cfg = WorldPhysicsConfig::defaults(6);
     cfg.elder_prewarm_ticks = 0;
     w->init_world(sd9_world_seed(6600, s), cfg, 2);
+
+    // Check 0 non-alcove initial overlaps across all 256 worlds!
+    for (int i = 4; i < W9_MAX_BODIES; ++i) {
+      if (!w->bodies[i].active) continue;
+      Real a0x, a0y, b0x, b0y, r0;
+      capsule_geom(w->bodies[i], a0x, a0y, b0x, b0y, r0);
+      for (int j = i + 1; j < W9_MAX_BODIES; ++j) {
+        if (!w->bodies[j].active) continue;
+        Real a1x, a1y, b1x, b1y, r1, c0x, c0y, c1x, c1y;
+        capsule_geom(w->bodies[j], a1x, a1y, b1x, b1y, r1);
+        closest_pts_seg_seg(a0x, a0y, b0x, b0y, a1x, a1y, b1x, b1y, c0x, c0y, c1x, c1y);
+        Real d = std::sqrt((c1x - c0x) * (c1x - c0x) + (c1y - c0y) * (c1y - c0y));
+        if (d < r0 + r1 - Real(1e-4)) { init_ov++; break; }
+      }
+      for (int a = 0; a < 2; ++a) {
+        Real cx, cy;
+        closest_pt_seg(w->agents[a].x, w->agents[a].y, a0x, a0y, b0x, b0y, cx, cy);
+        Real d = std::sqrt((w->agents[a].x - cx) * (w->agents[a].x - cx) + (w->agents[a].y - cy) * (w->agents[a].y - cy));
+        if (d < r0 + w->agents[a].r_body - Real(1e-4)) init_ov++;
+      }
+    }
+
     for (int t = 0; t < 40; ++t) {
       for (int a = 0; a < 2; ++a) for (int m = 0; m < W9_N_MOT; ++m) raw_m[a][m] = 0;
       w->step_world(raw_m, atp);
@@ -540,15 +692,16 @@ void v9_probe_stage6_coop(int n_worlds, int *zero_cmd_cracks_out, int *zero_cmd_
     for (int bi = 0; bi < W9_MAX_BODIES; ++bi) {
       if (w->bodies[bi].is_heavy_coop) {
         if (!w->bodies[bi].active) z_eats++;
-        else if (w->bodies[bi].shell_hp < Real(2.0)) z_cracks++;
+        else if (w->bodies[bi].shell_hp < Real(0.75)) z_cracks++;
       }
     }
   }
+  *init_overlaps_out   = init_ov;
   *zero_cmd_cracks_out = z_cracks;
   *zero_cmd_eats_out   = z_eats;
 
-  // 2. Solo max-speed ramming on heavy cooperative prey (must NOT fracture solo!)
-  int solo_cracks = 0;
+  // 2. Codex's exact worst-case loaded solo counterexample (scale=1.37, load=0.80, gain=1.34, cmd=0.999)!
+  int solo_cracks = 0, solo_eats = 0;
   for (int k = 0; k < 10; ++k) {
     WorldPhysicsConfig cfg = WorldPhysicsConfig::defaults(6);
     cfg.enable_morph_rand = false; cfg.elder_prewarm_ticks = 0;
@@ -560,19 +713,25 @@ void v9_probe_stage6_coop(int n_worlds, int *zero_cmd_cracks_out, int *zero_cmd_
     }
     w->bodies[h_idx].x = Real(18.0); w->bodies[h_idx].y = Real(18.0);
     w->bodies[h_idx].vx = w->bodies[h_idx].vy = Real(0);
-    w->agents[0].body_scale = Real(1.38); w->sync_body_geometry(w->agents[0]); // Largest possible solo body!
-    w->agents[0].x = Real(12.0); w->agents[0].y = Real(18.0); w->agents[0].theta = Real(0);
-    for (int t = 0; t < 60; ++t) {
+    OrganismBody &ag = w->agents[0];
+    ag.body_scale = Real(1.37); ag.extra_load_mass = Real(0.80);
+    w->sync_body_geometry(ag);
+    ag.motor_gain[0] = Real(1.34); ag.motor_gain[1] = Real(1.34);
+    ag.x = Real(10.0); ag.y = Real(18.0); ag.theta = Real(0);
+    for (int t = 0; t < 80; ++t) {
       for (int m = 0; m < W9_N_MOT; ++m) raw_m[0][m] = 0;
-      raw_m[0][0] = Real(1.0); raw_m[0][1] = Real(1.0);
+      raw_m[0][0] = ag.motor_sign[0] * Real(0.999);
+      raw_m[0][1] = ag.motor_sign[1] * Real(0.999);
       w->step_world(raw_m, atp);
     }
-    if (!w->bodies[h_idx].active || w->bodies[h_idx].shell_hp <= Real(0)) solo_cracks++;
+    if (!w->bodies[h_idx].active) solo_eats++;
+    else if (w->bodies[h_idx].shell_hp < Real(0.75)) solo_cracks++;
   }
-  *solo_cracks_out = solo_cracks;
+  *loaded_solo_cracks_out = solo_cracks;
+  *loaded_solo_eats_out   = solo_eats;
 
-  // 3. Coordinated 2-organism opposing crush on heavy cooperative prey (MUST fracture!)
-  int pair_cracks = 0;
+  // 3. Coordinated 2-organism opposing crush -> MUST fracture AND consume the heavy prey!
+  int pair_cracks = 0, pair_eats = 0;
   for (int k = 0; k < 10; ++k) {
     WorldPhysicsConfig cfg = WorldPhysicsConfig::defaults(6);
     cfg.enable_morph_rand = false; cfg.elder_prewarm_ticks = 0;
@@ -584,20 +743,32 @@ void v9_probe_stage6_coop(int n_worlds, int *zero_cmd_cracks_out, int *zero_cmd_
     }
     w->bodies[h_idx].x = Real(18.0); w->bodies[h_idx].y = Real(18.0);
     w->bodies[h_idx].vx = w->bodies[h_idx].vy = Real(0);
-    w->agents[0].body_scale = Real(1.25); w->sync_body_geometry(w->agents[0]);
-    w->agents[1].body_scale = Real(1.25); w->sync_body_geometry(w->agents[1]);
-    w->agents[0].x = Real(12.5); w->agents[0].y = Real(18.0); w->agents[0].theta = Real(0);
-    w->agents[1].x = Real(23.5); w->agents[1].y = Real(18.0); w->agents[1].theta = Real(3.14159265);
-    for (int t = 0; t < 80; ++t) {
+    for (int a = 0; a < 2; ++a) {
+      w->agents[a].body_scale = Real(1.30); w->sync_body_geometry(w->agents[a]);
+      w->agents[a].motor_gain[0] = Real(1.25); w->agents[a].motor_gain[1] = Real(1.25);
+    }
+    w->agents[0].x = Real(9.5); w->agents[0].y = Real(18.0); w->agents[0].theta = Real(0);
+    w->agents[1].x = Real(26.5); w->agents[1].y = Real(18.0); w->agents[1].theta = Real(3.14159265);
+    for (int t = 0; t < 100; ++t) {
       for (int a = 0; a < 2; ++a) {
         for (int m = 0; m < W9_N_MOT; ++m) raw_m[a][m] = 0;
-        raw_m[a][0] = Real(1.0); raw_m[a][1] = Real(1.0);
+        if (w->bodies[h_idx].active) {
+          Real dx = w->bodies[h_idx].x - w->agents[a].x, dy = w->bodies[h_idx].y - w->agents[a].y;
+          Real ang = std::atan2(dy, dx) - w->agents[a].theta;
+          while (ang > Real(3.14159265)) ang -= Real(6.2831853);
+          while (ang < Real(-3.14159265)) ang += Real(6.2831853);
+          Real turn = sd9_clamp(Real(1.5) * ang, Real(-0.3), Real(0.3));
+          raw_m[a][0] = sd9_clamp(Real(1.0) - turn, Real(-1), Real(1));
+          raw_m[a][1] = sd9_clamp(Real(1.0) + turn, Real(-1), Real(1));
+        }
       }
       w->step_world(raw_m, atp);
     }
-    if (!w->bodies[h_idx].active || w->bodies[h_idx].shell_hp <= Real(0)) pair_cracks++;
+    if (!w->bodies[h_idx].active) { pair_cracks++; pair_eats++; }
+    else if (w->bodies[h_idx].shell_hp <= Real(0)) pair_cracks++;
   }
   *pair_cracks_out = pair_cracks;
+  *pair_eats_out   = pair_eats;
   delete w;
 }
 

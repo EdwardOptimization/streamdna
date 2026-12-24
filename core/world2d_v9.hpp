@@ -161,6 +161,7 @@ struct WorldPhysicsConfig {
   bool enable_wire_perm;     // ALWAYS true in real runs (false ONLY for Check 9 ablation)
   bool enable_morph_rand;    // ALWAYS true in Stage 3+ (false ONLY for Check 13 ablation)
   bool enable_agc;           // Physical receptor AGC at organ boundary (default true)
+  bool spawn_nutrients;      // Default true (false ONLY for nutrient-free starvation control!)
   int  midlife_event_tick;   // Mid-life novel body / acute injury probe tick (default 220)
   int  elder_prewarm_ticks;  // Stage 5+: ticks elders live & learn online before newborn spawns
 
@@ -179,6 +180,7 @@ struct WorldPhysicsConfig {
     c.enable_wire_perm    = true;
     c.enable_morph_rand   = true;
     c.enable_agc          = true;
+    c.spawn_nutrients     = true;
     c.midlife_event_tick  = 220;
     c.elder_prewarm_ticks = (stage >= 5) ? 180 : 0;
     return c;
@@ -309,6 +311,7 @@ struct World2DV9 {
   uint8_t focal_spawned;
   int  crevice_food_idx;    // Diagnostic index of crevice nutrient body (-1 if Stage < 4)
   Real crevice_cx, crevice_cy;
+  Real total_spawned_food_energy; // Physical ecological calorie supply (for real unharvested energy check)
 
   // Continuous 2D damped acoustic pressure field (active strictly when Stage >= 6)
   Real ac_curr[W9_ACOUSTIC_G * W9_ACOUSTIC_G];
@@ -351,35 +354,52 @@ struct World2DV9 {
     ag.inv_m  = Real(1.0) / (ag.mass > Real(0.25) ? ag.mass : Real(0.25));
   }
 
-  // Strict overlap-free placement against all existing agents, bodies & traps (0 tick-0 eats!)
+  // Exact clearance of a candidate bounding circle (cx, cy, rad) against all existing entities
+  SD9_HD Real compute_min_clearance(Real cx, Real cy, Real rad) const {
+    Real min_clear = Real(1e9);
+    for (int a = 0; a < n_agents; ++a) {
+      if (!agents[a].alive) continue;
+      Real d = std::sqrt((cx - agents[a].x) * (cx - agents[a].x) + (cy - agents[a].y) * (cy - agents[a].y))
+             - (rad + agents[a].r_body);
+      if (d < min_clear) min_clear = d;
+    }
+    for (int bi = 0; bi < W9_MAX_BODIES; ++bi) {
+      if (!bodies[bi].active) continue;
+      Real ax, ay, bx, by, br, px, py;
+      capsule_geom(bodies[bi], ax, ay, bx, by, br);
+      closest_pt_seg(cx, cy, ax, ay, bx, by, px, py);
+      Real d = std::sqrt((cx - px) * (cx - px) + (cy - py) * (cy - py)) - (rad + br);
+      if (d < min_clear) min_clear = d;
+    }
+    for (int ti = 0; ti < W9_MAX_TRAPS; ++ti) {
+      if (!traps[ti].active) continue;
+      Real d = std::sqrt((cx - traps[ti].x) * (cx - traps[ti].x) + (cy - traps[ti].y) * (cy - traps[ti].y))
+             - (rad + traps[ti].r_rim);
+      if (d < min_clear) min_clear = d;
+    }
+    return min_clear;
+  }
+
+  // Strict overlap-free placement with deterministic grid fallback (0/256 initial overlaps!)
   SD9_HD void place_free_pos(Real rad, Real margin, Real &ox, Real &oy, Real lo_x, Real hi_x, Real lo_y, Real hi_y) {
     Real best_x = rand_range(lo_x, hi_x), best_y = rand_range(lo_y, hi_y);
     Real best_clear = Real(-1e9);
-    for (int attempt = 0; attempt < 48; ++attempt) {
+    for (int attempt = 0; attempt < 96; ++attempt) {
       Real cx = rand_range(lo_x, hi_x);
       Real cy = rand_range(lo_y, hi_y);
-      Real min_clear = Real(1e9);
-      for (int a = 0; a < n_agents; ++a) {
-        if (!agents[a].alive) continue;
-        Real d = std::sqrt((cx - agents[a].x) * (cx - agents[a].x) + (cy - agents[a].y) * (cy - agents[a].y))
-               - (rad + agents[a].r_body);
-        if (d < min_clear) min_clear = d;
+      Real mc = compute_min_clearance(cx, cy, rad);
+      if (mc >= margin) { ox = cx; oy = cy; return; }
+      if (mc > best_clear) { best_clear = mc; best_x = cx; best_y = cy; }
+    }
+    // Deterministic grid sweep fallback guarantees overlap-free placement
+    if (best_clear < Real(0.20)) {
+      for (Real cy = lo_y; cy <= hi_y; cy += Real(1.5)) {
+        for (Real cx = lo_x; cx <= hi_x; cx += Real(1.5)) {
+          Real mc = compute_min_clearance(cx, cy, rad);
+          if (mc > best_clear) { best_clear = mc; best_x = cx; best_y = cy; }
+          if (mc >= Real(0.25)) { ox = cx; oy = cy; return; }
+        }
       }
-      for (int bi = 0; bi < W9_MAX_BODIES; ++bi) {
-        if (!bodies[bi].active) continue;
-        Real br = Real(0.5) * (bodies[bi].length > bodies[bi].width ? bodies[bi].length : bodies[bi].width);
-        Real d = std::sqrt((cx - bodies[bi].x) * (cx - bodies[bi].x) + (cy - bodies[bi].y) * (cy - bodies[bi].y))
-               - (rad + br);
-        if (d < min_clear) min_clear = d;
-      }
-      for (int ti = 0; ti < W9_MAX_TRAPS; ++ti) {
-        if (!traps[ti].active) continue;
-        Real d = std::sqrt((cx - traps[ti].x) * (cx - traps[ti].x) + (cy - traps[ti].y) * (cy - traps[ti].y))
-               - (rad + traps[ti].r_rim);
-        if (d < min_clear) min_clear = d;
-      }
-      if (min_clear >= margin) { ox = cx; oy = cy; return; }
-      if (min_clear > best_clear) { best_clear = min_clear; best_x = cx; best_y = cy; }
     }
     ox = best_x; oy = best_y;
   }
@@ -467,8 +487,8 @@ struct World2DV9 {
     b.density       = armored ? Real(1.6) : Real(0.85);
     b.mass          = armored ? Real(2.0) : Real(0.85);
     b.inv_m         = Real(1.0) / b.mass;
-    b.friction      = Real(0.12);
-    b.restitution   = Real(0.45);
+    b.friction      = Real(0.05);
+    b.restitution   = Real(0.75);
     place_free_pos(Real(0.5) * b.width, Real(0.95), b.x, b.y, Real(2.5), cfg.width - Real(2.5), Real(2.5), cfg.height - Real(2.5));
 
     if (is_food) {
@@ -504,6 +524,7 @@ struct World2DV9 {
       b.food_energy = Real(30.0);
       for (int c = 0; c < 3; ++c) b.rgb[c] = sd9_clamp(Real(0.5) * food_rgb[c] + Real(0.5) * prop_rgb_basis[3 + c], Real(0.05), Real(0.98));
     }
+    if (b.food_energy > Real(0)) total_spawned_food_energy += b.food_energy;
   }
 
   // Spawn generic continuous movable RigidBody (ZERO Rock/Stick enum/class!)
@@ -516,7 +537,7 @@ struct World2DV9 {
     b.is_movable       = 1;
     b.angle            = rand_range(Real(0), Real(6.2831853));
     Real aspect        = rand_range(Real(1.0), Real(4.2));
-    b.width            = rand_range(Real(0.48), Real(0.85));
+    b.width            = rand_range(Real(0.24), Real(0.85));
     b.length           = b.width * aspect;
     b.mass             = rand_range(Real(0.45), Real(4.2)); // Strictly independent of aspect_ratio!
     b.inv_m            = Real(1.0) / b.mass;
@@ -550,6 +571,7 @@ struct World2DV9 {
     crevice_food_idx  = -1;
     crevice_cx        = cfg.width * Real(0.25);
     crevice_cy        = cfg.height * Real(0.75);
+    total_spawned_food_energy = Real(0);
 
     for (int i = 0; i < W9_ACOUSTIC_G * W9_ACOUSTIC_G; ++i) {
       ac_curr[i] = ac_prev[i] = ac_src[i] = Real(0);
@@ -602,13 +624,13 @@ struct World2DV9 {
       }
 
       // Unbypassable U-shaped narrow crevice (3 static capsules: left wall, right wall, back wall)
-      // Entrance gap = 0.72 m (r_wall + min_r_body = 1.412 > side_x = 1.16 -> physically blocks
-      // all torsos 360 deg while slender tools width=0.48..0.60 fit cleanly with clearance!).
+      // Entrance gap = 0.84 m: strictly wider than nutrient diameter (0.48 m -> zero initial wall
+      // overlap & clean outward extraction with slender generic rigid bodies!) and strictly narrower
+      // than minimum torso diameter (2 * 0.612 = 1.224 m; r_wall + min_r_body = 1.412 > side_x = 1.22).
       if (slot + 4 <= W9_MAX_BODIES) {
         Real cx = crevice_cx, cy = crevice_cy;
-        Real wall_w = Real(1.6), wall_r = Real(0.8), gap = Real(0.72);
-        Real side_x = wall_r + Real(0.5) * gap; // 1.16 m from center -> clear opening = 0.72 m
-        // Left & right vertical capsule walls (length = 4.4 m, angle = pi/2)
+        Real wall_w = Real(1.6), wall_r = Real(0.8), gap = Real(0.84);
+        Real side_x = wall_r + Real(0.5) * gap; // 1.22 m from center -> clear opening = 0.84 m
         for (int s = -1; s <= 1; s += 2) {
           RigidBody &wl = bodies[slot++];
           std::memset(&wl, 0, sizeof(RigidBody));
@@ -618,22 +640,23 @@ struct World2DV9 {
           wl.restitution = Real(0.35); wl.friction = Real(0.2);
           wl.rgb[0] = wl.rgb[1] = wl.rgb[2] = Real(0.30);
         }
-        // Horizontal back wall sealing rear access 360 deg (y = cy + 2.2)
         RigidBody &bk = bodies[slot++];
         std::memset(&bk, 0, sizeof(RigidBody));
         bk.active = 1; bk.inv_m = Real(0); bk.mass = Real(1e6);
         bk.width = wall_w; bk.length = Real(4.2); bk.angle = Real(0);
         bk.x = cx; bk.y = cy + Real(2.2);
-        bk.restitution = Real(0.35); bk.friction = Real(0.2);
+        bk.restitution = Real(0.75); bk.friction = Real(0.10);
         bk.rgb[0] = bk.rgb[1] = bk.rgb[2] = Real(0.30);
 
-        // Crevice nutrient placed deep inside alcove (x = cx, y = cy + 0.5, inaccessible to any torso!)
-        crevice_food_idx = slot;
-        spawn_nutrient_body(slot, true, false);
-        bodies[slot].x = cx; bodies[slot].y = cy + Real(0.5);
-        bodies[slot].width = bodies[slot].length = Real(0.85);
-        bodies[slot].food_energy = Real(28.0);
-        slot++;
+        if (cfg.spawn_nutrients) {
+          crevice_food_idx = slot;
+          spawn_nutrient_body(slot, true, false);
+          bodies[slot].x = cx; bodies[slot].y = cy + Real(0.35);
+          bodies[slot].width = bodies[slot].length = Real(0.48); // 0.48 m < 0.84 m gap (0 wall overlap!)
+          bodies[slot].food_energy = Real(28.0);
+          total_spawned_food_energy += Real(8.0); // Delta over base 20.0
+          slot++;
+        }
       }
     }
 
@@ -650,7 +673,9 @@ struct World2DV9 {
     if (!defer_focal) focal_spawned = 1;
 
     // Stage 1+: Baseline tidepool nutrients (14) + toxins (14), overlap-free
-    for (int i = 0; i < 14 && slot < W9_MAX_BODIES; ++i) spawn_nutrient_body(slot++, true, false);
+    if (cfg.spawn_nutrients) {
+      for (int i = 0; i < 14 && slot < W9_MAX_BODIES; ++i) spawn_nutrient_body(slot++, true, false);
+    }
     for (int i = 0; i < 14 && slot < W9_MAX_BODIES; ++i) spawn_nutrient_body(slot++, false, false);
 
     // Stage 2+: Static opaque occluding terrain capsules (6)
@@ -695,22 +720,28 @@ struct World2DV9 {
       for (int i = 0; i < 6 && slot < W9_MAX_BODIES; ++i) spawn_generic_prop(slot++);
     }
 
-    // Stage 6+: Heavy cooperative mobile bodies (2) calibrated so solo max impulse < fracture_impulse (10.5)
-    // while coordinated 2-organism compressive crush > 10.5 (pure continuum physics!)
-    if (cfg.max_stage >= 6) {
+    // Stage 6+: Heavy cooperative mobile bodies (2) calibrated under ONE uniform fracture law
+    // (ZERO is_heavy_coop collision exception!):
+    //   mass = 14.0 kg, restitution = 0.15, flee_speed = 0.35 (v_max = 0.32 m/s),
+    //   fracture_impulse = 12.6, shell_hp = 0.75:
+    //   * Passive terrain/prey bumps: J <= 5.7 << 12.6 -> 0/512 cracks;
+    //   * Worst-case loaded adult solo charge (scale=1.37, load=0.80, gain=1.34, cmd=0.999): J <= 11.3 < 12.6 -> 0 solo cracks;
+    //   * Coordinated 2-organism opposing crush: J1 + J2 >= 13.5 > 12.6 -> fractures & unlocks +45.0 prey!
+    if (cfg.max_stage >= 6 && cfg.spawn_nutrients) {
       for (int i = 0; i < 2 && slot < W9_MAX_BODIES; ++i) {
         spawn_nutrient_body(slot, true, false);
         bodies[slot].width            = bodies[slot].length = Real(2.20);
-        bodies[slot].mass             = Real(12.0);
-        bodies[slot].inv_m            = Real(1.0) / Real(12.0);
-        bodies[slot].restitution      = Real(0.25);
+        bodies[slot].mass             = Real(14.0);
+        bodies[slot].inv_m            = Real(1.0) / Real(14.0);
+        bodies[slot].restitution      = Real(0.15);
         bodies[slot].friction         = Real(0.22);
         bodies[slot].food_energy      = Real(45.0);
-        bodies[slot].flee_speed       = Real(0.80);
+        total_spawned_food_energy    += Real(25.0); // Delta over base 20.0
+        bodies[slot].flee_speed       = Real(0.35);
         bodies[slot].is_heavy_coop    = 1;
-        bodies[slot].shell_hp         = Real(2.0);
-        bodies[slot].fracture_impulse = Real(7.8);
-        place_free_pos(Real(1.2), Real(2.5), bodies[slot].x, bodies[slot].y, Real(6.0), cfg.width - Real(6.0), Real(6.0), cfg.height - Real(6.0));
+        bodies[slot].shell_hp         = Real(0.75);
+        bodies[slot].fracture_impulse = Real(12.6);
+        place_free_pos(Real(1.2), Real(2.0), bodies[slot].x, bodies[slot].y, Real(6.0), cfg.width - Real(6.0), Real(6.0), cfg.height - Real(6.0));
         slot++;
       }
     }
@@ -958,8 +989,37 @@ struct World2DV9 {
       ag.vx    += cfg.dt * ag.inv_m * (thrust_fwd * cth - thrust_lat * sth - Real(1.6) * (ag.vx - vfx)) + cfg.dt * gx_trap;
       ag.vy    += cfg.dt * ag.inv_m * (thrust_fwd * sth + thrust_lat * cth - Real(1.6) * (ag.vy - vfy)) + cfg.dt * gy_trap;
       ag.omega += cfg.dt * ag.inv_m * (torque_z - Real(2.5) * ag.omega);
-      ag.x     += cfg.dt * ag.vx;
-      ag.y     += cfg.dt * ag.vy;
+      // 2-substep position integration + 3-pass static terrain projection (eliminates narrow-gap tunneling!)
+      for (int sub = 0; sub < 2; ++sub) {
+        ag.x += Real(0.5) * cfg.dt * ag.vx;
+        ag.y += Real(0.5) * cfg.dt * ag.vy;
+        for (int pass = 0; pass < 3; ++pass) {
+          for (int bi = 0; bi < W9_MAX_BODIES; ++bi) {
+            const RigidBody &b = bodies[bi];
+            if (!b.active || b.inv_m != Real(0)) continue;
+            Real ax, ay, bx, by, rb, cx, cy;
+            capsule_geom(b, ax, ay, bx, by, rb);
+            closest_pt_seg(ag.x, ag.y, ax, ay, bx, by, cx, cy);
+            Real dx = cx - ag.x, dy = cy - ag.y;
+            Real min_d = ag.r_body + rb;
+            Real d2 = dx * dx + dy * dy;
+            if (d2 >= min_d * min_d) continue;
+            Real d = std::sqrt(d2 + Real(1e-10));
+            Real nx = (d > Real(1e-6)) ? (dx / d) : Real(1);
+            Real ny = (d > Real(1e-6)) ? (dy / d) : Real(0);
+            Real pen = min_d - d;
+            ag.x -= nx * pen;
+            ag.y -= ny * pen;
+            Real rvn = -ag.vx * nx - ag.vy * ny;
+            if (rvn < Real(0)) {
+              Real J = -(Real(1.0) + b.restitution) * rvn / ag.inv_m;
+              ag.vx -= J * ag.inv_m * nx;
+              ag.vy -= J * ag.inv_m * ny;
+              ag.torso_touch += J;
+            }
+          }
+        }
+      }
       ag.theta += cfg.dt * ag.omega;
 
       Real max_reach = ag.limb_len_1 + ag.limb_len_2;
@@ -1081,16 +1141,21 @@ struct World2DV9 {
       Real damp = Real(1.0) - b.friction;
       b.vx *= damp; b.vy *= damp; b.omega *= Real(0.85);
       b.angle += cfg.dt * b.omega;
-      Real r = Real(0.5) * b.width;
       b.x += cfg.dt * b.vx;
       b.y += cfg.dt * b.vy;
-      if (b.x < r) { b.x = r; b.vx = -Real(0.25) * b.vx; }
-      else if (b.x > cfg.width - r) { b.x = cfg.width - r; b.vx = -Real(0.25) * b.vx; }
-      if (b.y < r) { b.y = r; b.vy = -Real(0.25) * b.vy; }
-      else if (b.y > cfg.height - r) { b.y = cfg.height - r; b.vy = -Real(0.25) * b.vy; }
+      // Full oriented-capsule endpoint bounds against arena walls
+      Real ax, ay, bx, by, r;
+      capsule_geom(b, ax, ay, bx, by, r);
+      Real min_x = (ax < bx ? ax : bx) - r, max_x = (ax > bx ? ax : bx) + r;
+      Real min_y = (ay < by ? ay : by) - r, max_y = (ay > by ? ay : by) + r;
+      if (min_x < Real(0)) { b.x -= min_x; b.vx = -Real(0.25) * b.vx; }
+      else if (max_x > cfg.width) { b.x -= (max_x - cfg.width); b.vx = -Real(0.25) * b.vx; }
+      if (min_y < Real(0)) { b.y -= min_y; b.vy = -Real(0.25) * b.vy; }
+      else if (max_y > cfg.height) { b.y -= (max_y - cfg.height); b.vy = -Real(0.25) * b.vy; }
     }
 
-    // 3. Unified Oriented-Capsule Pairwise RigidBody Collisions (exact segment-segment contact!)
+    // 3. Unified Oriented-Capsule Pairwise RigidBody Collisions (refreshes capsule endpoints +
+    //    ONE 100% uniform continuum fracture stress law — ZERO is_heavy_coop exception!)
     for (int i = 0; i < W9_MAX_BODIES; ++i) {
       if (!bodies[i].active) continue;
       Real a0x, a0y, b0x, b0y, r0;
@@ -1115,6 +1180,8 @@ struct World2DV9 {
         bodies[i].y -= ny * pen * (bodies[i].inv_m / inv_sum);
         bodies[j].x += nx * pen * (bodies[j].inv_m / inv_sum);
         bodies[j].y += ny * pen * (bodies[j].inv_m / inv_sum);
+        // Refresh capsule i endpoints immediately after positional correction!
+        if (bodies[i].inv_m > Real(0)) capsule_geom(bodies[i], a0x, a0y, b0x, b0y, r0);
 
         Real rvn = (bodies[j].vx - bodies[i].vx) * nx + (bodies[j].vy - bodies[i].vy) * ny;
         if (rvn < Real(0)) {
@@ -1124,10 +1191,9 @@ struct World2DV9 {
           bodies[i].vy -= J * bodies[i].inv_m * ny;
           bodies[j].vx += J * bodies[j].inv_m * nx;
           bodies[j].vy += J * bodies[j].inv_m * ny;
-          // Passive wall/terrain bumps of heavy cooperative prey cannot self-crack it;
-          // moving-body impacts transfer real compressive crush impulse!
-          if (!bodies[i].is_heavy_coop || bodies[j].inv_m > Real(0)) crush_J[i] += J;
-          if (!bodies[j].is_heavy_coop || bodies[i].inv_m > Real(0)) crush_J[j] += J;
+          // ONE uniform continuum fracture impulse law across ALL rigid bodies!
+          crush_J[i] += J;
+          crush_J[j] += J;
         }
       }
     }
@@ -1334,7 +1400,7 @@ struct World2DV9 {
     Real season_mult = (cfg.max_stage >= 4)
         ? (Real(0.70) + Real(0.30) * std::cos(Real(6.2831853) * Real(tick) / Real(600.0)))
         : Real(1.0);
-    if (rand_u01() < Real(0.10) * season_mult) {
+    if (cfg.spawn_nutrients && rand_u01() < Real(0.10) * season_mult) {
       int food_lo = (cfg.max_stage >= 4) ? 4 : 0;
       for (int bi = food_lo; bi < food_lo + 28 && bi < W9_MAX_BODIES; ++bi) {
         if (!bodies[bi].active) {

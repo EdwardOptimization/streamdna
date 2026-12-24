@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """StreamDNA v9.0 — Blind FP64 Multi-Seed Certification Harness (Zero GPU Evolution).
 
-Certifies frozen v9 checkpoints (or smoke-tests a ~1 KB genome) across Stages 1..6
-with n >= 16 blind worlds/stage, unfiltered ddof=1 statistics, sha256 verification,
-strictly 0 runtime malloc, and exact terminal-tick physical energy conservation.
+Certifies frozen v9 checkpoints (or smoke-tests a ~1 KB genome) across Stages 1..6:
+  * Strict upfront dimension guards (`40 <= n_max <= max_n`, `n_max % 16 == 0`,
+    `0 <= n_init_hid <= n_max - 40`, `1 <= hc, hl <= max_h`)
+  * n >= 16 blind worlds/stage, unfiltered ddof=1 statistics, sha256 verification
+  * Strictly 0 runtime malloc & exact terminal-tick physical energy conservation
+  * Matched ATP-charged stone / spinning / constant-thrust distributions on identical world seeds
+  * Matched 3-arm Stage-5 social controls (experienced-elder vs naive-peer vs absent-peer)
+    sharing bit-identical prewarm world history & focal initialization, reporting natural elder mortality
 """
 from __future__ import annotations
 
@@ -18,6 +23,23 @@ import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 BRIDGE_CPP = ROOT / "demos/24_streamdna_v9_phylogeny/v9_bridge.cpp"
+W9_N_BND = 40
+SD9_TILE = 16
+
+
+def sd9_mix64(x: int) -> int:
+    x &= 0xFFFFFFFFFFFFFFFF
+    x ^= x >> 30
+    x = (x * 0xBF58476D1CE4E5B9) & 0xFFFFFFFFFFFFFFFF
+    x ^= x >> 27
+    x = (x * 0x94D049BB133111EB) & 0xFFFFFFFFFFFFFFFF
+    x ^= x >> 31
+    return x & 0xFFFFFFFFFFFFFFFF
+
+
+def sd9_world_seed(base_seed: int, world_idx: int) -> int:
+    s = sd9_mix64((base_seed ^ ((world_idx + 1) * 0x9E3779B97F4A7C15)) & 0xFFFFFFFFFFFFFFFF)
+    return s if s != 0 else 1
 
 
 class V9EpisodeOut(ctypes.Structure):
@@ -40,6 +62,9 @@ class V9EpisodeOut(ctypes.Structure):
         ("total_damage", ctypes.c_double),
         ("max_energy_err", ctypes.c_double),
         ("acoustic_peak", ctypes.c_double),
+        ("spawned_food_energy", ctypes.c_double),
+        ("elders_alive_at_birth", ctypes.c_int),
+        ("elders_alive_at_end", ctypes.c_int),
         ("runtime_allocs", ctypes.c_uint64),
     ]
 
@@ -56,12 +81,62 @@ def compile_bridge(tmp_dir: pathlib.Path) -> ctypes.CDLL:
     lib.v9_dna_floats.restype = ctypes.c_int
     lib.v9_dna_bytes.argtypes = [ctypes.c_int, ctypes.c_int]
     lib.v9_dna_bytes.restype = ctypes.c_int
-    lib.v9_run_life.argtypes = [
+    lib.v9_cpu_max_h.restype = ctypes.c_int
+    lib.v9_cpu_max_n.restype = ctypes.c_int
+    lib.v9_run_life_ex.argtypes = [
         fp, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
         ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        ctypes.c_int, ctypes.c_int, ctypes.c_int,
         ctypes.c_uint64, ctypes.c_int, ctypes.POINTER(V9EpisodeOut),
     ]
+    lib.v9_run_life_ex.restype = ctypes.c_int
+    lib.v9_run_baseline.argtypes = [
+        ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        ctypes.c_uint64, ctypes.POINTER(V9EpisodeOut),
+    ]
     return lib
+
+
+def validate_dims(hc: int, hl: int, n_max: int, n_init_hid: int, max_h: int, max_n: int) -> None:
+    if not (1 <= hc <= max_h and 1 <= hl <= max_h):
+        raise ValueError(f"Invalid DNA width (hc={hc}, hl={hl}); must be in [1, {max_h}]")
+    if not (W9_N_BND <= n_max <= max_n and n_max % SD9_TILE == 0):
+        raise ValueError(f"Invalid n_max={n_max}; must be in [{W9_N_BND}, {max_n}] and multiple of {SD9_TILE}")
+    if not (0 <= n_init_hid <= n_max - W9_N_BND):
+        raise ValueError(f"Invalid n_init_hid={n_init_hid}; must be in [0, {n_max - W9_N_BND}]")
+
+
+def _summarize(outs: list[V9EpisodeOut]) -> dict:
+    ddof = 1 if len(outs) > 1 else 0
+    fits = [o.fitness for o in outs]
+    nets = [o.cum_net_energy for o in outs]
+    ticks = [o.ticks_alive for o in outs]
+    foods = [o.food_eaten for o in outs]
+    toxs = [o.toxin_eaten for o in outs]
+    repros = [o.repro_count for o in outs]
+    awakes = [o.n_awake_final for o in outs]
+    spawned = [o.spawned_food_energy for o in outs]
+    unharv = [o.spawned_food_energy - max(0.0, o.total_ingested) for o in outs]
+    ebirth = [o.elders_alive_at_birth for o in outs]
+    eend = [o.elders_alive_at_end for o in outs]
+    return {
+        "fit_mean": float(np.mean(fits)),
+        "fit_std": float(np.std(fits, ddof=ddof)),
+        "netE_mean": float(np.mean(nets)),
+        "netE_std": float(np.std(nets, ddof=ddof)),
+        "ticks_mean": float(np.mean(ticks)),
+        "ticks_std": float(np.std(ticks, ddof=ddof)),
+        "food_mean": float(np.mean(foods)),
+        "tox_mean": float(np.mean(toxs)),
+        "repro_mean": float(np.mean(repros)),
+        "awake_mean": float(np.mean(awakes)),
+        "spawned_food_energy_mean": float(np.mean(spawned)),
+        "unharvested_energy_mean": float(np.mean(unharv)),
+        "elders_alive_at_birth_mean": float(np.mean(ebirth)),
+        "elders_alive_at_end_mean": float(np.mean(eend)),
+        "max_energy_err": float(max(o.max_energy_err for o in outs)),
+        "allocs": int(sum(o.runtime_allocs for o in outs)),
+    }
 
 
 def main() -> None:
@@ -77,7 +152,10 @@ def main() -> None:
 
     with tempfile.TemporaryDirectory() as td:
         lib = compile_bridge(pathlib.Path(td))
+        max_h = lib.v9_cpu_max_h()
+        max_n = lib.v9_cpu_max_n()
         fp = ctypes.POINTER(ctypes.c_float)
+
         if args.ckpt:
             p = pathlib.Path(args.ckpt)
             meta = json.loads(p.with_suffix(".meta.json").read_text(encoding="utf-8"))
@@ -85,45 +163,93 @@ def main() -> None:
             if sha != meta.get("sha256"):
                 raise RuntimeError(f"Checkpoint SHA256 mismatch: {sha} != {meta.get('sha256')}")
             hc, hl = int(meta["hc"]), int(meta["hl"])
+            validate_dims(hc, hl, args.n_max, args.n_init_hid, max_h, max_n)
             dna = np.fromfile(p, dtype=np.float32)
             if dna.size != lib.v9_dna_floats(hc, hl):
                 raise RuntimeError(f"DNA length mismatch: {dna.size} != {lib.v9_dna_floats(hc, hl)}")
+            if not np.all(np.isfinite(dna)):
+                raise RuntimeError(f"Non-finite values in checkpoint {p}")
             label = p.name
         else:
             hc, hl = 10, 10
+            validate_dims(hc, hl, args.n_max, args.n_init_hid, max_h, max_n)
             dna = (np.random.default_rng(9001).standard_normal(lib.v9_dna_floats(hc, hl)) * 0.25).astype(np.float32)
             label = "random_smoke_1040b"
 
         print(f"=== StreamDNA v9.0 Blind FP64 Certification ({label}, H={hc}x{hl}={dna.nbytes} B, n={args.worlds}/stage) ===")
-        report = {"label": label, "hc": hc, "hl": hl, "dna_bytes": int(dna.nbytes), "worlds": args.worlds, "stages": {}}
+        report: dict = {
+            "label": label,
+            "hc": hc,
+            "hl": hl,
+            "dna_bytes": int(dna.nbytes),
+            "n_max": args.n_max,
+            "n_init_hid": args.n_init_hid,
+            "worlds": args.worlds,
+            "stages": {},
+            "matched_baselines": {},
+            "stage5_social_controls": {},
+        }
+
         for stage in range(1, 7):
             na = 3 if stage >= 5 else 1
-            fits, nets, ticks, foods, toxs, repros, awakes = [], [], [], [], [], [], []
-            max_err, tot_allocs = 0.0, 0
+            stage_base = args.base_seed + stage * 997
+            outs = []
             for w_idx in range(args.worlds):
                 o = V9EpisodeOut()
-                lib.v9_run_life(
+                rc = lib.v9_run_life_ex(
                     dna.ctypes.data_as(fp), hc, hl, args.n_max, args.n_init_hid,
-                    stage, args.max_ticks, na, 1, args.base_seed + stage * 997, w_idx, ctypes.byref(o),
+                    stage, args.max_ticks, na, 1, 1, -1, 0,
+                    stage_base, w_idx, ctypes.byref(o),
                 )
-                fits.append(o.fitness); nets.append(o.cum_net_energy); ticks.append(o.ticks_alive)
-                foods.append(o.food_eaten); toxs.append(o.toxin_eaten); repros.append(o.repro_count); awakes.append(o.n_awake_final)
-                max_err = max(max_err, o.max_energy_err)
-                tot_allocs += int(o.runtime_allocs)
-            ddof = 1 if args.worlds > 1 else 0
-            row = {
-                "fit_mean": float(np.mean(fits)), "fit_std": float(np.std(fits, ddof=ddof)),
-                "netE_mean": float(np.mean(nets)), "netE_std": float(np.std(nets, ddof=ddof)),
-                "ticks_mean": float(np.mean(ticks)), "food_mean": float(np.mean(foods)),
-                "tox_mean": float(np.mean(toxs)), "repro_mean": float(np.mean(repros)),
-                "awake_mean": float(np.mean(awakes)), "max_energy_err": max_err, "allocs": tot_allocs,
-            }
+                if rc != 0:
+                    raise RuntimeError(f"v9_run_life_ex failed at stage={stage}, w={w_idx} with rc={rc}")
+                outs.append(o)
+            row = _summarize(outs)
             report["stages"][f"stage_{stage}"] = row
+
+            # Matched physical stone / spinning / constant-thrust controls on identical world seeds
+            base_rows = {}
+            for bname, bmode in [("passive_stone", 5), ("spinning", 6), ("constant_thrust", 7)]:
+                bouts = []
+                for w_idx in range(args.worlds):
+                    bo = V9EpisodeOut()
+                    wseed = sd9_world_seed(stage_base, w_idx)
+                    lib.v9_run_baseline(bmode, stage, args.max_ticks, 1, 1, 1, wseed, ctypes.byref(bo))
+                    bouts.append(bo)
+                base_rows[bname] = _summarize(bouts)
+            report["matched_baselines"][f"stage_{stage}"] = base_rows
+            st = base_rows["passive_stone"]
             print(
                 f"  Stage {stage}: fit={row['fit_mean']:+6.2f}±{row['fit_std']:.2f} netE={row['netE_mean']:+6.2f} "
                 f"ticks={row['ticks_mean']:5.1f} food={row['food_mean']:.2f} tox={row['tox_mean']:.2f} "
-                f"repro={row['repro_mean']:.2f} awake={row['awake_mean']:.1f} E_err={max_err:.2e} allocs={tot_allocs}"
+                f"repro={row['repro_mean']:.2f} awake={row['awake_mean']:.1f} E_err={row['max_energy_err']:.2e} "
+                f"allocs={row['allocs']} | stone={st['fit_mean']:+6.2f}±{st['fit_std']:.2f} ({st['ticks_mean']:.0f}t)"
             )
+
+        # Matched 3-arm Stage-5 social controls (bit-identical prewarm history & focal spawn!)
+        print("  --- Stage-5 Matched 3-Arm Social Controls (Natural Elder Mortality Reported) ---")
+        s5_base = args.base_seed + 5 * 997
+        for arm_name, arm_id in [("experienced_elder", 0), ("naive_peer", 1), ("absent_peer", 2)]:
+            aouts = []
+            for w_idx in range(args.worlds):
+                ao = V9EpisodeOut()
+                rc = lib.v9_run_life_ex(
+                    dna.ctypes.data_as(fp), hc, hl, args.n_max, args.n_init_hid,
+                    5, args.max_ticks, 3, 1, 1, -1, arm_id,
+                    s5_base, w_idx, ctypes.byref(ao),
+                )
+                if rc != 0:
+                    raise RuntimeError(f"Stage-5 social arm {arm_name} failed rc={rc}")
+                aouts.append(ao)
+            arow = _summarize(aouts)
+            report["stage5_social_controls"][arm_name] = arow
+            print(
+                f"    {arm_name:18s}: fit={arow['fit_mean']:+6.2f}±{arow['fit_std']:.2f} "
+                f"netE={arow['netE_mean']:+6.2f} ticks={arow['ticks_mean']:5.1f} "
+                f"elders_birth={arow['elders_alive_at_birth_mean']:.2f}/2 "
+                f"elders_end={arow['elders_alive_at_end_mean']:.2f}/2"
+            )
+
         if args.out_json:
             pathlib.Path(args.out_json).write_text(json.dumps(report, indent=2), encoding="utf-8")
 

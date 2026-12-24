@@ -85,12 +85,16 @@ struct GpuLifeResult {
   float fitness;
   float cum_net_energy;
   float energy_final;
+  float total_brain_atp;
+  float total_ingested;
+  float spawned_food_energy;
   int   ticks_alive;
   int   repro_count;
   int   food_eaten;
   int   toxin_eaten;
   int   awake_final;
   int   mitosis_total;
+  int   apoptosis_total;
 };
 
 struct GpuAgentNodeState {
@@ -149,6 +153,7 @@ __global__ void eval_v9_phylogeny_kernel(
   __shared__ int        s_best_p;
   __shared__ int        s_dorm_k;
   __shared__ int        s_mitosis_tot;
+  __shared__ int        s_apoptosis_tot;
   __shared__ int        s_prewarm_ticks;
   __shared__ uint64_t   s_brain_tick;
 
@@ -158,6 +163,7 @@ __global__ void eval_v9_phylogeny_kernel(
     s_dna.H_c = hc;
     s_dna.H_l = hl;
     s_mitosis_tot = 0;
+    s_apoptosis_tot = 0;
   }
   const int n_cw1 = hc * SD9_C_IN;
   const int n_cw2 = SD9_C_OUT * hc;
@@ -427,6 +433,7 @@ __global__ void eval_v9_phylogeny_kernel(
               d_S2_T[syn_base + size_t(m) * n_max + i] = 0.0f;
             }
             s_n_hid--;
+            if (a == 0) s_apoptosis_tot++;
             dirty = true;
           }
         }
@@ -467,17 +474,21 @@ __global__ void eval_v9_phylogeny_kernel(
   if (tid == 0) {
     const OrganismBody &ag = s_world.agents[0];
     GpuLifeResult r{};
-    r.cum_net_energy = ag.cum_net_energy;
-    r.energy_final   = ag.energy;
-    r.ticks_alive    = ag.ticks_alive;
-    r.repro_count    = ag.repro_count;
-    r.food_eaten     = ag.food_eaten;
-    r.toxin_eaten    = ag.toxin_eaten;
-    r.awake_final    = (na > 1) ? d_nodes[size_t(life_id) * na].n_awake : s_n_awake;
-    r.mitosis_total  = s_mitosis_tot;
-    float fit        = sd9_physical_fitness(ag);
-    r.fitness        = isfinite(fit) ? fit : -1e6f;
-    out_res[life_id] = r;
+    r.cum_net_energy      = ag.cum_net_energy;
+    r.energy_final        = ag.energy;
+    r.total_brain_atp     = ag.total_brain_atp;
+    r.total_ingested      = ag.total_ingested;
+    r.spawned_food_energy = s_world.total_spawned_food_energy;
+    r.ticks_alive         = ag.ticks_alive;
+    r.repro_count         = ag.repro_count;
+    r.food_eaten          = ag.food_eaten;
+    r.toxin_eaten         = ag.toxin_eaten;
+    r.awake_final         = (na > 1) ? d_nodes[size_t(life_id) * na].n_awake : s_n_awake;
+    r.mitosis_total       = s_mitosis_tot;
+    r.apoptosis_total     = s_apoptosis_tot;
+    float fit             = sd9_physical_fitness(ag);
+    r.fitness             = isfinite(fit) ? fit : -1e6f;
+    out_res[life_id]      = r;
   }
 }
 
@@ -494,9 +505,10 @@ struct GpuV9Workspace {
 extern "C" {
 
 int v9_gpu_max_h() { return GPU_MAX_H_SMEM; }
+int v9_gpu_max_n() { return GPU_MAX_N_NODES; }
 
 GpuV9Workspace *v9_gpu_create(int pop, int worlds, int dna_floats, int n_max, int num_agents) {
-  if (pop <= 0 || worlds <= 0 || dna_floats <= 0 || n_max <= 0 || n_max > GPU_MAX_N_NODES ||
+  if (pop <= 0 || worlds <= 0 || dna_floats <= 0 || n_max < W9_N_BND || n_max > GPU_MAX_N_NODES ||
       (n_max % SD9_TILE) != 0 || num_agents < 1 || num_agents > GPU_MAX_AGENTS_K) {
     return nullptr;
   }
@@ -545,7 +557,8 @@ int v9_gpu_eval_generation(
   if (pop <= 0 || worlds <= 0 || pop > ws->cap_pop || worlds > ws->cap_worlds) return -2;
   if (hc <= 0 || hl <= 0 || hc > GPU_MAX_H_SMEM || hl > GPU_MAX_H_SMEM) return -3;
   if (dna_floats != StreamDNAv9::float_count(hc, hl) || dna_floats > ws->cap_dna_floats) return -4;
-  if (n_max <= 0 || n_max > ws->cap_n_max || (n_max % SD9_TILE) != 0) return -5;
+  if (n_max < W9_N_BND || n_max > ws->cap_n_max || (n_max % SD9_TILE) != 0) return -5;
+  if (n_init_hid < 0 || n_init_hid > n_max - W9_N_BND) return -5;
   if (num_agents < 1 || num_agents > ws->cap_agents || stage < 1 || stage > 6 || max_ticks <= 0) return -6;
 
   size_t total_lives = size_t(pop) * size_t(worlds);
