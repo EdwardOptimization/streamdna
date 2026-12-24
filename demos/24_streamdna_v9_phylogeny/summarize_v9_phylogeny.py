@@ -259,6 +259,7 @@ def main() -> None:
     dcols = ["#2ca02c" if d >= 0 else "#d62728" for d in dup_deltas]
     ax.bar(dx, dup_deltas, color=dcols, alpha=0.88, width=0.55)
     ax.axhline(0.0, color="black", lw=0.9)
+    ax.set_ylim(0.0, max(dup_deltas) * 1.18)
     for i, v in enumerate(dup_deltas):
         ax.text(i, v + (0.08 if v >= 0 else -0.18), f"{v:+.2f}", ha="center", va="bottom" if v >= 0 else "top", fontsize=9, fontweight="bold")
     ax.set_xticks(dx); ax.set_xticklabels(dup_labels, fontsize=8.5)
