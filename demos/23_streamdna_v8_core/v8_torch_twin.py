@@ -232,7 +232,7 @@ class TorchBrainV8:
             u_next = ((1.0 - leak) * self.u[l] + drv + eps_n).clamp(-5.0, 5.0)
 
             u_blk = u_next.view(B_sz, NB, self.blk); u_pos = F.relu(u_blk)
-            S_b = torch.sqrt((u_pos * u_pos).mean(dim=-1) + (1e-8 if soft_gate else 0.0))
+            S_b = torch.sqrt((u_pos * u_pos).mean(dim=-1) + (1e-5 if soft_gate else 0.0))
             if not soft_gate:
                 S_b = torch.where((u_pos > 0.0).any(dim=-1), S_b, torch.zeros_like(S_b))
             S_max = S_b.max(dim=-1, keepdim=True).values
@@ -241,7 +241,7 @@ class TorchBrainV8:
 
             h_raw = g_b.unsqueeze(-1) * u_pos
             blk_h2 = (h_raw * h_raw).sum(dim=-1, keepdim=True)
-            inv_n = (1.0 / (0.25 + torch.sqrt(blk_h2 + 1e-8))) if soft_gate else \
+            inv_n = (1.0 / (0.25 + torch.sqrt(blk_h2 + 1e-5))) if soft_gate else \
                 torch.where(blk_h2 > 0.0, 1.0 / (0.25 + torch.sqrt(blk_h2 + 1e-8)), torch.zeros_like(blk_h2))
             h_new = (h_raw * inv_n).reshape(B_sz, D)
 
@@ -253,7 +253,7 @@ class TorchBrainV8:
             act_b = blk_h2.squeeze(-1) > 0.0
             self.act[l] = act_b
             if soft_gate:
-                soft_act = torch.sigmoid(8.0 * g_b_raw)
+                soft_act = torch.sigmoid(2.5 * g_b_raw)
                 self.act_blk_sum = self.act_blk_sum + (act_b.to(self.dtype).detach() + (soft_act - soft_act.detach())).sum(dim=-1)
             else:
                 self.act_blk_sum = self.act_blk_sum + act_b.to(self.dtype).sum(dim=-1)
@@ -326,9 +326,9 @@ class TorchBrainV8:
         if self.pure_2cell:
             self.g_motor = sd8_relu_tanh(top_lgate_sum / float(self.dims[-1]), soft_gate=soft_gate)
         else:
-            x0h_rms = torch.sqrt((self.x_hat[0] ** 2).mean(dim=-1) + 1e-8)
-            top_rms = torch.sqrt(top_norm2 / float(self.dims[-1]) + 1e-8)
-            top_rdelt = torch.sqrt(top_delta2 / (top_norm2 + 1e-6) + (1e-8 if soft_gate else 0.0))
+            x0h_rms = torch.sqrt((self.x_hat[0] ** 2).mean(dim=-1) + (1e-5 if soft_gate else 1e-8))
+            top_rms = torch.sqrt(top_norm2 / float(self.dims[-1]) + (1e-5 if soft_gate else 1e-8))
+            top_rdelt = torch.sqrt(top_delta2 / (top_norm2 + 1e-6) + (1e-5 if soft_gate else 0.0))
             self.g_motor = eval_gate_batch(d, self.last_r0, x0h_rms, top_rms, top_rdelt, self.v_hat, soft_gate=soft_gate)
         return self.g_motor.unsqueeze(-1) * self.x_hat[0]
 

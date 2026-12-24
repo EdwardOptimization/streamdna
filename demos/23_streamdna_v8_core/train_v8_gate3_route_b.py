@@ -75,7 +75,7 @@ def motor_act_batch(brain: TorchBrainV8, d: dict, x16: torch.Tensor, soft_gate: 
 
 
 @torch.no_grad()
-def eval_train_band(raw_np: np.ndarray, hidden_w: int, device: torch.device,
+def eval_train_band(raw_np: np.ndarray, hidden_w: int, blk_sz: int, device: torch.device,
                     seed: int, pure_2cell: bool) -> dict[int, float]:
     """Training-band diagnostic ONLY (D in {3, 8, 15}); D=24, 36 stay strictly sealed!"""
     d = decode_v8_dna(torch.from_numpy(raw_np.copy()).to(device))
@@ -83,7 +83,7 @@ def eval_train_band(raw_np: np.ndarray, hidden_w: int, device: torch.device,
     B = 16
     for D in (3, 8, 15):
         torch.manual_seed(seed * 999 + D)
-        brain = TorchBrainV8(B, [20, hidden_w, hidden_w], 8, device, torch.float32,
+        brain = TorchBrainV8(B, [20, hidden_w, hidden_w], blk_sz, device, torch.float32,
                              seed=seed * 77 + D, pure_2cell=pure_2cell)
         cues = make_ortho16_batch(B, 8, device)
         rtab = make_reward_table(B, 4, device)
@@ -136,7 +136,7 @@ def save_checkpoint_with_meta(path: Path, raw_np: np.ndarray, pure_2cell: bool,
     path.with_suffix(".meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
 
-def train_seed(seed: int, steps: int, batch: int, lr: float, hidden_w: int,
+def train_seed(seed: int, steps: int, batch: int, lr: float, hidden_w: int, blk_sz: int,
                atp_w: float, pure_2cell: bool, device: torch.device) -> Path:
     torch.manual_seed(seed)
     np.random.seed(seed)
@@ -146,8 +146,8 @@ def train_seed(seed: int, steps: int, batch: int, lr: float, hidden_w: int,
     init_raw[1000:] = 0.0
     c_w1 = init_raw[0:320].view(32, 10)
     c_w2 = init_raw[320:576].view(8, 32)
-    c_w1[0, 1] = 1.5; c_w2[1, 0] = 1.5     # bu -> open initial pass-through
-    c_w1[1, 9] = 2.0; c_w2[3, 1] = -2.5    # flr_th ~ 0 so step-0 neurons are alive
+    c_w1[0, 1] = 1.0; c_w2[1, 0] = 1.0     # bu -> unsaturated initial pass-through
+    c_w1[1, 9] = 1.5; c_w2[3, 1] = -0.3    # neutral flr_th (live gradient!)
     c_w2[7, 1] = 0.5                       # neutral open local gate (Pure 2-Cell arm)
     g_w1 = init_raw[888:984].view(16, 6)
     g_w2 = init_raw[984:1000].view(1, 16)
@@ -175,10 +175,10 @@ def train_seed(seed: int, steps: int, batch: int, lr: float, hidden_w: int,
 
     print(f"\n================ StreamDNA v8.0 ({tag}) Gate-3 Route-B Full-Info Warm-Start (4,096 B) SEED {seed} (steps={steps}, B={batch}) ================", flush=True)
     for st in range(steps):
-        if st < steps // 4:
-            d_lo, d_hi = 3, 8
+        if st < steps // 5:
+            d_lo, d_hi = 2, 5
         elif st < steps // 2:
-            d_lo, d_hi = 5, 14
+            d_lo, d_hi = 4, 11
         else:
             d_lo, d_hi = 6, 18
 
@@ -188,20 +188,18 @@ def train_seed(seed: int, steps: int, batch: int, lr: float, hidden_w: int,
         raw_pre_np = raw.detach().cpu().numpy().astype(np.float32).copy()
         d = decode_v8_dna(raw)
 
-        # ---- Task A: 2-Event Variable-Delay Attribution (independent random action order, unit-norm distractors) ----
-        brainA = TorchBrainV8(batch, [20, hidden_w, hidden_w], 8, device, torch.float32,
+        # ---- Task A: 2-Event Variable-Delay Attribution (2 cues x 4 actions = 8 fully-attached episodes!) ----
+        brainA = TorchBrainV8(batch, [20, hidden_w, hidden_w], blk_sz, device, torch.float32,
                               seed=seed * 10000 + st * 2, pure_2cell=pure_2cell)
         cues = make_ortho16_batch(batch, 8, device)
-        rtab = make_reward_table(batch, 4, device)
-        act_perm = make_rand_perms4(batch, 4, device)
+        rtab = make_reward_table(batch, 2, device)
+        act_perm = make_rand_perms4(batch, 2, device)
         z = torch.zeros(batch, device=device)
 
-        for ep in range(16):
-            if ep in (4, 8, 12):
-                brainA.detach_()
+        for ep in range(8):
             inter_trial_batch(brainA, d, 8)
-            c = ep % 4
-            a0 = act_perm[:, c, ep // 4]
+            c = ep % 2
+            a0 = act_perm[:, c, ep // 2]
             D = d_lo + (ep * 7 + st * 3) % (d_hi - d_lo + 1)
             t_pre = (ep + st) % 3
             t_dist = 1 + (ep * 5 + st * 11) % max(1, D - 1)
@@ -220,23 +218,25 @@ def train_seed(seed: int, steps: int, batch: int, lr: float, hidden_w: int,
 
         # Forward-only gated external motor readout -> silence-aligned full-info expected return
         ret_a = torch.tensor(0.0, device=device)
-        acc_a = 0.0
-        for c in range(4):
+        acc_a = 0.0; sil_a = 0.0
+        for c in range(2):
             inter_trial_batch(brainA, d, 6)
             u = motor_act_batch(brainA, d, cues[:, c])
-            p_act = torch.tanh(10.0 * u.abs().max(dim=-1).values)
+            u_norm = torch.sqrt((u * u).sum(dim=-1) + 1e-6) - 1e-3
+            p_act = torch.tanh(20.0 * F.relu(u_norm))
             pi = F.softmax(6.0 * u, dim=-1)
             ret_pi = (pi * rtab[:, c]).sum(dim=-1)
             ret_eff = p_act * ret_pi + (1.0 - p_act) * (-1.0)
-            ret_a = ret_a + ret_eff.mean() / 4.0
+            ret_a = ret_a + ret_eff.mean() / 2.0
             with torch.no_grad():
                 alive = u.abs().max(dim=-1).values > 1e-12
+                sil_a += float((~alive).float().mean().item()) / 2.0
                 hit = alive & (rtab[:, c].gather(1, u.argmax(dim=-1, keepdim=True)).squeeze(1) > 0.5)
-                acc_a += float(hit.float().mean().item()) / 4.0
+                acc_a += float(hit.float().mean().item()) / 2.0
 
         # ---- Task B: 1-Shot Fatal vs Neutral Avoidance (per-life randomized order, unit-norm distractors) ----
         # Strictly requires demonstrated neutral action to outrank demonstrated fatal action (u_neut > u_bad + 0.02)!
-        brainB = TorchBrainV8(batch, [20, hidden_w, hidden_w], 8, device, torch.float32,
+        brainB = TorchBrainV8(batch, [20, hidden_w, hidden_w], blk_sz, device, torch.float32,
                               seed=seed * 10000 + st * 2 + 1, pure_2cell=pure_2cell)
         cuesB = make_ortho16_batch(batch, 8, device)
         ret_b = torch.tensor(0.0, device=device)
@@ -260,7 +260,8 @@ def train_seed(seed: int, steps: int, batch: int, lr: float, hidden_w: int,
                 observe_batch(brainB, d, rand_unit16_batch(batch, device), torch.randint(0, 4, (batch,), device=device), r_tr)
             inter_trial_batch(brainB, d, 6)
             u = motor_act_batch(brainB, d, cuesB[:, c])
-            p_act = torch.tanh(10.0 * u.abs().max(dim=-1).values)
+            u_norm = torch.sqrt((u * u).sum(dim=-1) + 1e-6) - 1e-3
+            p_act = torch.tanh(20.0 * F.relu(u_norm))
             u_bad = u.gather(1, a_bad.unsqueeze(1)).squeeze(1)
             u_neut = u.gather(1, a_neut.unsqueeze(1)).squeeze(1)
             # Silence-aligned 4-way avoidance + demonstrated-pair (a_neut vs a_bad) discrimination!
@@ -289,7 +290,7 @@ def train_seed(seed: int, steps: int, batch: int, lr: float, hidden_w: int,
 
         if torch.isfinite(loss):
             loss.backward()
-            torch.nn.utils.clip_grad_norm_([p_c, p_l, p_g], 2.0)
+            torch.nn.utils.clip_grad_norm_([p_c, p_l, p_g], 1.0)
             if all(p.grad is not None and torch.isfinite(p.grad).all() for p in (p_c, p_l, p_g)):
                 opt.step()
             else:
@@ -306,7 +307,7 @@ def train_seed(seed: int, steps: int, batch: int, lr: float, hidden_w: int,
                 f"  [v8-{tag}-RB S{seed} st={st:03d} D={d_lo:2d}..{d_hi:2d} {time.time()-t0:5.1f}s] "
                 f"retA={float(ret_a.item()):+.3f} retB={float(ret_b.item()):+.3f} | "
                 f"2EvAcc={100*acc_a:5.1f}% 1Shot={100*acc_1sh:5.1f}% | Act={100*float(act_mean.item()):4.1f}% "
-                f"nfSkip=(L:{nonfinite_loss_skips},G:{nonfinite_grad_skips})",
+                f"Sil={100*sil_a:4.1f}% nfSkip=(L:{nonfinite_loss_skips},G:{nonfinite_grad_skips})",
                 flush=True,
             )
 
@@ -314,7 +315,7 @@ def train_seed(seed: int, steps: int, batch: int, lr: float, hidden_w: int,
     out = RES_DIR / f"champ_streamdna_v8{suffix}_gate3_routeB_4096b_seed{seed}.bin"
     save_checkpoint_with_meta(out, best_raw, pure_2cell, seed, best_step, best_score,
                               nonfinite_loss_skips, nonfinite_grad_skips)
-    curve = eval_train_band(best_raw, hidden_w, device, seed, pure_2cell)
+    curve = eval_train_band(best_raw, hidden_w, blk_sz, device, seed, pure_2cell)
     cstr = " ".join(f"D{k}={100*v:5.1f}%" for k, v in curve.items())
     print(f"  [TRAIN-BAND DIAG v8-{tag} S{seed} (D=24,36 SEALED)] {cstr} | nfSkip=(L:{nonfinite_loss_skips},G:{nonfinite_grad_skips})", flush=True)
     print(f"  [SAVED] {out.name} + .meta.json ({out.stat().st_size} B, best_step={best_step}, score={best_score:+.3f})", flush=True)
@@ -328,13 +329,14 @@ def main() -> None:
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--lr", type=float, default=0.015)
     ap.add_argument("--hidden", type=int, default=64)
+    ap.add_argument("--blk", type=int, default=8)
     ap.add_argument("--atp", type=float, default=0.10)
     ap.add_argument("--pure-2cell", action="store_true")
     args = ap.parse_args()
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     for sd in args.seeds:
-        train_seed(sd, args.steps, args.batch, args.lr, args.hidden, args.atp, args.pure_2cell, device)
+        train_seed(sd, args.steps, args.batch, args.lr, args.hidden, args.blk, args.atp, args.pure_2cell, device)
 
 
 if __name__ == "__main__":

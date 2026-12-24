@@ -1,0 +1,14 @@
+{
+  "dna_bytes": 4096,
+  "schema": "streamdna_v8_10x32x8_10x24x3_6x16x1",
+  "arm": "3-CELL",
+  "pure_2cell": false,
+  "seed": 202,
+  "objective": "stage1_routeB_full_info_expected_return_warmstart",
+  "best_step": 140,
+  "best_score": 0.02674207091331482,
+  "nonfinite_loss_skips": 0,
+  "nonfinite_grad_skips": 0,
+  "pre_update_captured": true,
+  "sha256": "70755e16a36e0363b6839b495433eeb563e87aaed02f3b4ee250c390d50349f1"
+}

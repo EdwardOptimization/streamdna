@@ -1,0 +1,9 @@
+{
+  "dna_bytes": 4096,
+  "schema": "streamdna_v8_10x32x8_10x24x3_6x16x1",
+  "arm": "3-CELL",
+  "pure_2cell": false,
+  "seed": 101,
+  "stage": "stage2_cuda_pgpe_from_routeB",
+  "sha256": "8fef73905adab25fef5f61434d801515dcd72d7d995d2e5ab666168faf576863"
+}

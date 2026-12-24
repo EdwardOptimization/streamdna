@@ -11,7 +11,8 @@ across 3 geometries (L3_Std, L3_Wide, L4_Deep), with:
   - Full-life aggregated ATP (`sum(active_blocks)/sum(total_blocks)`) & strictly 0 runtime malloc!
 """
 from __future__ import annotations
-import argparse, ctypes, hashlib, json, subprocess, time
+import argparse, ctypes, hashlib, json, os, subprocess, time
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
 
@@ -183,9 +184,99 @@ def run_oneshot_block(lib: ctypes.CDLL, ctx, trial_seed: int, reset_seed: int,
     return av / 4.0, st
 
 
-def eval_geom(lib: ctypes.CDLL, dnas: dict[int, np.ndarray], seeds: list[int], n_lives: int,
-              name: str, hidden_w: int, n_layers: int, blk_sz: int) -> dict:
+def _eval_one_life(args) -> dict:
+    dna_bytes, sd, life, hidden_w, n_layers, blk_sz, pure_2cell = args
+    lib = build_lib(pure_2cell=pure_2cell)
     dp, fp = ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_float)
+    dna_c = np.frombuffer(dna_bytes, dtype=np.float32).copy()
+    ctx = lib.v8g3_create(dna_c.ctypes.data_as(fp), hidden_w, n_layers, blk_sz, 66000 + sd * 1000 + life)
+    u4 = np.zeros(4, dtype=np.float64)
+    st = np.zeros(4, dtype=np.float64)
+    tot_act_b = 0.0; tot_all_b = 0.0; max_u_sil = 0.0
+    out: dict[str, float | int] = {"sd": sd}
+    try:
+        lib.v8g3_arm_alloc(1)
+        for D in DELAY_SPECTRUM:
+            t_sd = 55000 + sd * 10000 + life * 100 + D
+            r_sd = 66000 + sd * 10000 + life * 100 + D
+            acc, st = run_delay_trial_block(lib, ctx, t_sd, D, r_sd, mode="normal")
+            out[f"d{D}"] = acc
+            tot_act_b += st[0]; tot_all_b += st[1]; max_u_sil = max(max_u_sil, st[2])
+
+        # 3 Paired Negative Controls at D=15 (EXACT same trial_seed & reset_seed as normal D=15!)
+        t_sd15 = 55000 + sd * 10000 + life * 100 + 15
+        r_sd15 = 66000 + sd * 10000 + life * 100 + 15
+        for cname, mode in (("ctrl_rew_removed", "rew_removed"),
+                            ("ctrl_rew_shuffled", "rew_shuffled"),
+                            ("ctrl_gate_closed", "gate_closed")):
+            acc_c, st = run_delay_trial_block(lib, ctx, t_sd15, 15, r_sd15, mode=mode)
+            out[cname] = acc_c
+            max_u_sil = max(max_u_sil, st[2])
+
+        # HARD 2-Event: randomized timing + unit-norm salient distractor + shuffled action order
+        rng2 = np.random.default_rng(77000 + sd * 10000 + life)
+        lib.v8g3_reset_blank(ctx, 77000 + sd * 1000 + life)
+        cues = ortho16(rng2, 8)
+        rtab = make_rtab(rng2, 4)
+        act_perms = [rng2.permutation(4) for _ in range(4)]
+        for ep in range(32):
+            lib.v8g3_inter_trial(ctx, 10)
+            c = ep % 4; sp_c = int(rng2.integers(4, 8))
+            a0 = int(act_perms[c][ep // 4]) if ep < 16 else lib.v8g3_choose(ctx, cues[c].ctypes.data_as(dp), 0, 0, u4.ctypes.data_as(dp))
+            t_pre = int(rng2.integers(0, 3))
+            t_dist = int(rng2.integers(1, 15))
+            for _ in range(t_pre):
+                xd = rand_unit16(rng2); lib.v8g3_observe(ctx, xd.ctypes.data_as(dp), int(rng2.integers(0, 4)), 0.0)
+            lib.v8g3_observe(ctx, cues[c].ctypes.data_as(dp), a0, 0.0)
+            for t in range(1, 15):
+                if t == t_dist:
+                    lib.v8g3_observe(ctx, cues[sp_c].ctypes.data_as(dp), int(rng2.integers(0, 4)), 0.0)
+                else:
+                    xd = rand_unit16(rng2); lib.v8g3_observe(ctx, xd.ctypes.data_as(dp), int(rng2.integers(0, 4)), 0.0)
+            xd = rand_unit16(rng2)
+            lib.v8g3_observe(ctx, xd.ctypes.data_as(dp), int(rng2.integers(0, 4)), float(rtab[c, a0]))
+        hits2 = 0
+        for c in range(4):
+            lib.v8g3_inter_trial(ctx, 8)
+            ch = lib.v8g3_choose(ctx, cues[c].ctypes.data_as(dp), 1, 0, u4.ctypes.data_as(dp))
+            if ch >= 0 and rtab[c, ch] > 0.5:
+                hits2 += 1
+        out["2ev"] = hits2 / 4.0
+        splk_vals = []
+        for c in range(4, 8):
+            lib.v8g3_inter_trial(ctx, 8)
+            lib.v8g3_act(ctx, cues[c].ctypes.data_as(dp), 0, u4.ctypes.data_as(dp))
+            splk_vals.append(float(np.linalg.norm(u4)))
+        out["splk"] = float(np.mean(splk_vals))
+        lib.v8g3_stats(ctx, st.ctypes.data_as(dp))
+        tot_act_b += st[0]; tot_all_b += st[1]; max_u_sil = max(max_u_sil, st[2])
+
+        # Paired 1-Shot Fatal vs Neutral + 4 Mandatory Paired Controls (EXACT same seed!)
+        t_1sh = 88000 + sd * 10000 + life
+        r_1sh = 89000 + sd * 10000 + life
+        acc_1, st = run_oneshot_block(lib, ctx, t_1sh, r_1sh, mode="normal")
+        out["1sh"] = acc_1
+        tot_act_b += st[0]; tot_all_b += st[1]; max_u_sil = max(max_u_sil, st[2])
+        for cname, mode in (("ctrl_1sh_rew_removed", "rew_removed"),
+                            ("ctrl_1sh_rew_shuffled", "rew_shuffled"),
+                            ("ctrl_1sh_rew_reversed", "rew_reversed"),
+                            ("ctrl_1sh_gate_closed", "gate_closed")):
+            acc_c, st = run_oneshot_block(lib, ctx, t_1sh, r_1sh, mode=mode)
+            out[cname] = acc_c
+            max_u_sil = max(max_u_sil, st[2])
+
+        out["act"] = tot_act_b / max(1.0, tot_all_b)
+        out["max_u_sil"] = max_u_sil
+        out["allocs"] = int(lib.v8g3_get_allocs())
+        lib.v8g3_arm_alloc(0)
+        return out
+    finally:
+        lib.v8g3_arm_alloc(0)
+        lib.v8g3_destroy(ctx)
+
+
+def eval_geom(pure_2cell: bool, dnas: dict[int, np.ndarray], seeds: list[int], n_lives: int,
+              name: str, hidden_w: int, n_layers: int, blk_sz: int, workers: int) -> dict:
     d_keys = [f"d{D}" for D in DELAY_SPECTRUM]
     ctrl_keys = [
         "ctrl_rew_removed", "ctrl_rew_shuffled", "ctrl_gate_closed",
@@ -193,93 +284,22 @@ def eval_geom(lib: ctypes.CDLL, dnas: dict[int, np.ndarray], seeds: list[int], n
     ]
     all_keys = d_keys + ["2ev", "1sh", "splk", "act"] + ctrl_keys
     per_seed = {s: {k: [] for k in all_keys} for s in seeds}
-    max_u_sil = 0.0; max_allocs = 0
     t0 = time.time()
 
-    for sd in seeds:
-        dna_c = np.ascontiguousarray(dnas[sd], dtype=np.float32)
-        for life in range(n_lives):
-            ctx = lib.v8g3_create(dna_c.ctypes.data_as(fp), hidden_w, n_layers, blk_sz, 66000 + sd * 1000 + life)
-            u4 = np.zeros(4, dtype=np.float64)
-            st = np.zeros(4, dtype=np.float64)
-            tot_act_b = 0.0; tot_all_b = 0.0
-            try:
-                lib.v8g3_arm_alloc(1)
-                for D in DELAY_SPECTRUM:
-                    t_sd = 55000 + sd * 10000 + life * 100 + D
-                    r_sd = 66000 + sd * 10000 + life * 100 + D
-                    acc, st = run_delay_trial_block(lib, ctx, t_sd, D, r_sd, mode="normal")
-                    per_seed[sd][f"d{D}"].append(acc)
-                    tot_act_b += st[0]; tot_all_b += st[1]; max_u_sil = max(max_u_sil, st[2])
+    tasks = [(dnas[sd].tobytes(), sd, life, hidden_w, n_layers, blk_sz, pure_2cell)
+             for sd in seeds for life in range(n_lives)]
+    if workers > 1 and len(tasks) > 1:
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            results = list(pool.map(_eval_one_life, tasks))
+    else:
+        results = [_eval_one_life(t) for t in tasks]
 
-                # 3 Paired Negative Controls at D=15 (EXACT same trial_seed & reset_seed as normal D=15!)
-                t_sd15 = 55000 + sd * 10000 + life * 100 + 15
-                r_sd15 = 66000 + sd * 10000 + life * 100 + 15
-                for cname, mode in (("ctrl_rew_removed", "rew_removed"),
-                                    ("ctrl_rew_shuffled", "rew_shuffled"),
-                                    ("ctrl_gate_closed", "gate_closed")):
-                    acc_c, st = run_delay_trial_block(lib, ctx, t_sd15, 15, r_sd15, mode=mode)
-                    per_seed[sd][cname].append(acc_c)
-                    max_u_sil = max(max_u_sil, st[2])
-
-                # HARD 2-Event: randomized timing + unit-norm salient distractor + shuffled action order
-                rng2 = np.random.default_rng(77000 + sd * 10000 + life)
-                lib.v8g3_reset_blank(ctx, 77000 + sd * 1000 + life)
-                cues = ortho16(rng2, 8)
-                rtab = make_rtab(rng2, 4)
-                act_perms = [rng2.permutation(4) for _ in range(4)]
-                for ep in range(32):
-                    lib.v8g3_inter_trial(ctx, 10)
-                    c = ep % 4; sp_c = int(rng2.integers(4, 8))
-                    a0 = int(act_perms[c][ep // 4]) if ep < 16 else lib.v8g3_choose(ctx, cues[c].ctypes.data_as(dp), 0, 0, u4.ctypes.data_as(dp))
-                    t_pre = int(rng2.integers(0, 3))
-                    t_dist = int(rng2.integers(1, 15))
-                    for _ in range(t_pre):
-                        xd = rand_unit16(rng2); lib.v8g3_observe(ctx, xd.ctypes.data_as(dp), int(rng2.integers(0, 4)), 0.0)
-                    lib.v8g3_observe(ctx, cues[c].ctypes.data_as(dp), a0, 0.0)
-                    for t in range(1, 15):
-                        if t == t_dist:
-                            lib.v8g3_observe(ctx, cues[sp_c].ctypes.data_as(dp), int(rng2.integers(0, 4)), 0.0)
-                        else:
-                            xd = rand_unit16(rng2); lib.v8g3_observe(ctx, xd.ctypes.data_as(dp), int(rng2.integers(0, 4)), 0.0)
-                    xd = rand_unit16(rng2)
-                    lib.v8g3_observe(ctx, xd.ctypes.data_as(dp), int(rng2.integers(0, 4)), float(rtab[c, a0]))
-                hits2 = 0
-                for c in range(4):
-                    lib.v8g3_inter_trial(ctx, 8)
-                    ch = lib.v8g3_choose(ctx, cues[c].ctypes.data_as(dp), 1, 0, u4.ctypes.data_as(dp))
-                    if ch >= 0 and rtab[c, ch] > 0.5:
-                        hits2 += 1
-                per_seed[sd]["2ev"].append(hits2 / 4.0)
-                splk_vals = []
-                for c in range(4, 8):
-                    lib.v8g3_inter_trial(ctx, 8)
-                    lib.v8g3_act(ctx, cues[c].ctypes.data_as(dp), 0, u4.ctypes.data_as(dp))
-                    splk_vals.append(float(np.linalg.norm(u4)))
-                per_seed[sd]["splk"].append(float(np.mean(splk_vals)))
-                lib.v8g3_stats(ctx, st.ctypes.data_as(dp))
-                tot_act_b += st[0]; tot_all_b += st[1]; max_u_sil = max(max_u_sil, st[2])
-
-                # Paired 1-Shot Fatal vs Neutral + 4 Mandatory Paired Controls (EXACT same seed!)
-                t_1sh = 88000 + sd * 10000 + life
-                r_1sh = 89000 + sd * 10000 + life
-                acc_1, st = run_oneshot_block(lib, ctx, t_1sh, r_1sh, mode="normal")
-                per_seed[sd]["1sh"].append(acc_1)
-                tot_act_b += st[0]; tot_all_b += st[1]; max_u_sil = max(max_u_sil, st[2])
-                for cname, mode in (("ctrl_1sh_rew_removed", "rew_removed"),
-                                    ("ctrl_1sh_rew_shuffled", "rew_shuffled"),
-                                    ("ctrl_1sh_rew_reversed", "rew_reversed"),
-                                    ("ctrl_1sh_gate_closed", "gate_closed")):
-                    acc_c, st = run_oneshot_block(lib, ctx, t_1sh, r_1sh, mode=mode)
-                    per_seed[sd][cname].append(acc_c)
-                    max_u_sil = max(max_u_sil, st[2])
-
-                per_seed[sd]["act"].append(tot_act_b / max(1.0, tot_all_b))
-                max_allocs = max(max_allocs, int(lib.v8g3_get_allocs()))
-                lib.v8g3_arm_alloc(0)
-            finally:
-                lib.v8g3_arm_alloc(0)
-                lib.v8g3_destroy(ctx)
+    max_u_sil = max(float(r["max_u_sil"]) for r in results)
+    max_allocs = max(int(r["allocs"]) for r in results)
+    for r in results:
+        sd = int(r["sd"])
+        for k in all_keys:
+            per_seed[sd][k].append(float(r[k]))
 
     def agg(k):
         vals = np.array([float(np.mean(per_seed[s][k])) for s in seeds], dtype=np.float64)
@@ -316,17 +336,18 @@ def main() -> None:
     ap.add_argument("--lives", type=int, default=40)
     ap.add_argument("--pure-2cell", action="store_true")
     ap.add_argument("--prefix", type=str, default="")
+    ap.add_argument("--workers", type=int, default=min(18, os.cpu_count() or 8))
     args = ap.parse_args()
     prefix = args.prefix or ("champ_streamdna_v8_2cell_gate3_routeB_4096b_seed" if args.pure_2cell else "champ_streamdna_v8_gate3_routeB_4096b_seed")
-    lib = build_lib(pure_2cell=args.pure_2cell)
+    build_lib(pure_2cell=args.pure_2cell)
     dnas = {s: load_verified_dna(RES_DIR / f"{prefix}{s}.bin", pure_2cell=args.pure_2cell) for s in args.seeds}
 
     tag = "PURE-2CELL" if args.pure_2cell else "3-CELL"
-    print(f"=== StreamDNA v8.0 ({tag}) GATE-3 FULL-SPECTRUM FP64 AUDIT (D={DELAY_SPECTRUM}, {len(args.seeds)*args.lives} LIVES/GEOM) ===", flush=True)
+    print(f"=== StreamDNA v8.0 ({tag}) GATE-3 FULL-SPECTRUM FP64 AUDIT (D={DELAY_SPECTRUM}, {args.workers} CORES, {len(args.seeds)*args.lives} LIVES/GEOM) ===", flush=True)
     rows = [
-        eval_geom(lib, dnas, args.seeds, args.lives, "L3_Std  {20,64,64}",    64, 3, 8),
-        eval_geom(lib, dnas, args.seeds, args.lives, "L3_Wide {20,128,128}", 128, 3, 16),
-        eval_geom(lib, dnas, args.seeds, args.lives, "L4_Deep {20,64,64,64}", 64, 4, 8),
+        eval_geom(args.pure_2cell, dnas, args.seeds, args.lives, "L3_Std  {20,64,64}",    64, 3, 8, args.workers),
+        eval_geom(args.pure_2cell, dnas, args.seeds, args.lives, "L3_Wide {20,128,128}", 128, 3, 16, args.workers),
+        eval_geom(args.pure_2cell, dnas, args.seeds, args.lives, "L4_Deep {20,64,64,64}", 64, 4, 8, args.workers),
     ]
     out = RES_DIR / f"audit_v8_{'2cell' if args.pure_2cell else '3cell'}_gate3.json"
     out.write_text(json.dumps({
