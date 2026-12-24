@@ -376,6 +376,9 @@ def main() -> None:
     elites = np.repeat(mu[None, :], n_elite, axis=0).astype(np.float32)
     best_fit = -1e18
     best_dna = mu.copy()
+    # Rolling Hall-of-Fame (keeps up to 16 distinct historical high-confirmed genomes so basin breakthroughs are never lost!)
+    hof_k = 16
+    hof: list[tuple[float, np.ndarray]] = [(best_fit, mu.copy())]
     mu_history: list[float] = []
     t0 = time.perf_counter()
 
@@ -427,15 +430,14 @@ def main() -> None:
             )
 
         c_m = float(np.clip(args.lr, 0.10, 0.85))
-        c_s = 0.22
+        c_s = 0.12
         for gen in range(1, args.gens + 1):
-            # 1. Diverse multi-scale + elite-centered population (strictly black-box, zero proxy!)
+            # 1. Stable antithetic + elite-local population (zero 1.85*sigma variance-explosion feedback!)
             pop_buf[0] = mu
             pop_buf[1 : 1 + n_elite] = elites
             rem = args.pop - (1 + n_elite)
-            n_ant = (rem // 2) // 2  # antithetic pairs around mu
-            n_wide = rem // 4
-            n_elmut = rem - 2 * n_ant - n_wide
+            n_ant = int(rem * 0.72) // 2  # antithetic pairs around mu
+            n_elmut = rem - 2 * n_ant
 
             pos = 1 + n_elite
             eps_a = rng.standard_normal((n_ant, n_f)).astype(np.float32)
@@ -443,11 +445,8 @@ def main() -> None:
             pos += n_ant
             pop_buf[pos : pos + n_ant] = np.clip(mu[None, :] - sigma[None, :] * eps_a, -6.0, 6.0)
             pos += n_ant
-            eps_w = rng.standard_normal((n_wide, n_f)).astype(np.float32)
-            pop_buf[pos : pos + n_wide] = np.clip(mu[None, :] + (1.85 * sigma[None, :]) * eps_w, -6.0, 6.0)
-            pos += n_wide
             e_pick = rng.integers(0, n_elite, size=n_elmut)
-            e_scales = np.where(rng.random(n_elmut) < 0.5, 0.45, 0.90).astype(np.float32)[:, None]
+            e_scales = np.where(rng.random(n_elmut) < 0.65, 0.45, 0.85).astype(np.float32)[:, None]
             eps_e = rng.standard_normal((n_elmut, n_f)).astype(np.float32)
             pop_buf[pos : pos + n_elmut] = np.clip(elites[e_pick] + (e_scales * sigma[None, :]) * eps_e, -6.0, 6.0)
 
@@ -465,11 +464,12 @@ def main() -> None:
             fits = raw_fits.reshape(args.pop, args.worlds).mean(axis=1)
             fit_std = float(np.std(fits))
 
-            # 2. Stage-2 Physical Confirmation: confirm top-(confirm_k - n_elite) new mutants + n_elite elites on confirm_w FRESH worlds!
-            conf_buf[0:n_elite] = elites
+            # 2. Stage-2 Physical Confirmation: confirm mu + elites + top new mutants on confirm_w FRESH worlds!
+            conf_buf[0] = mu
+            conf_buf[1 : 1 + n_elite] = elites
             new_ord = np.argsort(fits[1 + n_elite :])[::-1] + (1 + n_elite)
-            n_new = confirm_k - n_elite
-            conf_buf[n_elite:confirm_k] = pop_buf[new_ord[:n_new]]
+            n_new = confirm_k - (1 + n_elite)
+            conf_buf[1 + n_elite : confirm_k] = pop_buf[new_ord[:n_new]]
 
             conf_seed = int(args.seed) * 1000003 + gen * 9176 + 500009
             rc = lib.v9_gpu_eval_generation(
@@ -496,18 +496,31 @@ def main() -> None:
                 best_fit = best_gen_fit
                 best_dna = elites[0].copy()
 
+            # Maintain distinct Hall-of-Fame entries (elites[0] + mu snapshot)
+            for cand_f, cand_v in ((best_gen_fit, elites[0]), (float(c_fits[0]), mu)):
+                if len(hof) < hof_k or cand_f > hof[-1][0]:
+                    if all(float(np.linalg.norm(cand_v - hv)) > 0.08 for _, hv in hof):
+                        hof.append((cand_f, cand_v.copy()))
+                        hof.sort(key=lambda x: x[0], reverse=True)
+                        if len(hof) > hof_k:
+                            hof.pop()
+
             old_mu = mu.copy()
             elite_mean = (cma_w[:, None] * elites).sum(axis=0).astype(np.float32)
             mu = np.clip((1.0 - c_m) * old_mu + c_m * elite_mean, -6.0, 6.0).astype(np.float32)
 
-            diff_e = elites - old_mu[None, :]
+            # Compute empirical spread around elite_mean (prevents drift inflation!) + tight per-gen damping
+            diff_e = elites - elite_mean[None, :]
             emp_var = (cma_w[:, None] * (diff_e * diff_e)).sum(axis=0).astype(np.float32)
-            if float(np.std(c_fits[:n_elite])) < 1e-3 and best_gen_fit <= -52.0:
+            if float(np.std(c_fits[c_ord[:n_elite]])) < 1e-3 and best_gen_fit <= -52.0:
                 # Zero-variance dead-zone escape if confirmed elites collapse into flat stone
-                sigma = np.clip(sigma * 1.25, 0.06, 0.90).astype(np.float32)
+                sigma = np.clip(sigma * 1.18, 0.05, 0.55).astype(np.float32)
             else:
-                new_var = (1.0 - c_s) * (sigma * sigma) + c_s * emp_var
-                sigma = np.clip(np.sqrt(np.maximum(new_var, 1e-6)), 0.04, 0.85).astype(np.float32)
+                target_sig = np.sqrt(np.maximum(emp_var, 1e-6))
+                new_var = (1.0 - c_s) * (sigma * sigma) + c_s * (target_sig * target_sig)
+                # Clamp per-gen sigma growth to <=1.04x and cap at 0.30 once active basin is found
+                sig_cap = 0.30 if top_fit_mean > -50.0 else 0.45
+                sigma = np.clip(np.sqrt(np.maximum(new_var, 1e-6)), 0.03, np.minimum(sigma * 1.04, sig_cap)).astype(np.float32)
 
             if gen == 1 or gen % 20 == 0 or gen == args.gens:
                 el = time.perf_counter() - t0
@@ -526,12 +539,12 @@ def main() -> None:
                     f"repro={b_rep:.2f} aw={b_aw:.1f} | sig={float(np.mean(sigma)):.3f} ticks={tot_ticks:,d} ({el:.1f}s)"
                 )
 
-        # Fresh-seed 2*confirm_w (64-world) low-variance selection among mu, best_dna, and top elites
+        # Fresh-seed 2*confirm_w (64-world) low-variance selection among mu, best_dna, elites, and Hall-of-Fame!
         conf_buf[:] = 0.0
-        conf_buf[0] = mu
-        conf_buf[1] = best_dna
-        n_cand_f = min(confirm_k, 2 + n_elite)
-        conf_buf[2:n_cand_f] = elites[: n_cand_f - 2]
+        cand_list = [mu, best_dna] + [elites[i] for i in range(n_elite)] + [hv for _, hv in hof]
+        n_cand_f = min(confirm_k, len(cand_list))
+        for ci in range(n_cand_f):
+            conf_buf[ci] = cand_list[ci]
         fresh_acc = np.zeros(n_cand_f, dtype=np.float64)
         all_slices: list[list[tuple[float, float, float]]] = [[] for _ in range(n_cand_f)]
         for fpass in range(2):
