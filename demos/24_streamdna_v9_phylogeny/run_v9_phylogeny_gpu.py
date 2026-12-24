@@ -245,6 +245,11 @@ def verify_cuda_parity(lib: ctypes.CDLL, n_max: int, n_init_hid: int) -> None:
                 datp = abs(float(g_res[0].total_brain_atp) - c_res.total_brain_atp)
                 de   = abs(float(g_res[0].energy_final) - c_res.energy_final)
                 dw_rel = abs(float(g_res[0].weight_l1_delta) - c_res.weight_l1_delta) / max(1.0, abs(c_res.weight_l1_delta))
+                if not np.all(np.isfinite([dfit, dnet, datp, de, dw_rel, float(g_res[0].weight_l1_delta), c_res.weight_l1_delta])):
+                    raise RuntimeError(
+                        f"Non-finite CPU/CUDA parity metric on {tag}: "
+                        f"dfit={dfit} dnet={dnet} datp={datp} de={de} dw_rel={dw_rel}"
+                    )
                 print(
                     f"[PARITY {tag:16s}] ticks={c_res.ticks_alive}/{g_res[0].ticks_alive} "
                     f"aw={c_res.n_awake_final}/{g_res[0].awake_final} "
