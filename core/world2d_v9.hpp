@@ -169,8 +169,8 @@ struct WorldPhysicsConfig {
   SD9_HD static inline WorldPhysicsConfig defaults(int stage = 2) {
     WorldPhysicsConfig c{};
     c.max_stage           = stage;
-    c.width               = Real(36.0);
-    c.height              = Real(36.0);
+    c.width               = (stage <= 2) ? Real(20.0) : Real(36.0);
+    c.height              = (stage <= 2) ? Real(20.0) : Real(36.0);
     c.dt                  = Real(0.20);
     c.e_init              = Real(55.0);
     c.e_ref               = Real(55.0);
@@ -189,9 +189,9 @@ struct WorldPhysicsConfig {
   }
 };
 
-// Shared immutable Darwinian physical fitness (strictly energy conservation + survival + reproduction)
+// Shared immutable Darwinian physical fitness (pure net energy + reproduction + 0.005 tiebreaker)
 SD9_HD static inline Real sd9_physical_fitness(const OrganismBody &ag) {
-  return ag.cum_net_energy + Real(0.08) * Real(ag.ticks_alive) + Real(10.0) * Real(ag.repro_count);
+  return ag.cum_net_energy + Real(25.0) * Real(ag.repro_count) + Real(0.005) * Real(ag.ticks_alive);
 }
 
 // ============================================================================
@@ -502,7 +502,7 @@ struct World2DV9 {
       b.prop_a = Real(-1.0); b.prop_b = armored ? Real(1.0) : Real(0.0);
       for (int c = 0; c < 3; ++c) b.rgb[c]  = toxin_rgb[c];
       for (int c = 0; c < 2; ++c) b.chem[c] = toxin_chem[c];
-      b.food_energy = (cfg.max_stage >= 2) ? Real(-26.0) : Real(-24.0);
+      b.food_energy = (cfg.max_stage == 2) ? Real(-34.0) : ((cfg.max_stage >= 3) ? Real(-26.0) : Real(-24.0));
     }
 
     if (cfg.max_stage >= 2) {
@@ -677,14 +677,16 @@ struct World2DV9 {
     }
     if (!defer_focal) focal_spawned = 1;
 
-    // Stage 1+: Baseline tidepool nutrients (14) + toxins (14), overlap-free
+    // Stage 1+: Baseline tidepool nutrients + toxins (balanced 16+16 in 20x20 Stages 1-2, 14+14 in 36x36 Stages 3-6)
+    const int n_nt = (cfg.max_stage <= 2) ? 16 : 14;
     if (cfg.spawn_nutrients) {
-      for (int i = 0; i < 14 && slot < W9_MAX_BODIES; ++i) spawn_nutrient_body(slot++, true, false);
+      for (int i = 0; i < n_nt && slot < W9_MAX_BODIES; ++i) spawn_nutrient_body(slot++, true, false);
     }
-    for (int i = 0; i < 14 && slot < W9_MAX_BODIES; ++i) spawn_nutrient_body(slot++, false, false);
+    for (int i = 0; i < n_nt && slot < W9_MAX_BODIES; ++i) spawn_nutrient_body(slot++, false, false);
 
     // Stage 2+: Static opaque occluding terrain capsules (6)
     if (cfg.max_stage >= 2) {
+      Real m_ob = (cfg.width < Real(25.0)) ? Real(3.2) : Real(5.0);
       for (int i = 0; i < 6 && slot < W9_MAX_BODIES; ++i) {
         RigidBody &ob = bodies[slot++];
         std::memset(&ob, 0, sizeof(RigidBody));
@@ -692,7 +694,7 @@ struct World2DV9 {
         ob.width = rand_range(Real(2.4), Real(3.6));
         ob.length = ob.width * rand_range(Real(1.0), Real(1.6));
         ob.angle = rand_range(Real(0), Real(6.2831853));
-        place_free_pos(Real(0.5) * ob.length, Real(1.2), ob.x, ob.y, Real(5.0), cfg.width - Real(5.0), Real(5.0), cfg.height - Real(5.0));
+        place_free_pos(Real(0.5) * ob.length, Real(1.0), ob.x, ob.y, m_ob, cfg.width - m_ob, m_ob, cfg.height - m_ob);
         ob.restitution = Real(0.4); ob.friction = Real(0.2);
         ob.rgb[0] = ob.rgb[1] = ob.rgb[2] = Real(0.35);
       }
@@ -973,9 +975,10 @@ struct World2DV9 {
       Real thrust_lat = Real(1.4) * m[2];
       Real cth = std::cos(ag.theta), sth = std::sin(ag.theta);
 
-      Real tphase = Real(tick) * Real(0.015);
-      Real vfx = Real(0.35) * std::sin(Real(6.2831853) * ag.y / cfg.height + tphase);
-      Real vfy = Real(0.35) * std::cos(Real(6.2831853) * ag.x / cfg.width - tphase);
+      Real tphase  = Real(tick) * Real(0.015);
+      Real cur_amp = (cfg.max_stage <= 2) ? Real(0.03) : Real(0.35);
+      Real vfx = cur_amp * std::sin(Real(6.2831853) * ag.y / cfg.height + tphase);
+      Real vfy = cur_amp * std::cos(Real(6.2831853) * ag.x / cfg.width - tphase);
 
       Real gx_trap = Real(0), gy_trap = Real(0);
       for (int ti = 0; ti < W9_MAX_TRAPS; ++ti) {
@@ -1405,11 +1408,13 @@ struct World2DV9 {
     Real season_mult = (cfg.max_stage >= 4)
         ? (Real(0.70) + Real(0.30) * std::cos(Real(6.2831853) * Real(tick) / Real(600.0)))
         : Real(1.0);
-    if (cfg.enable_respawn && cfg.spawn_nutrients && rand_u01() < Real(0.10) * season_mult) {
+    Real rsp_p = (cfg.max_stage <= 2) ? Real(0.22) : Real(0.10);
+    if (cfg.enable_respawn && cfg.spawn_nutrients && rand_u01() < rsp_p * season_mult) {
       int food_lo = (cfg.max_stage >= 4) ? 4 : 0;
-      for (int bi = food_lo; bi < food_lo + 28 && bi < W9_MAX_BODIES; ++bi) {
+      int n_each  = (cfg.max_stage <= 2) ? 16 : 14;
+      for (int bi = food_lo; bi < food_lo + 2 * n_each && bi < W9_MAX_BODIES; ++bi) {
         if (!bodies[bi].active) {
-          spawn_nutrient_body(bi, (bi < food_lo + 14), false);
+          spawn_nutrient_body(bi, (bi < food_lo + n_each), false);
           break;
         }
       }

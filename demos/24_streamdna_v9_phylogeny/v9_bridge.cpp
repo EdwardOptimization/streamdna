@@ -1067,4 +1067,97 @@ void v9_probe_stage56(
   *corr_talk_over     = pearson(ear_talk, true_peer);
 }
 
+// Check 18: Strictly wire-permutation-equivariant (perm_all=true, random W_0, exact 48-cell ATP,
+// zero oracle positions) 3-factor online learner vs passive_stone, spinning, constant_thrust & eta=0!
+void v9_probe_wire_eq_online_learner(
+    int stage, int n_worlds,
+    double *fit_3f_out, double *fit_eta0_out,
+    double *fit_stone_out, double *fit_spin_out, double *fit_const_out,
+    double *ft_ratio_out, double *rep_3f_out) {
+  World2DV9 *w = new World2DV9();
+  WorldPhysicsConfig wcfg = WorldPhysicsConfig::defaults(stage);
+  BrainEnergyConfig bcfg = BrainEnergyConfig::defaults();
+  const Real idle_atp = bcfg.c_cell_maint * Real(8) + bcfg.c_syn_cost * Real(48 * 47);
+  const Real act_atp  = idle_atp + bcfg.c_spike_cost * Real(15.0);
+  const int max_ticks = 1200;
+
+  auto run_mode = [&](int mode, double eta, double dec, double &ft_out, double &rep_out) -> double {
+    double sf = 0, sfd = 0, stx = 0, srp = 0;
+    for (int wi = 0; wi < n_worlds; ++wi) {
+      uint64_t wseed = sd9_world_seed(900998 + uint64_t(stage) * 997ULL, wi);
+      w->init_world(wseed, wcfg, 1);
+      const int N = 40;
+      double W[N * N], E1[N * N], E2[N * N], h[N], hp[N], ou[N], x_seen[N];
+      uint64_t rng = sd9_brain_seed(wseed, 0);
+      for (int i = 0; i < N; ++i) {
+        h[i] = hp[i] = ou[i] = x_seen[i] = 0.0;
+        for (int j = 0; j < N; ++j) { W[i * N + j] = 0.0; E1[i * N + j] = 0.0; E2[i * N + j] = 0.0; }
+      }
+      Real x_bnd[W9_N_BND], raw_m[W9_MAX_AGENTS][W9_N_MOT] = {}, atp[W9_MAX_AGENTS] = {};
+      for (int t = 0; t < max_ticks && w->agents[0].alive; ++t) {
+        for (int m = 0; m < W9_N_MOT; ++m) raw_m[0][m] = Real(0);
+        if (mode == 5) {
+          atp[0] = idle_atp;
+        } else if (mode == 6) {
+          raw_m[0][0] = Real(-0.8); raw_m[0][1] = Real(0.8); atp[0] = act_atp;
+        } else if (mode == 7) {
+          raw_m[0][0] = Real(0.8);  raw_m[0][1] = Real(0.8); atp[0] = act_atp;
+        } else {
+          w->build_brain_input(0, x_bnd);
+          double dE = w->agents[0].last_dE;
+          double r_sig = (dE > 5.0) ? 1.0 : ((dE < -5.0) ? -1.0 : 0.0);
+          double spk = 0.0;
+          for (int i = 0; i < N; ++i) {
+            hp[i] = h[i];
+            x_seen[i] = 0.95 * x_seen[i] + 0.05 * std::abs(x_bnd[i]);
+          }
+          for (int i = 0; i < N; ++i) {
+            double cur = 0.0;
+            for (int j = 0; j < N; ++j) cur += W[i * N + j] * hp[j];
+            rng += 0x9e3779b97f4a7c15ULL;
+            ou[i] = 0.88 * ou[i] + 0.25 * sd9_hash_normal(rng, uint64_t(t + 1));
+            double g_sens = sd9_sig(20.0 * (x_seen[i] - 0.01));
+            double hi = g_sens * x_bnd[i] + (1.0 - g_sens) * sd9_tanh(cur + ou[i]);
+            h[i] = hi;
+            spk += std::abs(hi);
+          }
+          for (int i = 0; i < N; ++i) {
+            for (int j = 0; j < N; ++j) {
+              if (i == j) continue;
+              // Dual-timescale local eligibility traces (mirroring Pure-2-Cell's s1, s2!)
+              E1[i * N + j] = dec * E1[i * N + j] + (1.0 - dec) * (hp[j] * ou[i]);
+              E2[i * N + j] = 0.990 * E2[i * N + j] + 0.010 * (hp[j] * ou[i]);
+              if (r_sig != 0.0) {
+                double e_comb = E1[i * N + j] + 0.5 * E2[i * N + j];
+                W[i * N + j] = sd9_clamp(W[i * N + j] + eta * r_sig * e_comb, -1.8, 1.8);
+              }
+              W[i * N + j] *= 0.999;
+            }
+          }
+          w->extract_motor_raw(0, h, raw_m[0]);
+          atp[0] = idle_atp + bcfg.c_spike_cost * spk;
+        }
+        w->step_world(raw_m, atp);
+      }
+      const OrganismBody &ag = w->agents[0];
+      sf  += sd9_physical_fitness(ag);
+      sfd += ag.food_eaten;
+      stx += ag.toxin_eaten;
+      srp += ag.repro_count;
+    }
+    ft_out  = sfd / (stx + 1e-6);
+    rep_out = srp / double(n_worlds);
+    return sf / double(n_worlds);
+  };
+
+  double dummy_ft = 0, dummy_rep = 0;
+  double dec = 0.96;
+  *fit_3f_out    = run_mode(0, 4.0, dec, *ft_ratio_out, *rep_3f_out);
+  *fit_eta0_out  = run_mode(0, 0.0, dec, dummy_ft, dummy_rep);
+  *fit_stone_out = run_mode(5, 0.0, dec, dummy_ft, dummy_rep);
+  *fit_spin_out  = run_mode(6, 0.0, dec, dummy_ft, dummy_rep);
+  *fit_const_out = run_mode(7, 0.0, dec, dummy_ft, dummy_rep);
+  delete w;
+}
+
 } // extern "C"

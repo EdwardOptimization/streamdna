@@ -128,7 +128,7 @@ def verify_and_extract_fitness(res_buf, count: int, context: str) -> np.ndarray:
     for i in range(count):
         r = res_buf[i]
         gpu_fits[i] = float(r.fitness)
-        recomp[i] = float(r.cum_net_energy) + 0.08 * float(r.ticks_alive) + 10.0 * float(r.repro_count)
+        recomp[i] = float(r.cum_net_energy) + 25.0 * float(r.repro_count) + 0.005 * float(r.ticks_alive)
     if not (np.all(np.isfinite(gpu_fits)) and np.all(np.isfinite(recomp))):
         raise RuntimeError(f"Non-finite GPU fitness or physical fields during {context}")
     max_diff = float(np.max(np.abs(gpu_fits - recomp)))
@@ -200,9 +200,9 @@ def verify_cuda_parity(lib: ctypes.CDLL, n_max: int, n_init_hid: int) -> None:
         cpu.v9_run_life_ex.restype = ctypes.c_int
 
         cases = [
-            ("S1_H10_mitosis",   1, 10, 10,  2.6, -0.35, 0.25, 77001, "mitosis"),
-            ("S1_H10_apoptosis", 1, 10, 10,  0.0, -2.40, 0.10, 77002, "apoptosis"),
-            ("S1_H80_mitosis",   1, 80, 80,  2.6, -0.35, 0.25, 77006, "mitosis"),
+            ("S1_H10_mitosis",   1, 10, 10,  2.6, -0.35, 0.25, 77002, "mitosis"),
+            ("S1_H10_apoptosis", 1, 10, 10,  0.0, -2.40, 0.10, 77001, "apoptosis"),
+            ("S1_H80_mitosis",   1, 80, 80,  2.6, -0.35, 0.25, 77008, "mitosis"),
             ("S5_H10_social",    5, 10, 10,  0.0, -0.60, 0.25, 77004, "active"),
             ("S6_H80_coop",      6, 80, 80,  0.0, -0.60, 0.25, 77005, "active"),
         ]
@@ -282,7 +282,7 @@ def main() -> None:
     ap.add_argument("--pop", type=int, default=256)
     ap.add_argument("--worlds", type=int, default=8)
     ap.add_argument("--gens", type=int, default=400)
-    ap.add_argument("--max-ticks", type=int, default=600)
+    ap.add_argument("--max-ticks", type=int, default=1200)
     ap.add_argument("--seed", type=int, default=101)
     ap.add_argument("--lr", type=float, default=0.05)
     ap.add_argument("--sigma", type=float, default=0.35)

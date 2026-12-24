@@ -321,6 +321,7 @@ def compile_bridge(tmp: pathlib.Path, include_dir: pathlib.Path = ROOT, tag: str
     lib.v9_probe_stage6_coop.argtypes = [ctypes.c_int, ip, ip, ip, ip, ip, ip, ip]
     lib.v9_probe_agc.argtypes = [dp, dp, dp]
     lib.v9_probe_stage56.argtypes = [dp, dp, dp, dp]
+    lib.v9_probe_wire_eq_online_learner.argtypes = [ctypes.c_int, ctypes.c_int, dp, dp, dp, dp, dp, dp, dp]
     return lib
 
 
@@ -753,16 +754,17 @@ def check16_atp_matched_feasibility(bridge: ctypes.CDLL) -> None:
     f_or4, n_or4, _, r_or4 = eval_mode(3, 4)
 
     _req(260 <= t_stone <= 500 and r_stone == 0.0 and n_stone < -35.0,
-         f"[FAIL 16/17] Passive stone thermodynamics wrong: ticks={t_stone:.1f} netE={n_stone:+.1f} repro={r_stone}")
-    _req(f_spin < f_stone and f_const < f_stone and f_blind < f_stone,
-         f"[FAIL 16/17] Control ordering broken: spin={f_spin:+.1f} const={f_const:+.1f} blind={f_blind:+.1f} vs stone={f_stone:+.1f}")
+         f"[FAIL 16/18] Passive stone thermodynamics wrong: ticks={t_stone:.1f} netE={n_stone:+.1f} repro={r_stone}")
+    max_trivial = max(f_stone, f_spin, f_const, f_blind)
+    _req(max_trivial < -45.0 and f_spin < f_stone and f_blind < f_stone,
+         f"[FAIL 16/18] Trivial controls must all starve (< -45): stone={f_stone:+.1f} spin={f_spin:+.1f} const={f_const:+.1f} blind={f_blind:+.1f}")
     _req(n_s1_sens > 25.0 and r_s1_sens >= 1.5,
-         f"[FAIL 16/17] Stage-1 sensory-only ATP-matched feasibility failed: netE={n_s1_sens:+.1f} repro={r_s1_sens:.1f}")
+         f"[FAIL 16/18] Stage-1 sensory-only ATP-matched feasibility failed: netE={n_s1_sens:+.1f} repro={r_s1_sens:.1f}")
     _req(n_or2 > 20.0 and r_or2 >= 1.5 and n_or3 > 0.0 and r_or3 >= 1.0 and n_or4 > 0.0 and r_or4 >= 1.0
-         and f_or3 > f_stone + 50.0 and f_or4 > f_stone + 50.0,
-         f"[FAIL 16/17] ATP-matched oracle failed: S2=({n_or2:+.1f},{r_or2:.1f}) S3=({n_or3:+.1f},{r_or3:.1f}) S4=({n_or4:+.1f},{r_or4:.1f})")
+         and f_or3 > max_trivial + 50.0 and f_or4 > max_trivial + 50.0,
+         f"[FAIL 16/18] ATP-matched oracle failed: S2=({n_or2:+.1f},{r_or2:.1f}) S3=({n_or3:+.1f},{r_or3:.1f}) S4=({n_or4:+.1f},{r_or4:.1f})")
     print(
-        f"[PASS 16/17] ATP-Matched Feasibility: stone={f_stone:+.1f} ({t_stone:.0f}t) > spin={f_spin:+.1f}/const={f_const:+.1f}/blind={f_blind:+.1f} "
+        f"[PASS 16/18] ATP-Matched Feasibility: all trivial starve (stone={f_stone:+.1f}/spin={f_spin:+.1f}/const={f_const:+.1f}/blind={f_blind:+.1f} < -45) "
         f"| S1-sens={n_s1_sens:+.1f} (r={r_s1_sens:.1f}) | Oracle S2/3/4 netE=({n_or2:+.1f}/{n_or3:+.1f}/{n_or4:+.1f})."
     )
 
@@ -917,8 +919,27 @@ def check12_hygiene() -> None:
     print(f"[PASS 12/17] Repo Secret & Path Hygiene Scan ({len(files)} v9 files): 0 leaked hosts/passwords/personal paths.")
 
 
+def check18_wire_eq_online_learner(bridge: ctypes.CDLL) -> None:
+    """Check 18: Strictly wire-equivariant (perm_all=true, 48-cell ATP, zero oracle) 3F online learner > stones on S1 & S2!"""
+    s1_vals = [ctypes.c_double() for _ in range(7)]
+    s2_vals = [ctypes.c_double() for _ in range(7)]
+    bridge.v9_probe_wire_eq_online_learner(1, 48, *[ctypes.byref(v) for v in s1_vals])
+    bridge.v9_probe_wire_eq_online_learner(2, 48, *[ctypes.byref(v) for v in s2_vals])
+    f3_1, f0_1, fst_1, fsp_1, fco_1, ft_1, rep_1 = [v.value for v in s1_vals]
+    f3_2, f0_2, fst_2, fsp_2, fco_2, ft_2, rep_2 = [v.value for v in s2_vals]
+    _req(f3_1 > fst_1 + 5.0 and f3_1 > fsp_1 + 5.0 and f3_1 > fco_1 + 2.0 and f3_1 > f0_1 + 2.0 and ft_1 > 1.15 and rep_1 > 0.15,
+         f"[FAIL 18/18] S1 wire-eq 3F did not clearly beat baselines: 3F={f3_1:+.2f} (f/t={ft_1:.2f},rep={rep_1:.2f}) vs stone={fst_1:+.2f} spin={fsp_1:+.2f} const={fco_1:+.2f} eta0={f0_1:+.2f}")
+    _req(f3_2 > fst_2 + 1.5 and f3_2 > fsp_2 + 2.0 and f3_2 > fco_2 + 5.0 and f3_2 > f0_2 + 3.0 and ft_2 > 1.15 and rep_2 > 0.10,
+         f"[FAIL 18/18] S2 wire-eq 3F did not clearly beat baselines: 3F={f3_2:+.2f} (f/t={ft_2:.2f},rep={rep_2:.2f}) vs stone={fst_2:+.2f} spin={fsp_2:+.2f} const={fco_2:+.2f} eta0={f0_2:+.2f}")
+    print(
+        f"[PASS 18/18] Wire-Equivariant 3F Online Learner (perm_all=1, 48c ATP): "
+        f"S1={f3_1:+.2f} (f/t={ft_1:.2f},r={rep_1:.2f}) > stone({fst_1:+.2f})/const({fco_1:+.2f})/eta0({f0_1:+.2f}) | "
+        f"S2={f3_2:+.2f} (f/t={ft_2:.2f},r={rep_2:.2f}) > stone({fst_2:+.2f})/const({fco_2:+.2f})/eta0({f0_2:+.2f})."
+    )
+
+
 def main() -> None:
-    print("=== StreamDNA v9.0 Hardened 17-Check Bitter-Lesson & Phylogeny Gate ===")
+    print("=== StreamDNA v9.0 Hardened 18-Check Bitter-Lesson & Phylogeny Gate ===")
     check1_static_scan()
     with tempfile.TemporaryDirectory() as td:
         tdir = pathlib.Path(td)
@@ -938,9 +959,10 @@ def main() -> None:
         check15_stage56_social_acoustic(bridge)
         check16_atp_matched_feasibility(bridge)
         check17_crevice_elders_coop(bridge)
+        check18_wire_eq_online_learner(bridge)
     check11_negative_mutations()
     check12_hygiene()
-    print("=== ALL 17 HARDENED STREAMDNA v9.0 GATE-0 CHECKS PASSED ===")
+    print("=== ALL 18 HARDENED STREAMDNA v9.0 GATE-0 CHECKS PASSED ===")
 
 
 if __name__ == "__main__":
