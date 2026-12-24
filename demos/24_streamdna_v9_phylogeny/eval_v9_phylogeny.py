@@ -58,7 +58,7 @@ def compile_bridge(tmp_dir: pathlib.Path) -> ctypes.CDLL:
         ctypes.c_uint64, ctypes.POINTER(V9EpisodeOut),
     ]
     lib.v9_run_baseline.argtypes = [
-        ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
         ctypes.c_uint64, ctypes.POINTER(V9EpisodeOut),
     ]
     return lib

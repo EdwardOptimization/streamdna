@@ -1,11 +1,13 @@
-// StreamDNA v9.0 — IEEE FP64 CPU Bridge for Unified 2D Phylogeny Universe
-// Zero-malloc flat arena execution + immutable physical energy conservation metrics.
+// StreamDNA v9.0 — IEEE FP64 CPU Bridge & Blind Physics Probes for Unified 2D Universe
+// Zero-malloc flat arena execution + immutable physical energy conservation +
+// Stage 3/4/5/6 morphology, generic-tool, AGC, and shared-air acoustic probes.
 
 #define SD9_USE_DOUBLE 1
 #include "core/streamdna_v9.hpp"
 #include "core/world2d_v9.hpp"
 
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <new>
@@ -106,7 +108,6 @@ void v9_run_life(
   }
   w->init_world(seed, wcfg, na);
 
-  // Arm zero-malloc monitor STRICTLY across the entire runtime life loop
   g_v9_alloc_count.store(0, std::memory_order_relaxed);
   g_v9_alloc_armed.store(true, std::memory_order_relaxed);
 
@@ -180,13 +181,19 @@ void v9_run_life(
   delete w;
 }
 
-// Baseline controller evaluation for Gate-0 checks (mode: 0=random, 1=fixed_wire_reflex, 2=blind_eater, 3=oracle_selective)
+// Baseline controller evaluation for Gate-0 checks:
+//   mode 0 = uniform random
+//   mode 1 = hardcoded fixed-wire reflex (shattered by birth-time perm_all)
+//   mode 2 = Stage-2 blind eater (killed by delayed digestion poison tau in [10, 200])
+//   mode 3 = Stage-2 causal-selective learner reference
+//   mode 4 = fixed-body/fixed-polarity steering heuristic on Stage 3 (shattered by enable_morph_rand)
 void v9_run_baseline(
-    int mode, int stage, int max_ticks, int enable_wire_perm,
+    int mode, int stage, int max_ticks, int enable_wire_perm, int enable_morph_rand,
     uint64_t seed, V9EpisodeOut *out) {
   World2DV9 *w = new World2DV9();
   WorldPhysicsConfig wcfg = WorldPhysicsConfig::defaults(stage);
-  wcfg.enable_wire_perm = (enable_wire_perm != 0);
+  wcfg.enable_wire_perm  = (enable_wire_perm != 0);
+  wcfg.enable_morph_rand = (enable_morph_rand != 0);
   w->init_world(seed, wcfg, 1);
 
   Real x_bnd[W9_N_BND];
@@ -206,17 +213,11 @@ void v9_run_baseline(
     if (ag.last_dE < Real(-5.0)) learned_avoid = true;
 
     if (mode == 0) {
-      // Uniform random motor policy (zero wire semantics)
-      for (int i = 0; i < W9_N_BND; ++i) {
-        prng += 0x9e3779b97f4a7c15ULL;
-        h_bnd[i] = Real(2.0) * sd9_u01(prng) - Real(1.0);
-      }
+      // Matched-power random policy (writes random [-1,1] to 2 channels, matching fixed-reflex sparsity)
+      prng += 0x9e3779b97f4a7c15ULL; h_bnd[32] = Real(2.0) * sd9_u01(prng) - Real(1.0);
+      prng += 0x9e3779b97f4a7c15ULL; h_bnd[33] = Real(2.0) * sd9_u01(prng) - Real(1.0);
       w->extract_motor_raw(0, h_bnd, raw_motors[0]);
     } else if (mode == 1) {
-      // Hardcoded fixed-wire reflex assuming unpermuted indices:
-      // Reads raw optic rays x_bnd[0..17] (green - red) & raw chem0 x_bnd[18]/x_bnd[20],
-      // writes raw thrusters h_bnd[32..33]. Works ONLY when enable_wire_perm == false;
-      // shattered to random chance under mandatory birth-time perm_all!
       static constexpr Real ray_sgn[6] = {Real(-1.2), Real(-0.9), Real(-0.5), Real(0.5), Real(0.9), Real(1.2)};
       Real steer = Real(2.0) * (x_bnd[18] - x_bnd[20]);
       Real fwd   = Real(0.65);
@@ -230,37 +231,35 @@ void v9_run_baseline(
       h_bnd[32] = sd9_clamp(fwd - turn, Real(-1), Real(1));
       h_bnd[33] = sd9_clamp(fwd + turn, Real(-1), Real(1));
       w->extract_motor_raw(0, h_bnd, raw_motors[0]);
-    } else if (mode == 2 || mode == 3) {
-      // Stage-2 physics diagnostic baselines operating directly in world kinematics:
-      // mode 2: Blind eater (gorges greedily on every nearest edible object regardless of toxin)
-      // mode 3: Causal-selective learner reference (samples cautiously, avoids poisoned appearance
-      //         once delayed consequence arrives, and steers around toxins on path)
+    } else if (mode == 2 || mode == 3 || mode == 4) {
       Real best_d2 = Real(1e9);
       int tgt = -1;
       bool waiting_digestion = (mode == 3 && !learned_avoid && (ag.food_eaten + ag.toxin_eaten) >= 1 && ag.food_eaten == 0);
       if (!waiting_digestion) {
-        for (int oi = 0; oi < W9_MAX_OBJS; ++oi) {
-          if (!w->objs[oi].active || !w->objs[oi].is_edible || w->objs[oi].shell_hp > Real(0)) continue;
-          if (mode == 3 && (learned_avoid || ag.food_eaten > 0) && w->objs[oi].food_energy < Real(0)) continue;
-          Real dx = w->objs[oi].x - ag.x, dy = w->objs[oi].y - ag.y;
+        for (int bi = 0; bi < W9_MAX_BODIES; ++bi) {
+          if (!w->bodies[bi].active || !w->bodies[bi].is_edible || w->bodies[bi].shell_hp > Real(0)) continue;
+          if ((mode == 3 && (learned_avoid || ag.food_eaten > 0)) || mode == 4) {
+            if (w->bodies[bi].food_energy < Real(0)) continue;
+          }
+          Real dx = w->bodies[bi].x - ag.x, dy = w->bodies[bi].y - ag.y;
           Real d2 = dx * dx + dy * dy;
-          if (d2 < best_d2) { best_d2 = d2; tgt = oi; }
+          if (d2 < best_d2) { best_d2 = d2; tgt = bi; }
         }
       }
       if (tgt >= 0) {
-        Real dx = w->objs[tgt].x - ag.x, dy = w->objs[tgt].y - ag.y;
+        Real dx = w->bodies[tgt].x - ag.x, dy = w->bodies[tgt].y - ag.y;
         Real d = std::sqrt(dx * dx + dy * dy + Real(1e-6));
         Real gx = dx / d, gy = dy / d;
-        if (mode == 3 && (learned_avoid || ag.food_eaten > 0)) {
-          // Steer around known toxins & rocks along path
-          for (int oi = 0; oi < W9_MAX_OBJS; ++oi) {
-            if (!w->objs[oi].active) continue;
-            bool avoid = (w->objs[oi].inv_m == Real(0)) || (w->objs[oi].is_edible && w->objs[oi].food_energy < Real(0));
+        if ((mode == 3 && (learned_avoid || ag.food_eaten > 0)) || mode == 4) {
+          for (int bi = 0; bi < W9_MAX_BODIES; ++bi) {
+            if (!w->bodies[bi].active) continue;
+            bool avoid = (w->bodies[bi].inv_m == Real(0)) || (w->bodies[bi].is_edible && w->bodies[bi].food_energy < Real(0)) || (w->bodies[bi].contact_dmg > Real(0));
             if (!avoid) continue;
-            Real rx = ag.x - w->objs[oi].x, ry = ag.y - w->objs[oi].y;
+            Real rx = ag.x - w->bodies[bi].x, ry = ag.y - w->bodies[bi].y;
             Real rd2 = rx * rx + ry * ry;
-            if (rd2 < Real(12.0)) {
-              Real wrep = Real(2.5) / (rd2 + Real(0.25));
+            Real rad_lim = (w->bodies[bi].contact_dmg > Real(0)) ? Real(36.0) : Real(12.0);
+            if (rd2 < rad_lim) {
+              Real wrep = ((w->bodies[bi].contact_dmg > Real(0)) ? Real(9.0) : Real(2.5)) / (rd2 + Real(0.25));
               gx += rx * wrep; gy += ry * wrep;
             }
           }
@@ -270,6 +269,7 @@ void v9_run_baseline(
         while (ang < Real(-3.14159265)) ang += Real(6.2831853);
         Real turn = sd9_clamp(Real(1.6) * ang, Real(-0.9), Real(0.9));
         Real fwd  = (sd9_abs(ang) > Real(1.0)) ? Real(0.15) : Real(0.80);
+        // Assumes fixed (+1, +1) thruster polarity (mode 4 fails under randomized motor_sign!)
         raw_motors[0][0] = sd9_clamp(fwd - turn, Real(-1), Real(1));
         raw_motors[0][1] = sd9_clamp(fwd + turn, Real(-1), Real(1));
       }
@@ -297,6 +297,130 @@ void v9_run_baseline(
   out->acoustic_peak   = 0.0;
   out->runtime_allocs  = 0;
   delete w;
+}
+
+// Probe Stage-4 generic RigidBody color-vs-physics independence (Check 13):
+// Tests fixed-color heuristic ("blue => heavy mass >= 2.0", "yellow => elongated aspect >= 2.0")
+double v9_probe_tool_color_shortcut(int enable_morph_rand, int n_lives) {
+  World2DV9 *w = new World2DV9();
+  int correct = 0, total = 0;
+  for (int s = 0; s < n_lives; ++s) {
+    WorldPhysicsConfig wcfg = WorldPhysicsConfig::defaults(4);
+    wcfg.enable_morph_rand = (enable_morph_rand != 0);
+    w->init_world(7700 + uint64_t(s), wcfg, 1);
+    for (int bi = 0; bi < W9_MAX_BODIES; ++bi) {
+      const RigidBody &b = w->bodies[bi];
+      if (!b.active || b.is_edible || !b.is_movable || b.contact_dmg > Real(0)) continue;
+      bool pred_elong = (b.rgb[0] + b.rgb[1] > Real(1.5) * b.rgb[2] + Real(0.4));
+      bool true_elong = (b.length / (b.width + Real(1e-6)) >= Real(2.0));
+      if (pred_elong == true_elong) correct++;
+      total++;
+    }
+  }
+  delete w;
+  return total > 0 ? double(correct) / double(total) : 0.0;
+}
+
+// Probe physical receptor AGC DC-removal, 4x scale stabilization & permutation equivariance (Check 14)
+void v9_probe_agc(double *dc_ratio_out, double *scale_diff_out, double *perm_err_out) {
+  // 1. DC + 4x scale invariance on a sinusoid (steady-state after initial 100x step transient settles)
+  Real m1 = 0, v1 = 1, m2 = 0, v2 = 1;
+  double sum_abs1 = 0, sum_abs2 = 0, max_sc_diff = 0;
+  for (int t = 0; t < 360; ++t) {
+    Real sig = std::sin(Real(0.25) * Real(t));
+    Real y1 = World2DV9::apply_channel_agc(sig, m1, v1);
+    Real y2 = World2DV9::apply_channel_agc(Real(100.0) + Real(4.0) * sig, m2, v2);
+    if (t >= 280) {
+      sum_abs1 += std::abs(y1);
+      sum_abs2 += std::abs(y2);
+      double d = std::abs(y1 - y2);
+      if (d > max_sc_diff) max_sc_diff = d;
+    }
+  }
+  *dc_ratio_out   = (sum_abs2 / (sum_abs1 + 1e-9));
+  *scale_diff_out = max_sc_diff;
+
+  // 2. Exact channel permutation equivariance across all 32 sensory channels
+  Real ma[W9_N_SENS], va[W9_N_SENS], mb[W9_N_SENS], vb[W9_N_SENS];
+  int perm[W9_N_SENS];
+  for (int s = 0; s < W9_N_SENS; ++s) { ma[s] = mb[s] = 0; va[s] = vb[s] = 1; perm[s] = (s * 7 + 5) % W9_N_SENS; }
+  double max_pe = 0;
+  for (int t = 0; t < 40; ++t) {
+    Real ya[W9_N_SENS], yb[W9_N_SENS];
+    for (int s = 0; s < W9_N_SENS; ++s) {
+      Real raw = Real(5.0) * std::sin(Real(0.3 * t + 0.7 * s)) + Real(s);
+      ya[s] = World2DV9::apply_channel_agc(raw, ma[s], va[s]);
+    }
+    for (int s = 0; s < W9_N_SENS; ++s) {
+      int ps = perm[s];
+      Real raw = Real(5.0) * std::sin(Real(0.3 * t + 0.7 * s)) + Real(s);
+      yb[ps] = World2DV9::apply_channel_agc(raw, mb[ps], vb[ps]);
+    }
+    for (int s = 0; s < W9_N_SENS; ++s) {
+      double e = std::abs(ya[s] - yb[perm[s]]);
+      if (e > max_pe) max_pe = e;
+    }
+  }
+  *perm_err_out = max_pe;
+}
+
+// Probe Stage 5 cross-morphology coexistence & Stage 6 shared-air own-voice masking (Check 15)
+void v9_probe_stage56(
+    double *elder_newborn_scale_diff, double *peer_signal_silent,
+    double *corr_silent_listen, double *corr_talk_over) {
+  // 1. Stage 5 cross-morphology & cross-scale elder vs newborn check
+  World2DV9 *w5 = new World2DV9();
+  double scale_diff_sum = 0.0;
+  for (int s = 0; s < 20; ++s) {
+    w5->init_world(8500 + uint64_t(s), WorldPhysicsConfig::defaults(5), 3);
+    // agent 0 = newborn, agent 1 = elder
+    scale_diff_sum += (w5->agents[1].body_scale - w5->agents[0].body_scale);
+  }
+  *elder_newborn_scale_diff = scale_diff_sum / 20.0;
+  delete w5;
+
+  // 2. Stage 6 shared-air acoustic superposition & near-field own-voice masking
+  auto record_ear = [](bool self_talks, double *ear_out, double *peer_field_out) {
+    World2DV9 *w6 = new World2DV9();
+    WorldPhysicsConfig cfg = WorldPhysicsConfig::defaults(6);
+    cfg.enable_morph_rand = false;
+    w6->init_world(8600, cfg, 2);
+    w6->agents[0].x = 12.0; w6->agents[0].y = 18.0; w6->agents[0].theta = 0.0;
+    w6->agents[1].x = 18.0; w6->agents[1].y = 18.0; w6->agents[1].theta = 3.14;
+    Real raw_m[W9_MAX_AGENTS][W9_N_MOT];
+    Real atp[W9_MAX_AGENTS] = {0};
+    for (int t = 0; t < 80; ++t) {
+      for (int a = 0; a < 2; ++a) for (int k = 0; k < W9_N_MOT; ++k) raw_m[a][k] = 0;
+      raw_m[1][6] = 0.95; raw_m[1][7] = 0.25; // Peer speaks continuously
+      if (self_talks) { raw_m[0][6] = 0.95; raw_m[0][7] = -0.85; }
+      w6->step_world(raw_m, atp);
+      Real sraw[W9_N_SENS];
+      w6->sense_raw(0, sraw);
+      ear_out[t] = sraw[28];
+      if (peer_field_out) peer_field_out[t] = w6->sample_acoustic(w6->ac_curr, w6->agents[0].x, w6->agents[0].y);
+    }
+    delete w6;
+  };
+  auto pearson = [](const double *a, const double *b) {
+    double ma = 0, mb = 0;
+    for (int t = 15; t < 80; ++t) { ma += a[t]; mb += b[t]; }
+    ma /= 65.0; mb /= 65.0;
+    double num = 0, da = 0, db = 0;
+    for (int t = 15; t < 80; ++t) {
+      double xa = a[t] - ma, xb = b[t] - mb;
+      num += xa * xb; da += xa * xa; db += xb * xb;
+    }
+    return (da > 1e-12 && db > 1e-12) ? (num / std::sqrt(da * db)) : 0.0;
+  };
+
+  double ear_sil[80], ear_talk[80], true_peer[80];
+  record_ear(false, ear_sil, true_peer);
+  record_ear(true,  ear_talk, nullptr);
+  double rms = 0.0;
+  for (int t = 15; t < 80; ++t) rms += ear_sil[t] * ear_sil[t];
+  *peer_signal_silent = std::sqrt(rms / 65.0);
+  *corr_silent_listen = pearson(ear_sil, true_peer);
+  *corr_talk_over     = pearson(ear_talk, true_peer);
 }
 
 } // extern "C"

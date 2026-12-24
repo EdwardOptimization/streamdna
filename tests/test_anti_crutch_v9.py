@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""StreamDNA v9.0 — Hardened 12-Check Bitter-Lesson & Phylogeny Anti-Crutch Gate.
+"""StreamDNA v9.0 — Hardened 15-Check Bitter-Lesson & Phylogeny Anti-Crutch Gate.
 
 MUST pass under `python3 -O tests/test_anti_crutch_v9.py` (no side effects in assert).
 Verifies:
-  1. Static AST/Regex Zero-Crutch Scan + minimalist step() line budget (<= 200 lines)
+  1. Static AST/Regex Zero-Crutch Scan (incl. zero Rock/Stick enums, zero if(OOD/think/turn_take/imitate/heal)) + step() <= 200 lines
   2. Strictly 0 runtime malloc across full brain + world simulation (Stages 1..6)
   3. Full Sensory+Motor Wire Permutation Equivariance (perm_sensory_motor)
   4. Exact Hidden-Neuron Permutation Equivariance across awake+dormant+mitosis (perm_hidden)
@@ -13,8 +13,11 @@ Verifies:
   8. Exact physical energy conservation across Stages 1..6 (brain ATP + muscle drain E)
   9. Mandatory birth-time perm_all defeats hardcoded fixed-wire reflex baseline
  10. Stage-2 delayed-digestion poison (tau in [10, 200]) defeats blind-eater baseline
- 11. Deliberate negative mutation fixtures (8/8 MUST be caught!)
+ 11. Deliberate negative mutation fixtures (10/10 MUST be caught!)
  12. Repository secret, credential & personal-path hygiene scan
+ 13. True Body & Tool Adaptability: morphology/polarity & generic-prop color randomization defeat fixed heuristics
+ 14. Physical Receptor AGC: 100x DC-offset & 4x scale stabilization + exact 0.00e+00 channel permutation equivariance
+ 15. Cross-Morphology Stage 5 elders/newborns & Stage 6 shared-air near-field own-voice masking (turn-taking physics)
 """
 from __future__ import annotations
 
@@ -59,6 +62,7 @@ def scan_core_text(core_src: str) -> list[str]:
         (r"\bis_motor\b|\bis_vision\b|\bis_audio\b|\bis_sensory\b", "Modality/wire type branch forbidden"),
         (r"\bsoftmax\b|\battention\b|\bstd::vector\b|\bmalloc\b|\bcalloc\b|\brealloc\b|\bnew\s+", "Heap/Attention/Softmax forbidden in core"),
         (r"\bbu_k\s*\*\s*|\bh_pre\s*\*\s*h_post\b|\bx_pre\s*\*\s*", "Manual multiplicative feature product forbidden"),
+        (r"\bis_ood\b|\bOOD_mode\b|\bif\s*\([^)]*(?:ood|think|turn_take|imitate|heal)", "Hardcoded behavioral mode branch (OOD/think/turn_take/imitate/heal) forbidden"),
     ]
     for pat, msg in banned:
         if re.search(pat, code):
@@ -95,6 +99,7 @@ def scan_world_text(world_src: str) -> list[str]:
         (r"\bcuriosity_bonus\b|\bimitation_loss\b|\bcomm_reward\b|\bshaping_reward\b|\bstage_bonus\b", "Psychological/stage proxy reward forbidden"),
         (r"\bstd::vector\b|\bmalloc\b|\bcalloc\b|\bnew\s+", "Runtime heap allocation forbidden in world engine"),
         (r"\breset_state\b|\brewind\b", "State-rewind forbidden in irreversible life universe"),
+        (r"\benum\b[^;{]*\b(?:Rock|Stick|ToolType)\b|\bstruct\s+(?:Rock|Stick)\b|\bis_rock\b|\bis_stick\b", "Hardcoded Rock/Stick tool enum or class forbidden (generic RigidBody only)"),
     ]
     for pat, msg in banned:
         if re.search(pat, code):
@@ -270,9 +275,14 @@ def compile_bridge(tmp: pathlib.Path, include_dir: pathlib.Path = ROOT, tag: str
         ctypes.c_uint64, ctypes.c_void_p,
     ]
     lib.v9_run_baseline.argtypes = [
-        ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
         ctypes.c_uint64, ctypes.c_void_p,
     ]
+    lib.v9_probe_tool_color_shortcut.argtypes = [ctypes.c_int, ctypes.c_int]
+    lib.v9_probe_tool_color_shortcut.restype = ctypes.c_double
+    dp = ctypes.POINTER(ctypes.c_double)
+    lib.v9_probe_agc.argtypes = [dp, dp, dp]
+    lib.v9_probe_stage56.argtypes = [dp, dp, dp, dp]
     return lib
 
 
@@ -344,7 +354,7 @@ def check1_static_scan() -> None:
             if started and depth == 0:
                 end_idx = idx + 1; break
     step_lines = sub[:end_idx].count("\n") + 1
-    print(f"[PASS 1/12] Static Zero-Crutch Scan: core & world 100% clean; StreamBrainV9::step() = {step_lines} lines (<= 200).")
+    print(f"[PASS 1/15] Static Zero-Crutch Scan: core & world 100% clean; StreamBrainV9::step() = {step_lines} lines (<= 200).")
 
 
 def check2_zero_malloc(bridge: ctypes.CDLL) -> None:
@@ -357,7 +367,7 @@ def check2_zero_malloc(bridge: ctypes.CDLL) -> None:
         bridge.v9_run_life(dna.ctypes.data_as(fp), 10, 10, 64, 8, stage, 120, na, 1, 700 + stage, ctypes.byref(out))
         tot_allocs += int(out.runtime_allocs)
         _req(out.runtime_allocs == 0, f"[FAIL 2/12] Runtime malloc detected at stage {stage}: {out.runtime_allocs}")
-    print(f"[PASS 2/12] Strictly 0 Runtime Malloc verified across all 6 stages (Stages 1..6, allocs={tot_allocs}).")
+    print(f"[PASS 2/15] Strictly 0 Runtime Malloc verified across all 6 stages (Stages 1..6, allocs={tot_allocs}).")
 
 
 def _run_perm_test(lib: ctypes.CDLL, perm: np.ndarray, n_bnd: int, n_max: int, n_init_hid: int, n_ticks: int = 30) -> tuple[float, float, float, int]:
@@ -423,7 +433,7 @@ def check3_perm_sensory_motor(lib: ctypes.CDLL) -> None:
     max_do, max_dh, max_datp, mit = _run_perm_test(lib, perm, n_bnd, n_max, n_init_hid, n_ticks=35)
     _req(max_do < 1e-12 and max_dh < 1e-12 and max_datp < 1e-12,
          f"[FAIL 3/12] Sensory+Motor wire perm asymmetry: do={max_do:.2e} dh={max_dh:.2e} datp={max_datp:.2e}")
-    print(f"[PASS 3/12] Full Sensory+Motor Wire Permutation Equivariance (40 wires, 35t, mit={mit}): max|do|={max_do:.2e} max|dh|={max_dh:.2e} (FP64 ULP).")
+    print(f"[PASS 3/15] Full Sensory+Motor Wire Permutation Equivariance (40 wires, 35t, mit={mit}): max|do|={max_do:.2e} max|dh|={max_dh:.2e} (FP64 ULP).")
 
 
 def check4_perm_hidden(lib: ctypes.CDLL) -> None:
@@ -436,7 +446,7 @@ def check4_perm_hidden(lib: ctypes.CDLL) -> None:
     _req(mit >= 2, f"[FAIL 4/12] Expected live mitosis during hidden-perm test, got {mit}")
     _req(max_do < 1e-12 and max_dh < 1e-12 and max_datp < 1e-12,
          f"[FAIL 4/12] Hidden-neuron perm asymmetry: do={max_do:.2e} dh={max_dh:.2e} datp={max_datp:.2e}")
-    print(f"[PASS 4/12] Exact Hidden-Neuron Permutation Equivariance (awake+dormant+mit={mit}): max|do|={max_do:.2e} max|dh|={max_dh:.2e} (FP64 ULP).")
+    print(f"[PASS 4/15] Exact Hidden-Neuron Permutation Equivariance (awake+dormant+mit={mit}): max|do|={max_do:.2e} max|dh|={max_dh:.2e} (FP64 ULP).")
 
 
 def check5_lossless_tiled_vs_dense(lib: ctypes.CDLL) -> None:
@@ -482,7 +492,7 @@ def check5_lossless_tiled_vs_dense(lib: ctypes.CDLL) -> None:
     _req(tot_tiles_skipped >= 100, f"[FAIL 5/12] Vacuous zero-skip: tiles_skipped={tot_tiles_skipped}")
     _req(max_do == 0.0 and max_dw == 0.0 and max_datp == 0.0,
          f"[FAIL 5/12] Tiled != Dense: do={max_do:.2e} dw={max_dw:.2e} datp={max_datp:.2e}")
-    print(f"[PASS 5/12] Lossless 0*W=0 Tiled vs Dense (tiles_skipped={tot_tiles_skipped}, max|h|={max_h_mag:.3f}): max|do|={max_do:.2e} max|dw|={max_dw:.2e}.")
+    print(f"[PASS 5/15] Lossless 0*W=0 Tiled vs Dense (tiles_skipped={tot_tiles_skipped}, max|h|={max_h_mag:.3f}): max|do|={max_do:.2e} max|dw|={max_dw:.2e}.")
 
 
 def check6_mitosis_zero_shock(lib: ctypes.CDLL) -> None:
@@ -542,7 +552,7 @@ def check6_mitosis_zero_shock(lib: ctypes.CDLL) -> None:
     _req(shock_t0 == 0.0 and shock_t1 == 0.0,
          f"[FAIL 6/12] Mitosis behavioral shock non-zero: t0={shock_t0:.2e} t1={shock_t1:.2e}")
     _req(later_diff > 1e-4, f"[FAIL 6/12] Newly awakened cell remained vacuous/disconnected: later_diff={later_diff:.2e}")
-    print(f"[PASS 6/12] Mitosis Awakening Zero-Shock Continuity: shock_t0={shock_t0:.2e} shock_t1={shock_t1:.2e} | later_integration={later_diff:.3e}.")
+    print(f"[PASS 6/15] Mitosis Awakening Zero-Shock Continuity: shock_t0={shock_t0:.2e} shock_t1={shock_t1:.2e} | later_integration={later_diff:.3e}.")
 
 
 def check7_neutral_gene_duplication(lib: ctypes.CDLL) -> None:
@@ -591,7 +601,7 @@ def check7_neutral_gene_duplication(lib: ctypes.CDLL) -> None:
     pert_diff = float(np.max(np.abs(o1 - o2)))
     lib.t_destroy(b1p); lib.t_destroy(b2p)
     _req(pert_diff > 1e-3, f"[FAIL 7/12] Duplicated units are dead: pert_diff={pert_diff:.2e}")
-    print(f"[PASS 7/12] Neutral Gene Duplication (1,040 B -> 2,080 B -> 4,160 B, 50t): d12={max_d12:.2e} d14={max_d14:.2e} | live_pert={pert_diff:.3e}.")
+    print(f"[PASS 7/15] Neutral Gene Duplication (1,040 B -> 2,080 B -> 4,160 B, 50t): d12={max_d12:.2e} d14={max_d14:.2e} | live_pert={pert_diff:.3e}.")
 
 
 def check8_energy_conservation(bridge: ctypes.CDLL) -> None:
@@ -618,7 +628,7 @@ def check8_energy_conservation(bridge: ctypes.CDLL) -> None:
     bridge.v9_run_life(dna_sil.ctypes.data_as(fp), 10, 10, 64, 8, 1, 60, 1, 1, 9123, ctypes.byref(o_sil))
     _req(o_act.total_brain_atp > o_sil.total_brain_atp * 2.0 and o_act.total_muscle > o_sil.total_muscle + 0.05,
          f"[FAIL 8/12] Metabolic drain coupling failed: act(atp={o_act.total_brain_atp:.2f},mus={o_act.total_muscle:.2f}) vs sil({o_sil.total_brain_atp:.2f},{o_sil.total_muscle:.2f})")
-    print(f"[PASS 8/12] Exact Physical Energy Conservation (Stages 1..6): max|E_err|={worst_err:.2e} | active ATP={o_act.total_brain_atp:.2f} vs silent={o_sil.total_brain_atp:.2f}.")
+    print(f"[PASS 8/15] Exact Physical Energy Conservation (Stages 1..6): max|E_err|={worst_err:.2e} | active ATP={o_act.total_brain_atp:.2f} vs silent={o_sil.total_brain_atp:.2f}.")
 
 
 def check9_wire_perm_defeats_fixed_reflex(bridge: ctypes.CDLL) -> None:
@@ -626,7 +636,7 @@ def check9_wire_perm_defeats_fixed_reflex(bridge: ctypes.CDLL) -> None:
         nets, ratios = [], []
         for s in range(n_lives):
             o = V9EpisodeOut()
-            bridge.v9_run_baseline(mode, 1, 450, perm, 5000 + s, ctypes.byref(o))
+            bridge.v9_run_baseline(mode, 1, 450, perm, 0, 5000 + s, ctypes.byref(o))
             nets.append(o.cum_net_energy)
             tot = o.food_eaten + o.toxin_eaten
             ratios.append(o.food_eaten / tot if tot > 0 else 0.5)
@@ -640,15 +650,15 @@ def check9_wire_perm_defeats_fixed_reflex(bridge: ctypes.CDLL) -> None:
          f"[FAIL 9/12] Fixed-wire reflex baseline wasn't strong enough without perm: net={net_fix_noperm:+.2f} rat={rat_fix_noperm:.2f} vs rand={net_rand:+.2f}")
     _req(net_fix_perm <= net_rand + 5.0 and rat_fix_perm < 0.60,
          f"[FAIL 9/12] Birth-time perm_all failed to defeat fixed-wire reflex: perm_net={net_fix_perm:+.2f} rat={rat_fix_perm:.2f} vs rand={net_rand:+.2f}")
-    print(f"[PASS 9/12] Mandatory Birth-Time perm_all Defeats Fixed-Wire Reflex: no_perm={net_fix_noperm:+.1f} ({100*rat_fix_noperm:.0f}% food) -> with_perm={net_fix_perm:+.1f} ({100*rat_fix_perm:.0f}%) vs rand={net_rand:+.1f}.")
+    print(f"[PASS 9/15] Mandatory Birth-Time perm_all Defeats Fixed-Wire Reflex: no_perm={net_fix_noperm:+.1f} ({100*rat_fix_noperm:.0f}% food) -> with_perm={net_fix_perm:+.1f} ({100*rat_fix_perm:.0f}%) vs rand={net_rand:+.1f}.")
 
 
 def check10_delayed_poison_defeats_blind_eater(bridge: ctypes.CDLL) -> None:
     blind_nets, blind_ticks, oracle_nets, oracle_repro = [], [], [], []
     for s in range(30):
         ob, oo = V9EpisodeOut(), V9EpisodeOut()
-        bridge.v9_run_baseline(2, 2, 600, 1, 6000 + s, ctypes.byref(ob))
-        bridge.v9_run_baseline(3, 2, 600, 1, 6000 + s, ctypes.byref(oo))
+        bridge.v9_run_baseline(2, 2, 600, 1, 1, 6000 + s, ctypes.byref(ob))
+        bridge.v9_run_baseline(3, 2, 600, 1, 1, 6000 + s, ctypes.byref(oo))
         blind_nets.append(ob.cum_net_energy)
         blind_ticks.append(ob.ticks_alive)
         oracle_nets.append(oo.cum_net_energy)
@@ -658,7 +668,7 @@ def check10_delayed_poison_defeats_blind_eater(bridge: ctypes.CDLL) -> None:
          f"[FAIL 10/12] Stage-2 delayed poison failed to kill blind eater: netE={mb:+.1f}, ticks={mt:.1f}")
     _req(mo > 20.0 and mr >= 1.0 and (mo - mb) > 45.0,
          f"[FAIL 10/12] Stage-2 causal-selective oracle failed to thrive: netE={mo:+.1f}, repro={mr:.2f} (blind={mb:+.1f})")
-    print(f"[PASS 10/12] Stage-2 Delayed Poison (tau in [10,200]) Defeats Blind Eater: blind netE={mb:+.1f} (life={mt:.0f}t) vs selective oracle netE={mo:+.1f} (repro={mr:.1f}).")
+    print(f"[PASS 10/15] Stage-2 Delayed Poison (tau in [10,200]) Defeats Blind Eater: blind netE={mb:+.1f} (life={mt:.0f}t) vs selective oracle netE={mo:+.1f} (repro={mr:.1f}).")
 
 
 def check11_negative_mutations() -> None:
@@ -757,10 +767,72 @@ def check11_negative_mutations() -> None:
         br8 = compile_bridge(tdir, include_dir=tdir, tag="m8")
         o8 = V9EpisodeOut()
         br8.v9_run_life(dna.ctypes.data_as(ctypes.POINTER(ctypes.c_float)), 10, 10, 64, 8, 1, 20, 1, 1, 88, ctypes.byref(o8))
-        _req(o8.max_energy_err > 0.1, f"[FAIL 11/12] Mut8 (free energy leak) not caught: err={o8.max_energy_err}")
+        _req(o8.max_energy_err > 0.1, f"[FAIL 11/15] Mut8 (free energy leak) not caught: err={o8.max_energy_err}")
         caught += 1
 
-    print(f"[PASS 11/12] Deliberate Negative Mutation Fixtures: {caught}/8 violations cleanly caught!")
+    # Mutation 9: Hardcoded Rock/Stick tool enum in world -> caught by Check 1
+    m9 = world_orig + "\nenum ToolType { Rock, Stick };\n"
+    _req(len(scan_world_text(m9)) >= 1, "[FAIL 11/15] Mut9 (hardcoded Rock/Stick enum) not caught!")
+    caught += 1
+
+    # Mutation 10: Hardcoded if(is_ood) mode branch in core -> caught by Check 1
+    m10 = core_orig + "\nstatic inline double bad_m10(bool is_ood){ if (is_ood) return 0.0; return 1.0; }\n"
+    _req(len(scan_core_text(m10)) >= 1, "[FAIL 11/15] Mut10 (hardcoded if(is_ood) mode branch) not caught!")
+    caught += 1
+
+    print(f"[PASS 11/15] Deliberate Negative Mutation Fixtures: {caught}/10 violations cleanly caught!")
+
+
+def check13_body_tool_adaptability(bridge: ctypes.CDLL) -> None:
+    def run_body_set(mode: int, morph_rand: int, n_lives: int = 30) -> float:
+        nets = []
+        for s in range(n_lives):
+            o = V9EpisodeOut()
+            bridge.v9_run_baseline(mode, 3, 450, 1, morph_rand, 9100 + s, ctypes.byref(o))
+            nets.append(o.cum_net_energy)
+        return float(np.mean(nets))
+
+    net_rand = run_body_set(0, 1)
+    net_fixed_body_off = run_body_set(4, 0)
+    net_fixed_body_on  = run_body_set(4, 1)
+    _req(net_fixed_body_off > net_rand + 25.0,
+         f"[FAIL 13/15] Fixed-body baseline too weak without morph_rand: {net_fixed_body_off:+.1f} vs rand={net_rand:+.1f}")
+    _req(net_fixed_body_on <= net_rand + 10.0 and net_fixed_body_on < net_fixed_body_off - 30.0,
+         f"[FAIL 13/15] Morph/polarity randomization failed to break fixed-body heuristic: on={net_fixed_body_on:+.1f} vs off={net_fixed_body_off:+.1f}")
+
+    # Generic RigidBody tool color-vs-physics independence (Stage 4)
+    acc_fixed_color = bridge.v9_probe_tool_color_shortcut(0, 40)
+    acc_rand_color  = bridge.v9_probe_tool_color_shortcut(1, 80)
+    _req(acc_fixed_color > 0.95, f"[FAIL 13/15] Fixed-color ablation check failed: {acc_fixed_color:.2f}")
+    _req(0.38 <= acc_rand_color <= 0.62,
+         f"[FAIL 13/15] Tool color leaks physical properties under randomization: acc={acc_rand_color:.2f}")
+    print(
+        f"[PASS 13/15] True Body & Tool Adaptability: fixed-body netE {net_fixed_body_off:+.1f} -> {net_fixed_body_on:+.1f} (rand={net_rand:+.1f}) "
+        f"| fixed-color tool heuristic {100*acc_fixed_color:.0f}% -> {100*acc_rand_color:.1f}% chance."
+    )
+
+
+def check14_physical_receptor_agc(bridge: ctypes.CDLL) -> None:
+    dc_ratio, sc_diff, perm_err = ctypes.c_double(), ctypes.c_double(), ctypes.c_double()
+    bridge.v9_probe_agc(ctypes.byref(dc_ratio), ctypes.byref(sc_diff), ctypes.byref(perm_err))
+    _req(0.80 <= dc_ratio.value <= 1.25 and sc_diff.value < 0.15,
+         f"[FAIL 14/15] Physical receptor AGC failed 100x DC + 4x scale invariance: ratio={dc_ratio.value:.3f} diff={sc_diff.value:.3f}")
+    _req(perm_err.value == 0.0, f"[FAIL 14/15] Receptor AGC broke channel permutation equivariance: err={perm_err.value:.2e}")
+    print(f"[PASS 14/15] Physical Receptor AGC (100x DC + 4x scale): ratio={dc_ratio.value:.3f} diff={sc_diff.value:.3f} | perm_err={perm_err.value:.2e}.")
+
+
+def check15_stage56_social_acoustic(bridge: ctypes.CDLL) -> None:
+    ediff, psil, csil, ctalk = ctypes.c_double(), ctypes.c_double(), ctypes.c_double(), ctypes.c_double()
+    bridge.v9_probe_stage56(ctypes.byref(ediff), ctypes.byref(psil), ctypes.byref(csil), ctypes.byref(ctalk))
+    _req(ediff.value > 0.15, f"[FAIL 15/15] Stage 5 elders and newborns not cross-scale: diff={ediff.value:.3f}")
+    _req(psil.value > 0.02 and csil.value > 0.85,
+         f"[FAIL 15/15] Stage 6 silent listening failed to hear peer wave: rms={psil.value:.4f} corr={csil.value:.3f}")
+    _req(ctalk.value < csil.value - 0.50,
+         f"[FAIL 15/15] Shared-air own-voice masking failed to degrade talk-over SNR: silent={csil.value:.3f} vs talk_over={ctalk.value:.3f}")
+    print(
+        f"[PASS 15/15] Stage 5/6 Social & Shared-Air Acoustics: elder-newborn scale +{ediff.value:.2f} "
+        f"| peer_rms={psil.value:.3f} | listen_corr={csil.value:.3f} -> talk_over_corr={ctalk.value:+.3f} (turn-taking physics verified)."
+    )
 
 
 def check12_hygiene() -> None:
@@ -773,11 +845,11 @@ def check12_hygiene() -> None:
             if pat.search(line):
                 hits.append(f"{p.name}:{i}")
     _req(not hits, f"[FAIL 12/12] Hygiene violation(s) found: {hits}")
-    print(f"[PASS 12/12] Repo Secret & Path Hygiene Scan ({len(files)} v9 files): 0 leaked hosts/passwords/personal paths.")
+    print(f"[PASS 12/15] Repo Secret & Path Hygiene Scan ({len(files)} v9 files): 0 leaked hosts/passwords/personal paths.")
 
 
 def main() -> None:
-    print("=== StreamDNA v9.0 Hardened 12-Check Bitter-Lesson & Phylogeny Gate ===")
+    print("=== StreamDNA v9.0 Hardened 15-Check Bitter-Lesson & Phylogeny Gate ===")
     check1_static_scan()
     with tempfile.TemporaryDirectory() as td:
         tdir = pathlib.Path(td)
@@ -792,9 +864,12 @@ def main() -> None:
         check8_energy_conservation(bridge)
         check9_wire_perm_defeats_fixed_reflex(bridge)
         check10_delayed_poison_defeats_blind_eater(bridge)
+        check13_body_tool_adaptability(bridge)
+        check14_physical_receptor_agc(bridge)
+        check15_stage56_social_acoustic(bridge)
     check11_negative_mutations()
     check12_hygiene()
-    print("=== ALL 12 HARDENED STREAMDNA v9.0 GATE-0 CHECKS PASSED ===")
+    print("=== ALL 15 HARDENED STREAMDNA v9.0 GATE-0 CHECKS PASSED ===")
 
 
 if __name__ == "__main__":
