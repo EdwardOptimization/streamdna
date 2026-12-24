@@ -39,11 +39,10 @@ def evolve_seed(lib: ctypes.CDLL, seed: int, gens: int, pop_size: int, n_worlds:
         tag = "ZERO-PRIOR PURE A"
 
     if staged_b2a:
-        sigma = np.full(DNA_DIM, 0.12, dtype=np.float64)
-        sigma[312:532] = 0.035  # keep Route-B L_phi steady
-        sigma[532:630] = 0.20
-        sigma[630:]    = 0.0
-        lr_base, vel_cap = 0.14, 0.22
+        # Unthrottled L_phi adaptation so L_phi discovers dopamine-gated valence plasticity (dw_val=0 when valence==0)!
+        sigma = np.full(DNA_DIM, 0.30, dtype=np.float64)
+        sigma[630:] = 0.0
+        lr_base, vel_cap = 0.30, 0.48
     else:
         sigma = np.full(DNA_DIM, 0.45, dtype=np.float64)
         sigma[630:] = 0.0
@@ -86,8 +85,6 @@ def evolve_seed(lib: ctypes.CDLL, seed: int, gens: int, pop_size: int, n_worlds:
         r_pos, r_neg = ranks[0::2][:n_pairs], ranks[1::2][:n_pairs]
         grad_mu  = ((r_pos - r_neg)[:, None] * eps * sigma[None, :]).mean(axis=0)
         grad_sig = (0.5 * (r_pos + r_neg)[:, None] * (eps * eps - 1.0) * sigma[None, :]).mean(axis=0)
-        if staged_b2a:
-            grad_mu[312:532] *= 0.25
 
         prog = g / float(max(1, gens))
         lr = lr_base * (0.15 + 0.85 * 0.5 * (1.0 + math.cos(math.pi * prog)))
@@ -99,12 +96,7 @@ def evolve_seed(lib: ctypes.CDLL, seed: int, gens: int, pop_size: int, n_worlds:
         mu[630:] = 0.0
 
         sigma = sigma * np.exp(np.clip(0.05 * (grad_sig / (float(np.linalg.norm(grad_sig)) + 1e-8)), -0.15, 0.15))
-        if staged_b2a:
-            sigma[0:312]   = np.clip(sigma[0:312],   0.03, 0.22)
-            sigma[312:532] = np.clip(sigma[312:532], 0.01, 0.07)
-            sigma[532:630] = np.clip(sigma[532:630], 0.05, 0.35)
-        else:
-            sigma[:630] = np.clip(sigma[:630], 0.06, 0.70)
+        sigma[:630] = np.clip(sigma[:630], 0.05, 0.65)
         sigma[630:] = 0.0
 
         if g % 25 == 0 or g == gens - 1:

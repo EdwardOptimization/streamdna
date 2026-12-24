@@ -301,3 +301,33 @@ After exposing two subtle anti-scaling bugs in `v5.0` (nonzero drift of `L_phi2`
 - **Verified Demo-11 Staged `Route B → Route A` Pipeline Extended to Frozen `v7.1`**:
   - Built bit-exact PyTorch differentiable twin [`v7_torch_twin.py`](demos/20_streamdna_v7_gate2/v7_torch_twin.py) (verified `< 1e-12` IEEE FP64 parity: `max|do| = 1.19e-13` against C++17 `core/streamdna_v7.hpp`) plus Stage-1 BPTT & Stage-2 CUDA PGPE (`--staged-b2a`) pipelines for Gate-2 (zero-CEM MuJoCo) and Gate-3 (zero-`W_ep` long-delay attribution).
 
+---
+
+### Phase 15 · Honest Frozen-`v7.1` Boundary Audit on Gate-2 (Zero-CEM Real 3D MuJoCo) & Gate-3 (Zero-`W_ep` Long-Delay Attribution)
+
+Strictly obeying [`AGENTS.md`](AGENTS.md) (**ZERO `core/streamdna_v7.hpp` crutches, ZERO CEM/`W_tr`/`V_eta`/`W_ep`/`W_fam`, ZERO audit watering, `7/7` `tests/test_anti_crutch.py` green**), we subjected the exact same frozen `2,560 B` `StreamDNA v7.1` architecture to both Stage-1 PyTorch BPTT (`Route B`) and Stage-2 CUDA PGPE (`Route A`, plus Pure-A controls) across dual RTX 5090 GPUs, followed by local IEEE FP64 blind audits. Both gates hit clean, mathematically verified **architectural ceilings** (not optimization bugs):
+
+#### Gate-2 (Zero-CEM Continuous Visual Dreaming & Real 3D MuJoCo Canyon, [`results/20_streamdna_v7_gate2/audit_v71_gate2.json`](results/20_streamdna_v7_gate2/audit_v71_gate2.json))
+- **Key Diagnostic Discoveries**:
+  1. **Uncentered `R²` Mirage Exposed & Fixed**: Static identity copy (`x_hat = v_0`) and constant `v_hat` cheated uncentered `R²` up to `+0.78 / +0.90` with zero steering ability. Replacing with opposite-action `(+u vs -u)` centered motion delta (`v_4 - v_0` via dedicated `v0_buf`) and variance-centered `ValR2` eliminated all false positives.
+  2. **Depth/Width Compression vs. Bilinear `v ⊗ u` Ceiling**: Cross-validated ridge probing revealed `x0 CV-R² = +0.973` vs `L3 [164,96,96] h_top CV-R² = -0.284`, jumping to `+0.476 (+0.77 corr)` online on wider `L2 [164,256]` (`OLS(h_top) = +0.754` at `W=512`). However, action-contrastive probing from identical canyon poses proved that `L2 [164,256]`'s `+0.77` correlation was pose-autocorrelation while **action-conditioned contrast `v_hat(+u) - v_hat(-u)` sat at chance (`corr = -0.032..+0.067, sign_acc = 51.6–52.3%`)**.
+  3. **Dual-Method `L2 [164,256]` Proof (`S101/S202/S303`)**: Staged `B → A` achieved genuine positive 4-step centered visual motion `R2_4s = +0.35..+0.48`, yet action-contrastive `ValR2` remained `-0.17..-0.34` (Pure-A: `Pass=0%` across all 3 seeds).
+  4. **Real 3D MuJoCo FP64 Blind Audit (`3` seeds × `12` lives = `36` lives/row, `L=2 W=256`, `max|u_sil| = 0.0e+00`)**:
+     - `H=0 Reactive`: `Pass=0.0% (Clf=100.0%)` | `Play=288/640/1200 (H=6, K=16)`: `Pass=0.0% (Clf=97.2–100.0%)` | `Think K=4/24/48`: `Pass=0.0% (Clf=94.4–100.0%)` | `Unseen 13×13 (D0=340)`: `Pass=2.8% [0.0/8.3/0.0]` | `Unseen Heavy 2.5× (12 kg)`: `Pass=0.0% (Clf=94.4%)`.
+- **Physical Root Cause**: Predicting whether `+u` vs `-u` steers into a novel canyon cliff requires a **bilinear / multiplicative interaction `v_t ⊗ u_t`** (spatial advection). Unstructured additive `W_bu @ [v_t, u_t]` trained only via local Hebbian `err_pred` over 384–1,200 play frames cannot learn dense pixel×action conjunctions without either multiplicative gating or a vastly larger play/parameter regime.
+
+#### Gate-3 (Zero-`W_ep` Long-Delay Causal Attribution, [`results/21_streamdna_v7_gate3/audit_v71_gate3.json`](results/21_streamdna_v7_gate3/audit_v71_gate3.json))
+- **Key Diagnostic Discoveries**:
+  1. **Hardened `1-Shot` Audit**: Fixed a constant-negative exploit (`v_bad < -0.02` + 75% random tie-break) by requiring `v_bad < mean(v_other) - 0.05` in both evolution and FP64 audit.
+  2. **Exact IEEE FP64 Delay-Horizon Decay Curve (`L3_Std {20,64,64}`, `40–45` lives per `D`, `max|u_sil| = 0.0e+00`)**:
+     - `G1-r5` (3 seeds zero-shot): **`D1 = 57.8%` → `D2 = 27.8%` → `D3 = 24.4%` → `D5..24 = 21.7–25.6%`** (25% chance).
+     - `G3 Curriculum Route-B BPTT` (`D=1..3 → 2..6 → 5..11 → 9..16`, alive `Act=78–87%`, `S101`): **`D1 = 64.4%` → `D2 = 34.4%` → `D3 = 23.1%` → `D5..24 = 21.9–26.2%`**.
+  3. **3-Geometry Blind FP64 Audit (`L3_Std / L3_Wide / L4_Deep`, 120 lives/geom for `G1-r5`, 40 lives/geom for `G3-RouteB`)**:
+     - `G1-r5`: `D=15: 21.2–25.6%`, `Unseen D=24: 23.8–26.0%`, `2-Event: 23.8–25.8%`, `1-Shot: 11.5–17.7%`, `Act=61.3–68.9%`.
+     - `G3-RouteB S101`: `D=15: 26.2–28.7%`, `Unseen D=24: 23.8–31.2%`, `2-Event: 18.1–23.1%`, `1-Shot: 1.2–14.4%`, `Act=78.5–86.8%`.
+- **Physical Root Cause**: In frozen `v7.1`, `W_val` updates purely from 1-tick-ago `h_prev[top]` (**zero synaptic eligibility trace `e_ij`**; `M` is metaplastic consolidation, not an activity trace), while every distractor tick `t = 1..D-1` is `RMSNorm`-amplified to full `RMS = 1.0`. Without an eligibility trace or layer-level write-gate, a 1-tick cue cannot survive `14–23` consecutive full-strength distractors (`23:1` distractor-to-cue energy ratio).
+
+#### Clean Bitter-Lesson Candidates for User-Approved `v7.2+` (Zero `core/` Edits Made Without Approval)
+1. **For Gate-3**: Add ONE minimal local **synaptic eligibility trace `E`** (a 1-scalar decaying pre×post tag already native to biological 3-factor STDP, updated locally inside `L_phi` with zero episodic buffer or reverse-replay scaffold!).
+2. **For Gate-2**: Add ONE general, modality-free **multiplicative / bilinear dendritic interaction** (e.g., `u_next` receiving gated `bu * td` or SwiGLU-style paired channels inside the same homogeneous `StreamLayer`, zero 2D grid / `W_tr` / CEM assumptions!).
+

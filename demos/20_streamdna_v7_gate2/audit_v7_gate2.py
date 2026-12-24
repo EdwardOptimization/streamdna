@@ -63,6 +63,13 @@ def reset_stand(m, d, x0=0.0, y0=0.0, yaw0=0.0):
 
 
 def step_trot(m, d, Q_u, u_vec) -> float:
+    if float(np.linalg.norm(u_vec)) < 1e-3:
+        min_r22 = 1.0
+        for _ in range(30):
+            d.ctrl[:] = 0.72 * d.ctrl[:] + 0.28 * Q_STAND
+            mujoco.mj_step(m, d)
+            min_r22 = min(min_r22, r22_from_quat(d.qpos[3:7]))
+        return min_r22
     mp = Q_u @ project_u_ball_np(u_vec)
     fwd = 0.14 + 0.12 * float(np.clip(mp[0], -1.0, 1.0))
     trn = 0.22 * float(np.clip(mp[1], -1.0, 1.0))
@@ -102,7 +109,7 @@ def render_view(px, py, pyaw, gx, gy, haz, y_wall, grid):
 
 
 def _eval_life(args) -> dict:
-    dna_bytes, sd, life, grid, heavy, n_ep, st_ep, H_dream, K_cycles, hidden_w = args
+    dna_bytes, sd, life, grid, heavy, n_ep, st_ep, H_dream, K_cycles, hidden_w, n_layers = args
     lib, m, d = _get_worker(heavy)
     dp, fp = ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_float)
     dna_c = np.frombuffer(dna_bytes, dtype=np.float32).copy()
@@ -114,7 +121,7 @@ def _eval_life(args) -> dict:
     side = 1.0 if (life % 2 == 0) else -1.0
     yaw0 = float(0.05 * rng.standard_normal())
 
-    ctx = lib.v7g2_create(dna_c.ctypes.data_as(fp), grid, hidden_w, 3, 16, 88000 + sd * 100 + life)
+    ctx = lib.v7g2_create(dna_c.ctypes.data_as(fp), grid, hidden_w, n_layers, 16, 88000 + sd * 100 + life)
     try:
         for _ in range(n_ep):
             nhaz = [(0.45 + 0.9 * float(rng.uniform()), -0.45 + 0.9 * float(rng.uniform()), 0.22),
@@ -129,7 +136,7 @@ def _eval_life(args) -> dict:
                 u_cur = project_u_ball_np(0.65 * u_cur + 0.65 * rng.standard_normal(2))
                 u_c = np.ascontiguousarray(u_cur, dtype=np.float64)
                 sp = vt.reshape(grid, grid, 2)[sr, sc]
-                val = -2.5 * float(sp[0]) - (1.5 if prev_r22 < 0.5 else 0.0) + 0.5 * float(sp[1]) + 5.0 * (float(sp[1]) - prev_comf)
+                val = -2.5 * float(sp[0]) - (1.5 if prev_r22 < 0.5 else 0.0) + 2.0 * float(sp[1]) + 2.5 * (float(sp[1]) - prev_comf)
                 prev_comf = float(sp[1])
                 lib.v7g2_play_step(ctx, vt.ctypes.data_as(dp), u_c.ctypes.data_as(dp), val)
                 prev_r22 = step_trot(m, d, Q_u, u_c)
@@ -165,9 +172,9 @@ def _eval_life(args) -> dict:
         lib.v7g2_destroy(ctx)
 
 
-def eval_row(pool, dnas_bytes, name, grid, heavy, n_ep, st_ep, H_dream, K_cycles, hidden_w=96):
+def eval_row(pool, dnas_bytes, name, grid, heavy, n_ep, st_ep, H_dream, K_cycles, hidden_w=256, n_layers=2):
     t0 = time.time()
-    tasks = [(dnas_bytes[sd], sd, life, grid, heavy, n_ep, st_ep, H_dream, K_cycles, hidden_w)
+    tasks = [(dnas_bytes[sd], sd, life, grid, heavy, n_ep, st_ep, H_dream, K_cycles, hidden_w, n_layers)
              for sd in SEEDS for life in range(N_LIVES)]
     res = list(pool.map(_eval_life, tasks))
     ps = [float(np.mean([r["ok"] for r in res if r["sd"] == sd])) for sd in SEEDS]
@@ -192,30 +199,34 @@ def eval_row(pool, dnas_bytes, name, grid, heavy, n_ep, st_ep, H_dream, K_cycles
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", nargs="+", type=int, default=[101, 202, 303])
+    ap.add_argument("--lives", type=int, default=12)
+    ap.add_argument("--layers", type=int, default=2)
+    ap.add_argument("--hidden", type=int, default=256)
     ap.add_argument("--workers", type=int, default=min(18, os.cpu_count() or 8))
     args = ap.parse_args()
-    global SEEDS
+    global SEEDS, N_LIVES
     SEEDS = args.seeds
+    N_LIVES = args.lives
 
     ensure_lib()
     dnas_bytes = {s: (RES_DIR / f"champ_streamdna_v71_gate2_2560b_seed{s}.bin").read_bytes() for s in SEEDS}
 
     t_all = time.time()
-    print(f"\n=== StreamDNA v7.1 GATE-2 ZERO-CEM REAL 3D MUJOCO AUDIT ({args.workers} CORES, {len(SEEDS)*N_LIVES} LIVES/ROW) ===", flush=True)
+    print(f"\n=== StreamDNA v7.1 GATE-2 ZERO-CEM REAL 3D MUJOCO AUDIT (L={args.layers} W={args.hidden}, {args.workers} CORES, {len(SEEDS)*N_LIVES} LIVES/ROW) ===", flush=True)
     rows = []
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        rows.append(eval_row(pool, dnas_bytes, "0. No-Dream (H=0, Reactive)",          9, False, 40, 16, 0,  1))
-        rows.append(eval_row(pool, dnas_bytes, "A1. Play=288  (9x9, H=6, K=16)",       9, False, 24, 12, 6, 16))
-        rows.append(eval_row(pool, dnas_bytes, "A2. Play=640  (9x9, H=6, K=16)",       9, False, 40, 16, 6, 16))
-        rows.append(eval_row(pool, dnas_bytes, "A3. Play=1200 (9x9, H=6, K=16)",       9, False, 75, 16, 6, 16))
-        rows.append(eval_row(pool, dnas_bytes, "B1. Think K=4  (9x9, P=1200, H=6)",    9, False, 75, 16, 6,  4))
-        rows.append(eval_row(pool, dnas_bytes, "B2. Think K=24 (9x9, P=1200, H=6)",    9, False, 75, 16, 6, 24))
-        rows.append(eval_row(pool, dnas_bytes, "B3. Think K=48 (9x9, P=1200, H=8)",    9, False, 75, 16, 8, 48))
-        rows.append(eval_row(pool, dnas_bytes, "C1. Unseen 13x13 (D0=340, P=1200)",   13, False, 75, 16, 6, 24, hidden_w=128))
-        rows.append(eval_row(pool, dnas_bytes, "D1. Unseen Heavy 2.5x (12kg, P=1200)", 9, True,  75, 16, 6, 24))
+        rows.append(eval_row(pool, dnas_bytes, "0. No-Dream (H=0, Reactive)",          9, False, 40, 16, 0,  1, args.hidden, args.layers))
+        rows.append(eval_row(pool, dnas_bytes, "A1. Play=288  (9x9, H=6, K=16)",       9, False, 24, 12, 6, 16, args.hidden, args.layers))
+        rows.append(eval_row(pool, dnas_bytes, "A2. Play=640  (9x9, H=6, K=16)",       9, False, 40, 16, 6, 16, args.hidden, args.layers))
+        rows.append(eval_row(pool, dnas_bytes, "A3. Play=1200 (9x9, H=6, K=16)",       9, False, 75, 16, 6, 16, args.hidden, args.layers))
+        rows.append(eval_row(pool, dnas_bytes, "B1. Think K=4  (9x9, P=1200, H=6)",    9, False, 75, 16, 6,  4, args.hidden, args.layers))
+        rows.append(eval_row(pool, dnas_bytes, "B2. Think K=24 (9x9, P=1200, H=6)",    9, False, 75, 16, 6, 24, args.hidden, args.layers))
+        rows.append(eval_row(pool, dnas_bytes, "B3. Think K=48 (9x9, P=1200, H=8)",    9, False, 75, 16, 8, 48, args.hidden, args.layers))
+        rows.append(eval_row(pool, dnas_bytes, "C1. Unseen 13x13 (D0=340, P=1200)",   13, False, 75, 16, 6, 24, max(args.hidden, 256), args.layers))
+        rows.append(eval_row(pool, dnas_bytes, "D1. Unseen Heavy 2.5x (12kg, P=1200)", 9, True,  75, 16, 6, 24, args.hidden, args.layers))
 
     out_path = RES_DIR / "audit_v71_gate2.json"
-    out_path.write_text(json.dumps({"dna_bytes": 2560, "rows": rows}, indent=2), encoding="utf-8")
+    out_path.write_text(json.dumps({"dna_bytes": 2560, "layers": args.layers, "hidden": args.hidden, "rows": rows}, indent=2), encoding="utf-8")
     print(f"[SAVED] {out_path} in {time.time() - t_all:.1f}s", flush=True)
 
 

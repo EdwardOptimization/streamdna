@@ -91,55 +91,100 @@ void v7g2_decide(void *ptr, const double *view_t, int H_dream, int K_cycles,
     return;
   }
 
-  // Autonomous Counterfactual Dreaming (ZERO CEM, ZERO argmax, ZERO external value formula!):
-  // Basal ganglia G_omega continuously gates safe trajectories (`g_motor > 0`) vs vetoes danger (`g_motor == 0`),
-  // natively engaging C_theta exploration (`free_factor = 1 - g_motor`) until a safe detour opens the gate!
+  // Autonomous Counterfactual Dreaming (ZERO CEM, ZERO V_eta, ZERO hand-written value formula!):
+  // Each imagined trajectory is evaluated purely by frozen StreamBrainV7's own evolved G_omega (`g_motor`).
+  // Save transient membrane state so every mental simulation starts cleanly from real state v_t (0 weight mutation!).
+  auto &B = ctx->brain;
+  const int L = B.n_layers;
+  std::vector<Real> sav_u, sav_h, sav_hp, sav_rate, sav_xh, sav_xp;
+  std::vector<uint8_t> sav_act, sav_actp;
+  for (int l = 0; l < L; l++) {
+    int D = B.dims[l], NB = B.n_blocks[l];
+    sav_u.insert(sav_u.end(), B.u[l], B.u[l] + D);
+    sav_h.insert(sav_h.end(), B.h[l], B.h[l] + D);
+    sav_hp.insert(sav_hp.end(), B.h_prev[l], B.h_prev[l] + D);
+    sav_rate.insert(sav_rate.end(), B.rate[l], B.rate[l] + D);
+    sav_xh.insert(sav_xh.end(), B.x_hat[l], B.x_hat[l] + D);
+    sav_xp.insert(sav_xp.end(), B.x_pred[l], B.x_pred[l] + D);
+    sav_act.insert(sav_act.end(), B.block_active[l], B.block_active[l] + NB);
+    sav_actp.insert(sav_actp.end(), B.block_active_prev[l], B.block_active_prev[l] + NB);
+  }
+  Real sav_g = B.g_motor, sav_vh = B.v_hat, sav_vhp = B.v_hat_prev, sav_r0 = B.last_r0;
+
+  auto restore_snap = [&]() {
+    size_t od = 0, ob = 0;
+    for (int l = 0; l < L; l++) {
+      int D = B.dims[l], NB = B.n_blocks[l];
+      std::memcpy(B.u[l], &sav_u[od], (size_t)D * sizeof(Real));
+      std::memcpy(B.h[l], &sav_h[od], (size_t)D * sizeof(Real));
+      std::memcpy(B.h_prev[l], &sav_hp[od], (size_t)D * sizeof(Real));
+      std::memcpy(B.rate[l], &sav_rate[od], (size_t)D * sizeof(Real));
+      std::memcpy(B.x_hat[l], &sav_xh[od], (size_t)D * sizeof(Real));
+      std::memcpy(B.x_pred[l], &sav_xp[od], (size_t)D * sizeof(Real));
+      std::memcpy(B.block_active[l], &sav_act[ob], (size_t)NB);
+      std::memcpy(B.block_active_prev[l], &sav_actp[ob], (size_t)NB);
+      od += (size_t)D; ob += (size_t)NB;
+    }
+    B.g_motor = sav_g; B.v_hat = sav_vh; B.v_hat_prev = sav_vhp; B.last_r0 = sav_r0;
+  };
+
   Real u_final[2] = {Real(0), Real(0)};
-  int used = K_cycles;
+  Real best_go = Real(-1e9);
+  bool any_safe = false;
   for (int cy = 0; cy < K_cycles; cy++) {
-    // 1) Propose premotor candidate while observing real view v_t
-    run_anchor();
-    Real u_cand[2] = {ctx->brain.x_hat[0][dv + 0] * inv_u, ctx->brain.x_hat[0][dv + 1] * inv_u};
-    // When previous plan was vetoed (cy > 0 => g_motor == 0), premotor cortex explores a fresh continuous motor intention!
-    if (cy > 0) {
-      Real explore = Real(0.85) * (Real(1) - ctx->brain.g_motor);
-      u_cand[0] += explore * ctx->rng.normal();
-      u_cand[1] += explore * ctx->rng.normal();
+    restore_snap();
+    Real u_cand[2];
+    if (cy == 0) {
+      run_anchor();
+      u_cand[0] = B.x_hat[0][dv + 0] * inv_u;
+      u_cand[1] = B.x_hat[0][dv + 1] * inv_u;
+      if (u_cand[0] * u_cand[0] + u_cand[1] * u_cand[1] < Real(1e-4)) {
+        u_cand[0] = Real(0.8) * ctx->rng.normal();
+        u_cand[1] = Real(0.8) * ctx->rng.normal();
+      }
+      restore_snap();
+    } else {
+      u_cand[0] = Real(0.85) * ctx->rng.normal();
+      u_cand[1] = Real(0.85) * ctx->rng.normal();
     }
     project_u_ball(u_cand);
 
-    // 2) Internal efference copy tick `[v_t, u_cand]` (action NOT sent to physical actuators!)
-    for (int i = 0; i < dv; i++) { ctx->x0[i] = view_t[i]; ctx->m0[i] = Real(1); }
-    ctx->x0[dv + 0] = ctx->u_scale * u_cand[0];
-    ctx->x0[dv + 1] = ctx->u_scale * u_cand[1];
-    ctx->m0[dv + 0] = Real(1);
-    ctx->m0[dv + 1] = Real(1);
-    ctx->brain.step_stream(ctx->dna, ctx->x0.data(), ctx->m0.data(), Real(0), ctx->xout.data(), ctx->rng, false);
-    if (ctx->brain.g_motor <= Real(0)) continue;
-
-    // 3) Closed-eye motor-conditioned cortical rollout (`ext_mask[view] = 0`, premotor efference copy active!)
-    bool safe = true;
-    std::memset(ctx->x0.data(), 0, (size_t)dv * sizeof(Real));
-    std::memset(ctx->m0.data(), 0, (size_t)dv * sizeof(Real));
-    ctx->x0[dv + 0] = ctx->u_scale * u_cand[0];
-    ctx->x0[dv + 1] = ctx->u_scale * u_cand[1];
-    ctx->m0[dv + 0] = Real(1);
-    ctx->m0[dv + 1] = Real(1);
+    // Autoregressive mental imagination (`H_dream` ticks):
+    // G_omega (`g_motor == 0`) vetoes danger; brain's own grounded `g_motor * v_hat` scores safe trajectories (ZERO hand-written formula!)
+    Real go_sum = Real(0);
+    bool ok_tr = true;
     for (int t = 0; t < H_dream; t++) {
-      ctx->brain.step_stream(ctx->dna, ctx->x0.data(), ctx->m0.data(), Real(0), ctx->xout.data(), ctx->rng, false);
-      if (ctx->brain.g_motor <= Real(0)) { safe = false; break; }
+      for (int i = 0; i < dv; i++) {
+        ctx->x0[i] = (t == 0) ? view_t[i] : sd7_clamp(B.x_hat[0][i], Real(0), Real(1));
+        ctx->m0[i] = Real(1);
+      }
+      ctx->x0[dv + 0] = ctx->u_scale * u_cand[0];
+      ctx->x0[dv + 1] = ctx->u_scale * u_cand[1];
+      ctx->m0[dv + 0] = Real(1);
+      ctx->m0[dv + 1] = Real(1);
+      B.step_stream(ctx->dna, ctx->x0.data(), ctx->m0.data(), Real(0), ctx->xout.data(), ctx->rng, false);
+      if (B.g_motor <= Real(0)) { ok_tr = false; break; }
+      go_sum += B.g_motor * B.v_hat;
     }
-    if (safe) {
-      Real g = ctx->brain.g_motor;
-      u_final[0] = g * u_cand[0];
-      u_final[1] = g * u_cand[1];
-      project_u_ball(u_final);
-      used = cy + 1;
-      break;
+    if (ok_tr && go_sum > best_go) {
+      best_go = go_sum;
+      any_safe = true;
+      u_final[0] = u_cand[0];
+      u_final[1] = u_cand[1];
     }
   }
+  if (!any_safe) { u_final[0] = Real(0); u_final[1] = Real(0); }
+  restore_snap();
+  // Commit chosen waking perception+action continuously into waking cortical state (learn=false)
+  for (int i = 0; i < dv; i++) { ctx->x0[i] = view_t[i]; ctx->m0[i] = Real(1); }
+  ctx->x0[dv + 0] = ctx->u_scale * u_final[0];
+  ctx->x0[dv + 1] = ctx->u_scale * u_final[1];
+  ctx->m0[dv + 0] = Real(1);
+  ctx->m0[dv + 1] = Real(1);
+  B.step_stream(ctx->dna, ctx->x0.data(), ctx->m0.data(), Real(0), ctx->xout.data(), ctx->rng, false);
+
   u_out[0] = u_final[0]; u_out[1] = u_final[1];
-  if (cycles_used_out) *cycles_used_out = used;
+  if (cycles_used_out) *cycles_used_out = K_cycles;
 }
 
 void v7g2_stats(void *ptr, double *out5) {

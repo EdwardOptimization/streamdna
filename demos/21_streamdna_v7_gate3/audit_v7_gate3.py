@@ -112,7 +112,9 @@ def eval_geom(lib: ctypes.CDLL, dnas: dict[int, np.ndarray], seeds: list[int], n
                     xd = rand_unit(rng, 0.50)
                     lib.v7g3_observe(ctx, xd.ctypes.data_as(dp), int(rng.integers(0, 4)), -1.0)
                     lib.v7g3_inter_trial(ctx, 12)
-                    if lib.v7g3_choose(ctx, cues[c].ctypes.data_as(dp), 1) != a_bad and lib.v7g3_predict_v(ctx, cues[c].ctypes.data_as(dp), a_bad) < -0.02:
+                    v_bad = lib.v7g3_predict_v(ctx, cues[c].ctypes.data_as(dp), a_bad)
+                    v_oth = float(np.mean([lib.v7g3_predict_v(ctx, cues[c].ctypes.data_as(dp), a) for a in range(4) if a != a_bad]))
+                    if lib.v7g3_choose(ctx, cues[c].ctypes.data_as(dp), 1) != a_bad and v_bad < -0.02 and v_bad < v_oth - 0.05:
                         av += 1
                 m_1sh.append(av / 4.0)
 

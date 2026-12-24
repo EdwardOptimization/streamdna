@@ -18,12 +18,12 @@ static constexpr int G2_SR    = 6;
 static constexpr int G2_SC    = 4;
 static constexpr int G2_DVIEW = G2_GRID * G2_GRID * 2; // 162
 static constexpr int G2_D0    = G2_DVIEW + 2;          // 164
-static constexpr int G2_HID   = 96;
+static constexpr int G2_HID   = 256;
 static constexpr int G2_BLK   = 16;
-static constexpr int G2_L     = 3;
-static constexpr int MAX_D    = 192;
-static constexpr int MAX_NB   = 12;
-static constexpr int STRIDE_W = 102400; // >= 4*(164*96 + 96*96) + 2*96 = 100,032
+static constexpr int G2_L     = 2;
+static constexpr int MAX_D    = 256;
+static constexpr int MAX_NB   = 16;
+static constexpr int STRIDE_W = 172032; // >= 4*(164*256) + 2*256 = 168,448
 
 struct EnvHaz { float x, y, r; };
 
@@ -51,11 +51,14 @@ struct SharedBrainG2 {
   Real g_motor, v_hat, v_hat_prev, last_r0;
   uint32_t act_blk_sum, tot_blk_sum;
 
-  Real x0[G2_D0], m0[G2_D0], xout[G2_D0], view[G2_DVIEW];
+  Real x0[G2_D0], m0[G2_D0], xout[G2_D0], view[G2_DVIEW], v0_buf[G2_DVIEW];
   Real red0[MAX_D], red1[MAX_D];
   uint64_t rng_s[MAX_D];
-  Real u_cand[2], u_final[2];
-  int dream_ok;
+  // Compact transient backup for clean multi-trajectory mental lookahead
+  Real su[G2_L - 1][G2_HID], sh[G2_L - 1][G2_HID], shp[G2_L - 1][G2_HID], srate[G2_L - 1][G2_HID];
+  uint8_t sact[G2_L - 1][MAX_NB], sactp[G2_L - 1][MAX_NB];
+  Real sg_m, sv_h, sv_hp, sl_r0;
+  Real u_cand[2], u_final[2], best_go;
 };
 
 __device__ static inline float rng_u(uint64_t &s) {
@@ -75,14 +78,15 @@ __device__ static inline void project_u2(Real u[2]) {
 }
 
 struct WPtrsG2 {
-  Real *W_bu[2], *M_bu[2], *W_td[2], *M_td[2], *W_val, *M_val;
+  Real *W_bu[G2_L - 1], *M_bu[G2_L - 1], *W_td[G2_L - 1], *M_td[G2_L - 1], *W_val, *M_val;
 };
 
 __device__ static void init_brain_g2(SharedBrainG2 &S, WPtrsG2 &W, Real *w_base, uint64_t seed) {
   int tx = threadIdx.x;
   if (tx == 0) {
     S.n_layers = G2_L; S.blk_size = G2_BLK;
-    S.dims[0] = G2_D0; S.dims[1] = G2_HID; S.dims[2] = G2_HID;
+    S.dims[0] = G2_D0;
+    for (int l = 1; l < G2_L; l++) S.dims[l] = G2_HID;
     for (int l = 0; l < G2_L; l++) S.n_blocks[l] = (S.dims[l] + G2_BLK - 1) / G2_BLK;
     S.g_motor = 0; S.v_hat = 0; S.v_hat_prev = 0; S.last_r0 = 1;
     S.act_blk_sum = 0; S.tot_blk_sum = 0;
@@ -201,7 +205,7 @@ __device__ static void step_stream_g2(SharedBrainG2 &S, WPtrsG2 &W, float valenc
   for (int l = 1; l < G2_L; l++) {
     int D_lo = S.dims[l - 1], D = S.dims[l], NB = S.n_blocks[l];
     const Real *src_lo = (l == 1) ? S.bu[0] : S.h[l - 1];
-    float c_depth = float(l - 1) / float(G2_L - 2);
+    float c_depth = (G2_L > 2) ? (float(l - 1) / float(G2_L - 2)) : 0.5f;
     float raw_bu = 0.0f;
     if (tx < D) {
       int b = tx / G2_BLK;
@@ -478,7 +482,7 @@ __global__ void eval_v7_gate2_coop_kernel(
       __syncthreads();
       float pain = S.view[(G2_SR * G2_GRID + G2_SC) * 2 + 0];
       float comf = S.view[(G2_SR * G2_GRID + G2_SC) * 2 + 1];
-      float val  = -2.5f * pain + 0.5f * comf + 5.0f * (comf - prev_comf);
+      float val  = -2.5f * pain + 2.0f * comf + 2.5f * (comf - prev_comf);
       prev_comf  = comf;
       step_stream_g2(S, W, val, true);
 
@@ -488,6 +492,116 @@ __global__ void eval_v7_gate2_coop_kernel(
       pyaw += vw + 0.030f * rng_n(erng);
       render_ego_coop(px, py, pyaw, gx, gy, nhaz, 2, 0.80f, S.view);
     }
+  }
+
+  // Helper lambdas to snapshot & restore transient hidden state cleanly (0 weight mutation!)
+  auto save_hid = [&]() {
+    if (tx < G2_HID) {
+      for (int li = 0; li < G2_L - 1; li++) {
+        S.su[li][tx] = S.u[li + 1][tx]; S.sh[li][tx] = S.h[li + 1][tx];
+        S.shp[li][tx] = S.h_prev[li + 1][tx]; S.srate[li][tx] = S.rate[li + 1][tx];
+      }
+    }
+    if (tx < S.n_blocks[1]) {
+      for (int li = 0; li < G2_L - 1; li++) { S.sact[li][tx] = S.act[li + 1][tx]; S.sactp[li][tx] = S.act_prev[li + 1][tx]; }
+    }
+    if (tx == 0) { S.sg_m = S.g_motor; S.sv_h = S.v_hat; S.sv_hp = S.v_hat_prev; S.sl_r0 = S.last_r0; }
+    __syncthreads();
+  };
+  auto restore_hid = [&]() {
+    if (tx < G2_HID) {
+      for (int li = 0; li < G2_L - 1; li++) {
+        S.u[li + 1][tx] = S.su[li][tx]; S.h[li + 1][tx] = S.sh[li][tx];
+        S.h_prev[li + 1][tx] = S.shp[li][tx]; S.rate[li + 1][tx] = S.srate[li][tx];
+      }
+    }
+    if (tx < S.n_blocks[1]) {
+      for (int li = 0; li < G2_L - 1; li++) { S.act[li + 1][tx] = S.sact[li][tx]; S.act_prev[li + 1][tx] = S.sactp[li][tx]; }
+    }
+    if (tx == 0) { S.g_motor = S.sg_m; S.v_hat = S.sv_h; S.v_hat_prev = S.sv_hp; S.last_r0 = S.sl_r0; }
+    __syncthreads();
+  };
+
+  // ================= EVAL 1: Centered Action-Contrastive World-Model & Valence Fidelity =================
+  // Evaluates OPPOSITE actions (+u vs -u) from the SAME canyon pose & SAME saved hidden state so static copying
+  // (v_hat=const, x_hat=v_0) scores 0.00! Uses dedicated S.v0_buf (never overwritten by step_stream!).
+  float r2_4s = 0.0f, val_r2 = 0.0f;
+  {
+    save_hid();
+    EnvHaz thaz[2] = {{0.72f, -0.02f, 0.25f}, {0.96f, 0.42f, 0.28f}};
+    float s4r = 0.0f, s4t = 1e-6f;
+    float vg_arr[16], vp_arr[16];
+    float dv_g[2], dv_p[2];
+    int nv = 0;
+    for (int pair = 0; pair < 2; pair++) {
+      float px0 = 0.35f + 0.25f * rng_u(erng), py0 = -0.35f + 0.70f * rng_u(erng), yaw0 = 0.35f * rng_n(erng);
+      Real u_base[2] = {0.85f * rng_n(erng), 0.85f * rng_n(erng)};
+      project_u2(u_base);
+      float c_vg[2] = {0.0f, 0.0f}, c_vp[2] = {0.0f, 0.0f};
+      for (int sgn = 0; sgn < 2; sgn++) {
+        restore_hid();
+        Real ut[2] = {(sgn == 0) ? u_base[0] : -u_base[0], (sgn == 0) ? u_base[1] : -u_base[1]};
+        float px = px0, py = py0, pyaw = yaw0;
+        render_ego_coop(px, py, pyaw, 1.65f, 0.0f, thaz, 2, 0.66f, S.view);
+        float prev_c = S.view[(G2_SR * G2_GRID + G2_SC) * 2 + 1];
+        if (tx < G2_DVIEW) S.v0_buf[tx] = S.view[tx];
+        __syncthreads();
+        for (int h = 0; h < 4; h++) {
+          if (tx < G2_DVIEW) {
+            S.x0[tx] = (h == 0) ? S.view[tx] : sd7_clamp(S.x_hat[0][tx], 0.0f, 1.0f);
+            S.m0[tx] = 1.0f;
+          }
+          if (tx == 0) {
+            S.x0[G2_DVIEW + 0] = u_scale * ut[0]; S.m0[G2_DVIEW + 0] = 1.0f;
+            S.x0[G2_DVIEW + 1] = u_scale * ut[1]; S.m0[G2_DVIEW + 1] = 1.0f;
+          }
+          __syncthreads();
+          step_stream_g2(S, W, 0.0f, false);
+          float vf, vw; u_to_phys(ut, vf, vw);
+          px += cosf(pyaw) * vf; py += sinf(pyaw) * vf; pyaw += vw;
+          render_ego_coop(px, py, pyaw, 1.65f, 0.0f, thaz, 2, 0.66f, S.view);
+          if (tx == 0) {
+            float pain = S.view[(G2_SR * G2_GRID + G2_SC) * 2 + 0];
+            float comf = S.view[(G2_SR * G2_GRID + G2_SC) * 2 + 1];
+            float val_gt = -2.5f * pain + 2.0f * comf + 2.5f * (comf - prev_c);
+            prev_c = comf;
+            vg_arr[nv] = val_gt; vp_arr[nv] = S.v_hat; nv++;
+            c_vg[sgn] += val_gt; c_vp[sgn] += S.v_hat;
+            if (h == 3) {
+              for (int i = 0; i < G2_DVIEW; i++) {
+                float pr = sd7_clamp(S.x_hat[0][i], 0.0f, 1.0f);
+                float d_err = S.view[i] - pr;
+                float d_mot = S.view[i] - S.v0_buf[i]; // true motion change (static copy -> R2 = 0.0!)
+                s4r += d_err * d_err; s4t += d_mot * d_mot;
+              }
+            }
+          }
+          __syncthreads();
+        }
+      }
+      if (tx == 0) { dv_g[pair] = c_vg[0] - c_vg[1]; dv_p[pair] = c_vp[0] - c_vp[1]; }
+    }
+    if (tx == 0) {
+      float vm = 0.0f; for (int i = 0; i < nv; i++) vm += vg_arr[i];
+      vm /= float(nv > 0 ? nv : 1);
+      float vr = 0.0f, vt_c = 1e-4f;
+      for (int i = 0; i < nv; i++) {
+        float e = vg_arr[i] - vp_arr[i];
+        float c = vg_arr[i] - vm;
+        vr += e * e; vt_c += c * c;
+      }
+      // Action-contrastive dv_r2 (+u vs -u difference fidelity) combined with centered val_r2!
+      float d_err2 = 0.0f, d_tot2 = 1e-4f;
+      for (int p = 0; p < 2; p++) {
+        float de = dv_g[p] - dv_p[p];
+        d_err2 += de * de; d_tot2 += dv_g[p] * dv_g[p];
+      }
+      r2_4s  = sd7_clamp(1.0f - s4r / (s4t + 1e-4f), -0.5f, 1.0f);
+      val_r2 = 0.5f * sd7_clamp(1.0f - vr / vt_c, -0.5f, 1.0f)
+             + 0.5f * sd7_clamp(1.0f - d_err2 / d_tot2, -0.5f, 1.0f);
+    }
+    restore_hid();
+    __syncthreads();
   }
 
   // ================= PHASE 2: Unseen Canyon Survival (ZERO CEM, ZERO argmax!) =================
@@ -505,63 +619,54 @@ __global__ void eval_v7_gate2_coop_kernel(
     for (int st = 0; st < 34; st++) {
       render_ego_coop(px, py, pyaw, 1.65f, 0.0f, chaz, 2, 0.66f, S.view);
 
-      if (tx == 0) { S.u_final[0] = 0.0f; S.u_final[1] = 0.0f; S.dream_ok = 0; }
+      // Save transient hidden state so every mental simulation starts cleanly from real state v_t!
+      save_hid();
+      if (tx == 0) { S.u_final[0] = 0.0f; S.u_final[1] = 0.0f; S.best_go = -1e9f; }
       __syncthreads();
 
       for (int cy = 0; cy < K_cycles; cy++) {
-        // 1) Propose premotor candidate seeing real v_t
-        if (tx < G2_DVIEW) { S.x0[tx] = S.view[tx]; S.m0[tx] = 1.0f; }
+        restore_hid();
         if (tx == 0) {
-          S.x0[G2_DVIEW + 0] = 0.0f; S.m0[G2_DVIEW + 0] = 0.0f;
-          S.x0[G2_DVIEW + 1] = 0.0f; S.m0[G2_DVIEW + 1] = 0.0f;
-        }
-        __syncthreads();
-        step_stream_g2(S, W, 0.0f, false);
-        if (tx == 0) {
-          S.u_cand[0] = S.x_hat[0][G2_DVIEW + 0] * inv_u;
-          S.u_cand[1] = S.x_hat[0][G2_DVIEW + 1] * inv_u;
-          if (cy > 0) {
-            float ex = 0.85f * (1.0f - S.g_motor);
-            S.u_cand[0] += ex * rng_n(S.rng_s[0]);
-            S.u_cand[1] += ex * rng_n(S.rng_s[0]);
-          }
+          S.u_cand[0] = 0.85f * rng_n(S.rng_s[0]);
+          S.u_cand[1] = 0.85f * rng_n(S.rng_s[0]);
           project_u2(S.u_cand);
         }
         __syncthreads();
 
-        // 2) Efference copy `[v_t, u_cand]`
-        if (tx < G2_DVIEW) { S.x0[tx] = S.view[tx]; S.m0[tx] = 1.0f; }
-        if (tx == 0) {
-          S.x0[G2_DVIEW + 0] = u_scale * S.u_cand[0]; S.m0[G2_DVIEW + 0] = 1.0f;
-          S.x0[G2_DVIEW + 1] = u_scale * S.u_cand[1]; S.m0[G2_DVIEW + 1] = 1.0f;
-        }
-        __syncthreads();
-        step_stream_g2(S, W, 0.0f, false);
-        if (S.g_motor <= 0.0f) continue;
-
-        // 3) Closed-eye motor-conditioned cortical rollout (`ext_mask[view] = 0`, efference copy active!)
-        if (tx < G2_DVIEW) { S.x0[tx] = 0.0f; S.m0[tx] = 0.0f; }
-        if (tx == 0) {
-          S.x0[G2_DVIEW + 0] = u_scale * S.u_cand[0]; S.m0[G2_DVIEW + 0] = 1.0f;
-          S.x0[G2_DVIEW + 1] = u_scale * S.u_cand[1]; S.m0[G2_DVIEW + 1] = 1.0f;
-        }
-        __syncthreads();
-        bool safe = true;
+        // Autoregressive mental imagination (`H_dream` ticks):
+        // G_omega (`g_motor == 0`) vetoes danger; brain's own grounded `g_motor * v_hat` scores safe trajectories!
+        float go_sum = 0.0f;
+        bool ok_tr = true;
         for (int t = 0; t < H_dream; t++) {
-          step_stream_g2(S, W, 0.0f, false);
-          if (S.g_motor <= 0.0f) { safe = false; break; }
-        }
-        if (safe) {
+          if (tx < G2_DVIEW) {
+            S.x0[tx] = (t == 0) ? S.view[tx] : sd7_clamp(S.x_hat[0][tx], 0.0f, 1.0f);
+            S.m0[tx] = 1.0f;
+          }
           if (tx == 0) {
-            S.u_final[0] = S.g_motor * S.u_cand[0];
-            S.u_final[1] = S.g_motor * S.u_cand[1];
-            project_u2(S.u_final);
-            S.dream_ok = 1;
+            S.x0[G2_DVIEW + 0] = u_scale * S.u_cand[0]; S.m0[G2_DVIEW + 0] = 1.0f;
+            S.x0[G2_DVIEW + 1] = u_scale * S.u_cand[1]; S.m0[G2_DVIEW + 1] = 1.0f;
           }
           __syncthreads();
-          break;
+          step_stream_g2(S, W, 0.0f, false);
+          if (S.g_motor <= 0.0f) { ok_tr = false; break; }
+          go_sum += S.g_motor * S.v_hat;
         }
+        if (tx == 0 && ok_tr && go_sum > S.best_go) {
+          S.best_go = go_sum;
+          S.u_final[0] = S.u_cand[0];
+          S.u_final[1] = S.u_cand[1];
+        }
+        __syncthreads();
       }
+      restore_hid();
+      // Commit chosen waking perception+action continuously into waking cortical state (learn=false)
+      if (tx < G2_DVIEW) { S.x0[tx] = S.view[tx]; S.m0[tx] = 1.0f; }
+      if (tx == 0) {
+        S.x0[G2_DVIEW + 0] = u_scale * S.u_final[0]; S.m0[G2_DVIEW + 0] = 1.0f;
+        S.x0[G2_DVIEW + 1] = u_scale * S.u_final[1]; S.m0[G2_DVIEW + 1] = 1.0f;
+      }
+      __syncthreads();
+      step_stream_g2(S, W, 0.0f, false);
 
       float vf, vw; u_to_phys(S.u_final, vf, vw);
       px += cosf(pyaw) * vf + 0.020f * rng_n(erng);
@@ -583,18 +688,19 @@ __global__ void eval_v7_gate2_coop_kernel(
 
   if (tx == 0) {
     float act_frac = S.tot_blk_sum > 0 ? float(S.act_blk_sum) / float(S.tot_blk_sum) : 0.0f;
-    // Pure external physical survival outcomes + starvation penalty (-1.5 * to_rate) + unconditional ATP cost!
-    // Freezing in place (TO=1) starves (-1.5), strictly worse than exploring toward the goal!
-    float fit = 4.0f * pass_lo
-              + 7.0f * pass_hi
+    // Pure external physical survival outcomes + external sensory/bodily prediction + starvation penalty!
+    float fit = 1.5f * r2_4s
+              + 2.5f * val_r2
+              + 4.5f * pass_lo
+              + 7.5f * pass_hi
               + 3.5f * prog_all
               - 0.8f * clf_rate
               - 1.5f * to_rate
-              - 0.3f * act_frac;
+              - 0.05f * act_frac;
     d_fit[bid] = fit;
     float *m = d_met + (size_t)bid * 6;
     m[0] = pass_lo; m[1] = pass_hi; m[2] = prog_all;
-    m[3] = clf_rate; m[4] = to_rate; m[5] = act_frac;
+    m[3] = val_r2;  m[4] = r2_4s;   m[5] = act_frac;
   }
 }
 

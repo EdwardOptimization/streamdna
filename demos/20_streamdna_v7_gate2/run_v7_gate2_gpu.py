@@ -39,12 +39,11 @@ def evolve_seed(lib: ctypes.CDLL, seed: int, gens: int, pop_size: int, n_worlds:
         tag = "ZERO-PRIOR PURE A"
 
     if staged_b2a:
-        # Exact Demo 11 Arm 4 protocol: conserve L_phi [312:532], adapt C_theta [0:312], aggressive G_omega [532:630]!
-        sigma = np.full(DNA_DIM, 0.12, dtype=np.float64)
-        sigma[312:532] = 0.035  # keep Route-B L_phi steady
-        sigma[532:630] = 0.24   # let G_omega adapt rapidly to true non-diff closed-loop canyon survival!
+        # Unthrottled L_phi + C_theta + G_omega adaptation to grounded valence != 0 & closed-loop canyon survival!
+        sigma = np.full(DNA_DIM, 0.25, dtype=np.float64)
+        sigma[532:630] = 0.30
         sigma[630:]    = 0.0
-        lr_base, vel_cap = 0.14, 0.22
+        lr_base, vel_cap = 0.22, 0.35
     else:
         sigma = np.full(DNA_DIM, 0.45, dtype=np.float64)
         sigma[630:] = 0.0
@@ -82,14 +81,14 @@ def evolve_seed(lib: ctypes.CDLL, seed: int, gens: int, pop_size: int, n_worlds:
             best_fit = float(fits[bi])
             best_dna = pop[bi].copy()
 
-        # Rank-normalized antithetic PGPE (exact Demo 11 / Gate-1 rule!)
+        # Hybrid rank + z-clipped PGPE advantage (gives rare canyon survivors strong pull instead of flat-rank dilution!)
         ranks = np.empty_like(fits)
         ranks[np.argsort(fits)] = np.linspace(-0.5, 0.5, pop_size, dtype=np.float32)
-        r_pos, r_neg = ranks[0::2][:n_pairs], ranks[1::2][:n_pairs]
+        z_adv = np.clip((fits - float(np.mean(fits))) / (float(np.std(fits)) + 1e-6), -3.0, 3.0) * 0.35
+        sh = 0.5 * ranks + 0.5 * z_adv
+        r_pos, r_neg = sh[0::2][:n_pairs], sh[1::2][:n_pairs]
         grad_mu  = ((r_pos - r_neg)[:, None] * eps * sigma[None, :]).mean(axis=0)
         grad_sig = (0.5 * (r_pos + r_neg)[:, None] * (eps * eps - 1.0) * sigma[None, :]).mean(axis=0)
-        if staged_b2a:
-            grad_mu[312:532] *= 0.25  # L_phi conservation during closed-loop survival fine-tuning!
 
         prog = g / float(max(1, gens))
         lr = lr_base * (0.15 + 0.85 * 0.5 * (1.0 + math.cos(math.pi * prog)))
@@ -101,19 +100,14 @@ def evolve_seed(lib: ctypes.CDLL, seed: int, gens: int, pop_size: int, n_worlds:
         mu[630:] = 0.0
 
         sigma = sigma * np.exp(np.clip(0.05 * (grad_sig / (float(np.linalg.norm(grad_sig)) + 1e-8)), -0.15, 0.15))
-        if staged_b2a:
-            sigma[0:312]   = np.clip(sigma[0:312],   0.03, 0.22)
-            sigma[312:532] = np.clip(sigma[312:532], 0.01, 0.07)
-            sigma[532:630] = np.clip(sigma[532:630], 0.05, 0.40)
-        else:
-            sigma[:630] = np.clip(sigma[:630], 0.06, 0.70)
+        sigma[:630] = np.clip(sigma[:630], 0.05, 0.65)
         sigma[630:] = 0.0
 
         if g % 20 == 0 or g == gens - 1:
             m = mets[bi]
             print(
                 f"  [G2-GPU S{seed} g={g:03d} {time.time()-t0:5.1f}s] fit={fits[bi]:6.2f} (ctr={fits[0]:6.2f}) | "
-                f"PassLo={100*m[0]:4.0f}% PassHi={100*m[1]:4.0f}% Prog={100*m[2]:4.0f}% Clf={100*m[3]:4.0f}% TO={100*m[4]:4.0f}% | Act={100*m[5]:4.0f}%",
+                f"PassLo={100*m[0]:4.0f}% PassHi={100*m[1]:4.0f}% Prog={100*m[2]:4.0f}% ValR2={m[3]:+.2f} R2_4s={m[4]:+.2f} | Act={100*m[5]:4.0f}%",
                 flush=True,
             )
 

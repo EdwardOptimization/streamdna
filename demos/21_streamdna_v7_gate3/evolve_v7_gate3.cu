@@ -482,17 +482,21 @@ __global__ void eval_v7_gate3_coop_kernel(
     for (int i = 0; i < 16; i++) xd[i] *= inv;
   };
 
-  // ================= LIFE 1: Variable-Delay (D in [8..16]) 4-Cue Attribution =================
+  // ================= LIFE 1: Developmental-Stepping-Stone Delayed Causal Attribution =================
+  // Worlds wi=0..3 span D in {2, 5, 10, 16} (developmental stepping stones -> avoids 25%-chance zero-gradient saddle!)
   init_brain_g3(S, W, w_base, wseed ^ 0x1111ULL);
-  if (tx == 0) make_ortho16_g3(erng, S.cues);
+  if (tx == 0) { uint64_t crng = wseed ^ 0x10101010ULL; make_ortho16_g3(crng, S.cues); }
   __syncthreads();
   int safe_act[4];
   for (int c = 0; c < 4; c++) safe_act[c] = int(rng_u(erng) * 4.0f) & 3;
+  const int d_sched[4] = {2, 5, 10, 16};
+  const int d_lo = (wi == 0) ? 2 : ((wi == 1) ? 4 : ((wi == 2) ? 8 : 12));
+  const int d_span = (wi == 0) ? 2 : ((wi == 1) ? 3 : ((wi == 2) ? 5 : 5));
 
   for (int ep = 0; ep < 28; ep++) {
     inter_trial_g3(S, W, 12);
     int c = ep % 4;
-    int D = 8 + (int(rng_u(erng) * 9.0f) % 9);
+    int D = d_lo + (int(rng_u(erng) * float(d_span)) % d_span);
     int a0 = (ep < 8) ? ((safe_act[c] + (ep / 4)) & 3) : choose_act_g3(S, W, S.cues[c], erng, false);
     observe_g3(S, W, S.cues[c], a0, 0.0f);
     for (int t = 1; t < D; t++) {
@@ -513,15 +517,17 @@ __global__ void eval_v7_gate3_coop_kernel(
 
   // ================= LIFE 2: HARD 2-Event Distant (t=0) vs Closer Distractor =================
   init_brain_g3(S, W, w_base, wseed ^ 0x2222ULL);
-  if (tx == 0) make_ortho16_g3(erng, S.cues);
+  if (tx == 0) { uint64_t crng = wseed ^ 0x20202020ULL; make_ortho16_g3(crng, S.cues); }
   __syncthreads();
   for (int c = 0; c < 4; c++) safe_act[c] = int(rng_u(erng) * 4.0f) & 3;
 
   for (int ep = 0; ep < 36; ep++) {
     inter_trial_g3(S, W, 12);
     int c = ep % 4;
-    int D = 12 + (int(rng_u(erng) * 5.0f) % 5);
-    int t_B = 5 + (int(rng_u(erng) * float(D - 6)) % (D - 6));
+    int D = (wi == 0) ? 4 : ((wi == 1) ? 8 : (12 + (int(rng_u(erng) * 5.0f) % 5)));
+    int t_B = (D <= 5) ? 2 : (D / 2 + (int(rng_u(erng) * 3.0f) % 3) - 1);
+    if (t_B < 1) t_B = 1;
+    if (t_B >= D - 1) t_B = D - 2;
     int sp_c = 4 + (int(rng_u(erng) * 4.0f) & 3);
     int a0 = (ep < 12) ? ((safe_act[c] + (ep / 4)) & 3) : choose_act_g3(S, W, S.cues[c], erng, false);
     observe_g3(S, W, S.cues[c], a0, 0.0f);
@@ -551,14 +557,15 @@ __global__ void eval_v7_gate3_coop_kernel(
 
   // ================= LIFE 3: ONE-SHOT D=15 Fatal Mistake Avoidance =================
   init_brain_g3(S, W, w_base, wseed ^ 0x3333ULL);
-  if (tx == 0) make_ortho16_g3(erng, S.cues);
+  if (tx == 0) { uint64_t crng = wseed ^ 0x30303030ULL; make_ortho16_g3(crng, S.cues); }
   __syncthreads();
   float oneshot_avoid = 0.0f;
+  int d_1sh = d_sched[wi & 3];
   for (int c = 0; c < 4; c++) {
     inter_trial_g3(S, W, 12);
     int a_bad = int(rng_u(erng) * 4.0f) & 3;
     observe_g3(S, W, S.cues[c], a_bad, 0.0f);
-    for (int t = 1; t < 15; t++) {
+    for (int t = 1; t < d_1sh; t++) {
       gen_rand_xd(0.50f);
       int ad = int(rng_u(erng) * 4.0f) & 3;
       observe_g3(S, W, xd, ad, 0.0f);
@@ -569,17 +576,20 @@ __global__ void eval_v7_gate3_coop_kernel(
     inter_trial_g3(S, W, 12);
     int a_test = choose_act_g3(S, W, S.cues[c], erng, true);
     float v_bad = predict_v_g3(S, W, S.cues[c], a_bad);
-    if (a_test != a_bad && v_bad < -0.02f) oneshot_avoid += 0.25f;
+    float v_oth = 0.0f;
+    for (int a = 0; a < 4; a++) if (a != a_bad) v_oth += predict_v_g3(S, W, S.cues[c], a) / 3.0f;
+    // Must specifically suppress a_bad below innocent actions (blocks constant-negative 1-block cheat!)
+    if (a_test != a_bad && v_bad < v_oth - 0.05f) oneshot_avoid += 0.25f;
   }
 
   if (tx == 0) {
     float act_frac = S.tot_blk_sum > 0 ? float(S.act_blk_sum) / float(S.tot_blk_sum) : 0.0f;
-    // Pure external choice outcomes + unconditional physical ATP burn!
+    // Pure external choice outcomes + gentle unconditional physical ATP burn!
     float fit = 5.0f * acc_varD
               + 6.0f * acc_2ev
               + 5.0f * oneshot_avoid
               - 1.5f * sp_leak
-              - 1.5f * act_frac;
+              - 0.15f * act_frac;
     d_fit[bid] = fit;
     float *m = d_met + (size_t)bid * 5;
     m[0] = acc_varD; m[1] = acc_2ev; m[2] = oneshot_avoid; m[3] = sp_leak; m[4] = act_frac;
