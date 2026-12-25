@@ -27,6 +27,7 @@ import tempfile
 import time
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
+from scipy.stats import wilcoxon
 import mujoco
 import matplotlib
 matplotlib.use("Agg")
@@ -604,27 +605,41 @@ def main():
                 did_up = [a["upright_post"] - b["upright_post"] for a, b in zip(q_pl, q_nh)]
                 did_pr = [a["post_fwd_progress"] - b["post_fwd_progress"] for a, b in zip(q_pl, q_nh)]
                 did_sc = [a["cum_post"] - b["cum_post"] for a, b in zip(q_pl, q_nh)]
+                d_q_sc = [a["cum_score"] - b["cum_score"] for a, b in zip(q_pl, q_np)]
+                def _wp(arr):
+                    nz = [x for x in arr if abs(x) > 1e-12]
+                    if len(nz) < 2:
+                        return 1.0
+                    try:
+                        return float(wilcoxon(nz).pvalue)
+                    except Exception:
+                        return 1.0
                 results["exam_a1_mujoco_quadruped"]["champions"][name] = {
                     "plastic": _agg_dicts(q_pl),
                     "noheal_200": _agg_dicts(q_nh),
                     "noplast": _agg_dicts(q_np),
-                    "delta_L_phi_cum_score": _mean_sd([a["cum_score"] - b["cum_score"] for a, b in zip(q_pl, q_np)]),
+                    "delta_L_phi_cum_score": _mean_sd(d_q_sc),
+                    "delta_L_phi_cum_score_wilcoxon_p": _wp(d_q_sc),
                     "delta_L_phi_upright": _mean_sd([a["upright_mean"] - b["upright_mean"] for a, b in zip(q_pl, q_np)]),
                     "delta_L_phi_fwd": _mean_sd([a["fwd_progress"] - b["fwd_progress"] for a, b in zip(q_pl, q_np)]),
                     "severance_DiD_upright": _mean_sd(did_up),
+                    "severance_DiD_upright_wilcoxon_p": _wp(did_up),
                     "severance_DiD_fwd_progress": _mean_sd(did_pr),
                     "severance_DiD_cum_post": _mean_sd(did_sc),
+                    "severance_DiD_cum_post_wilcoxon_p": _wp(did_sc),
                 }
 
                 # Exam A2 Hand16 (N_bnd=48 -> n64h8 has 16 dormant+awake hid slots, 8 initial hidden)
                 h_pl = list(ex.map(_run_hand_episode, [(so_path, raw, hc, hl, 64, 8, "plastic", s) for s in ep_seeds]))
                 h_np = list(ex.map(_run_hand_episode, [(so_path, raw, hc, hl, 64, 8, "noplast", s) for s in ep_seeds]))
+                d_h_sc = [a["cum_score"] - b["cum_score"] for a, b in zip(h_pl, h_np)]
                 results["exam_a2_mujoco_hand16"]["champions"][name] = {
                     "plastic": _agg_dicts(h_pl),
                     "noplast": _agg_dicts(h_np),
                     "delta_L_phi_in_palm": _mean_sd([a["in_palm_frac"] - b["in_palm_frac"] for a, b in zip(h_pl, h_np)]),
                     "delta_L_phi_angvel_z": _mean_sd([a["angvel_z_mean"] - b["angvel_z_mean"] for a, b in zip(h_pl, h_np)]),
-                    "delta_L_phi_cum_score": _mean_sd([a["cum_score"] - b["cum_score"] for a, b in zip(h_pl, h_np)]),
+                    "delta_L_phi_cum_score": _mean_sd(d_h_sc),
+                    "delta_L_phi_cum_score_wilcoxon_p": _wp(d_h_sc),
                 }
 
                 # Exam B Continuous AV Multimodal Stream (N_bnd=48, n64h8)
