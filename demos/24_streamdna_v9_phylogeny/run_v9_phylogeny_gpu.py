@@ -279,29 +279,44 @@ def verify_cuda_parity(lib: ctypes.CDLL, n_max: int, n_init_hid: int) -> None:
             finally:
                 lib.v9_gpu_destroy(ws)
 
-        # Fixture 6: Live backward-inclusive multi-stage (5/8 target + 3/8 prior Stages 1..5) CPU<->CUDA parity!
+        # Fixture 6: Live backward-inclusive multi-stage (5/8 target + 3/8 rotating ALL prior Stages 1..5) CPU<->CUDA parity!
+        # First verify mathematical uniform coverage across Stages 1..5 over 5 consecutive generations (gen_seed step = 9173).
+        prior_counts = {st: 0 for st in range(1, 6)}
+        for g in range(5):
+            gs = 101 * 1000003 + g * 9173
+            po = gs % 5
+            for wi in range(5, 8):
+                prior_counts[1 + ((po + (wi - 5)) % 5)] += 1
+        if list(prior_counts.values()) != [3, 3, 3, 3, 3]:
+            raise RuntimeError(f"Non-uniform Stage-6 prior rotation across 5 gens: {prior_counts}")
+
         hc_m, hl_m = 10, 10
         n_fm = dna_float_count(hc_m, hl_m)
-        dna_m = _make_parity_dna(hc_m, hl_m, 0.0, -0.60, 0.25, 77145)
+        mix_seed = 77968
+        dna_m = _make_parity_dna(hc_m, hl_m, 0.0, -0.60, 0.25, mix_seed)
         ws_m = lib.v9_gpu_create(1, 8, n_fm, n_max, 3)
         if not ws_m:
             raise RuntimeError("v9_gpu_create returned NULL for S6_H10_bwdmix8")
         try:
             gm_res = (GpuLifeResult * 8)()
             rc_m = lib.v9_gpu_eval_generation(
-                ws_m, dna_m.ctypes.data_as(fp), 1, 8, n_fm, hc_m, hl_m, n_max, n_init_hid, 6, 80, 3, 1, 77145, gm_res
+                ws_m, dna_m.ctypes.data_as(fp), 1, 8, n_fm, hc_m, hl_m, n_max, n_init_hid, 6, 80, 3, 1, mix_seed, gm_res
             )
             if rc_m != 0:
                 raise RuntimeError(f"GPU backward-mix parity run failed rc={rc_m}")
             verify_and_extract_fitness(gm_res, 8, "parity_S6_H10_bwdmix8")
             max_df, max_dw, min_t = 0.0, 0.0, 999
+            prior_off = mix_seed % 5
+            prior_stages = []
             for wi in range(8):
-                w_st = (1 + ((wi - 5) % 5)) if (wi & 7) >= 5 else 6
+                w_st = (1 + ((prior_off + (wi // 8) * 3 + ((wi & 7) - 5)) % 5)) if (wi & 7) >= 5 else 6
+                if (wi & 7) >= 5:
+                    prior_stages.append(w_st)
                 w_na = 3 if w_st >= 5 else 1
                 cm = CpuEpisodeOut()
                 rc_cm = cpu.v9_run_life_ex(
                     dna_m.ctypes.data_as(fp), hc_m, hl_m, n_max, n_init_hid, w_st, 80, w_na, 1, 1, -1, 0,
-                    77145, wi, ctypes.byref(cm),
+                    mix_seed, wi, ctypes.byref(cm),
                 )
                 if rc_cm != 0:
                     raise RuntimeError(f"CPU backward-mix parity w={wi} (st={w_st}) failed rc={rc_cm}")
@@ -313,7 +328,7 @@ def verify_cuda_parity(lib: ctypes.CDLL, n_max: int, n_init_hid: int) -> None:
                     raise RuntimeError(f"Backward-mix parity mismatch on w={wi} (st={w_st}): df={df:.2e} dw={dw:.2e}")
                 max_df = max(max_df, df); max_dw = max(max_dw, dw); min_t = min(min_t, cm.ticks_alive)
             print(
-                f"[PARITY S6_H10_bwdmix8  ] 8 mixed worlds (5xS6 + S1,S2,S3) "
+                f"[PARITY S6_H10_bwdmix8  ] 8 mixed worlds (5xS6 + S{prior_stages}, 5-gen rot=3x each S1..S5) "
                 f"min_ticks={min_t} max|dfit|={max_df:.2e} max_wL1_rel={max_dw:.2e}"
             )
         finally:
@@ -492,7 +507,7 @@ def main() -> None:
             eps_e = rng.standard_normal((n_elmut, n_f)).astype(np.float32)
             pop_buf[pos : pos + n_elmut] = np.clip(elites[e_pick] + (e_scales * sigma[None, :]) * eps_e, -6.0, 6.0)
 
-            gen_seed = int(args.seed) * 1000003 + gen * 9176
+            gen_seed = int(args.seed) * 1000003 + gen * 9173
             rc = lib.v9_gpu_eval_generation(
                 ws, pop_buf.ctypes.data_as(fp),
                 args.pop, args.worlds, n_f, hc, hl,
@@ -513,7 +528,7 @@ def main() -> None:
             n_new = confirm_k - (1 + n_elite)
             conf_buf[1 + n_elite : confirm_k] = pop_buf[new_ord[:n_new]]
 
-            conf_seed = int(args.seed) * 1000003 + gen * 9176 + 500009
+            conf_seed = int(args.seed) * 1000003 + gen * 9173 + 500009
             rc = lib.v9_gpu_eval_generation(
                 ws_conf, conf_buf.ctypes.data_as(fp),
                 confirm_k, confirm_w, n_f, hc, hl,

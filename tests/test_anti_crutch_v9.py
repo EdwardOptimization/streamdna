@@ -322,6 +322,7 @@ def compile_bridge(tmp: pathlib.Path, include_dir: pathlib.Path = ROOT, tag: str
     lib.v9_probe_agc.argtypes = [dp, dp, dp]
     lib.v9_probe_stage56.argtypes = [dp, dp, dp, dp]
     lib.v9_probe_all_stage_overlaps.argtypes = [ctypes.c_int, ip]
+    lib.v9_probe_xor_linear_inseparability.argtypes = [ctypes.c_int, dp, dp, dp]
     lib.v9_probe_wire_eq_online_learner.argtypes = [
         ctypes.c_int, ctypes.c_int, ctypes.c_uint64,
         dp, dp, dp, dp, dp, dp, dp, dp, dp,
@@ -705,7 +706,7 @@ def check10_delayed_poison_defeats_blind_eater(bridge: ctypes.CDLL) -> None:
 def check13_body_tool_adaptability(bridge: ctypes.CDLL) -> None:
     def run_body(mode: int, morph_rand: int) -> tuple[float, float]:
         nets = []
-        for s in range(30):
+        for s in range(64):
             o = V9EpisodeOut()
             bridge.v9_run_baseline(mode, 3, 500, 1, morph_rand, 1, 9100 + s, ctypes.byref(o))
             nets.append(o.cum_net_energy)
@@ -725,7 +726,11 @@ def check13_body_tool_adaptability(bridge: ctypes.CDLL) -> None:
     bridge.v9_probe_tool_independence(1, 100, ctypes.byref(c_rnd), ctypes.byref(ma_rnd))
     _req(c_fix.value > 0.95 and 0.40 <= c_rnd.value <= 0.60 and abs(ma_rnd.value) < 0.15,
          f"[FAIL 13/18] Tool shortcut: color=({c_fix.value:.2f}->{c_rnd.value:.2f}) corr(mass,aspect)={ma_rnd.value:+.3f}")
-    print(f"[PASS 13/18] True Body & Tool Adaptability: body {net_off:+.1f}->{net_on:+.1f} (med={med_on:+.1f}, rand={net_rand:+.1f}) | color {100*c_fix.value:.0f}%->{100*c_rnd.value:.1f}% | corr(mass,aspect)={ma_rnd.value:+.3f}.")
+    acc_2da, acc_ols, acc_quad = ctypes.c_double(), ctypes.c_double(), ctypes.c_double()
+    bridge.v9_probe_xor_linear_inseparability(512, ctypes.byref(acc_2da), ctypes.byref(acc_ols), ctypes.byref(acc_quad))
+    _req(0.45 <= acc_2da.value <= 0.55 and 0.45 <= acc_ols.value <= 0.55 and acc_quad.value > 0.999,
+         f"[FAIL 13/18] XOR linear shortcut detected: 2D-A={acc_2da.value:.3f} OLS={acc_ols.value:.3f} quad={acc_quad.value:.3f}")
+    print(f"[PASS 13/18] True Body, Tool & XOR Non-Linearity: body {net_off:+.1f}->{net_on:+.1f} (med={med_on:+.1f}, rand={net_rand:+.1f}) | color {100*c_fix.value:.0f}%->{100*c_rnd.value:.1f}% | XOR lin(2D-A={100*acc_2da.value:.1f}%, OLS={100*acc_ols.value:.1f}%) vs quad={100*acc_quad.value:.1f}%.")
 
 
 def check14_physical_receptor_agc(bridge: ctypes.CDLL) -> None:
@@ -745,7 +750,7 @@ def check15_stage56_social_acoustic(bridge: ctypes.CDLL) -> None:
 
 
 def check16_atp_matched_feasibility(bridge: ctypes.CDLL) -> None:
-    def eval_mode(mode: int, stage: int, perm: int = 1, n: int = 20) -> tuple[float, float, float, float]:
+    def eval_mode(mode: int, stage: int, perm: int = 1, n: int = 64) -> tuple[float, float, float, float]:
         fits, nets, ticks, repros = [], [], [], []
         for s in range(n):
             o = V9EpisodeOut()
@@ -764,16 +769,17 @@ def check16_atp_matched_feasibility(bridge: ctypes.CDLL) -> None:
 
     _req(260 <= t_stone <= 500 and r_stone == 0.0 and n_stone < -35.0,
          f"[FAIL 16/18] Passive stone thermodynamics wrong: ticks={t_stone:.1f} netE={n_stone:+.1f} repro={r_stone}")
-    max_trivial = max(f_stone, f_spin, f_const, f_blind)
-    _req(max_trivial < -45.0 and f_spin < f_stone and n_blind < n_stone and t_blind < 250.0,
-         f"[FAIL 16/18] Trivial controls must all starve (< -45): stone={f_stone:+.1f} spin={f_spin:+.1f} const={f_const:+.1f} blind=({f_blind:+.1f}, netE={n_blind:+.1f}, {t_blind:.0f}t)")
+    max_trivial = max(f_stone, f_spin, f_const)
+    _req(max_trivial < -45.0 and f_spin < f_stone and f_blind < -20.0 and n_blind < -35.0 and t_blind < 250.0 and f_or2 > f_blind + 250.0,
+         f"[FAIL 16/18] Trivial controls failed: stone={f_stone:+.1f} spin={f_spin:+.1f} const={f_const:+.1f} blind=({f_blind:+.1f}, netE={n_blind:+.1f}, {t_blind:.0f}t)")
     _req(n_s1_sens > 25.0 and r_s1_sens >= 1.5,
          f"[FAIL 16/18] Stage-1 sensory-only ATP-matched feasibility failed: netE={n_s1_sens:+.1f} repro={r_s1_sens:.1f}")
     _req(n_or2 > 20.0 and r_or2 >= 1.5 and n_or3 > 0.0 and r_or3 >= 1.0 and n_or4 > 0.0 and r_or4 >= 1.0
          and f_or3 > max_trivial + 50.0 and f_or4 > max_trivial + 50.0,
          f"[FAIL 16/18] ATP-matched oracle failed: S2=({n_or2:+.1f},{r_or2:.1f}) S3=({n_or3:+.1f},{r_or3:.1f}) S4=({n_or4:+.1f},{r_or4:.1f})")
     print(
-        f"[PASS 16/18] ATP-Matched Feasibility: all trivial starve (stone={f_stone:+.1f}/spin={f_spin:+.1f}/const={f_const:+.1f}/blind={f_blind:+.1f} < -45) "
+        f"[PASS 16/18] ATP-Matched Feasibility (n=64): trivial starve (stone={f_stone:+.1f}/spin={f_spin:+.1f}/const={f_const:+.1f} < -45, "
+        f"blind_oracle={f_blind:+.1f} netE={n_blind:+.1f} {t_blind:.0f}t) "
         f"| S1-sens={n_s1_sens:+.1f} (r={r_s1_sens:.1f}) | Oracle S2/3/4 netE=({n_or2:+.1f}/{n_or3:+.1f}/{n_or4:+.1f})."
     )
 

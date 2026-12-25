@@ -132,9 +132,11 @@ __global__ void eval_v9_phylogeny_kernel(
   const int cand_id  = life_id / worlds;
   const int world_id = life_id % worlds;
   const int tid      = threadIdx.x;
-  // Backward-inclusive multi-stage sampling: 5/8 worlds at target stage, 3/8 cycling Stages 1..(stage-1)
-  const int w_stage  = (backward_mix != 0 && stage >= 2 && (world_id & 7) >= 5)
-      ? (1 + (((world_id / 8) * 3 + ((world_id & 7) - 5)) % (stage - 1)))
+  // Backward-inclusive multi-stage sampling: 5/8 worlds at target stage, 3/8 cycling ALL prior Stages 1..(stage-1)
+  // uniformly across generations via gen_seed (identical across all candidates within each generation!).
+  const int prior_off = (stage >= 2) ? int(gen_seed % uint64_t(stage - 1)) : 0;
+  const int w_stage   = (backward_mix != 0 && stage >= 2 && (world_id & 7) >= 5)
+      ? (1 + ((prior_off + (world_id / 8) * 3 + ((world_id & 7) - 5)) % (stage - 1)))
       : stage;
   const int na_cap   = (num_agents < 1) ? 1 : (num_agents > GPU_MAX_AGENTS_K ? GPU_MAX_AGENTS_K : num_agents);
   const int na       = (w_stage >= 5) ? na_cap : 1;

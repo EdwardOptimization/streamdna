@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <vector>
 #include <new>
 
 using namespace streamdna9;
@@ -1173,6 +1174,75 @@ void v9_probe_all_stage_overlaps(int n_worlds, int *overlaps_per_stage_out) {
     }
     overlaps_per_stage_out[st - 1] = ov_worlds;
   }
+  delete w;
+}
+
+// P0-1: Prove Stage-2+ odor-camouflaged XOR mimicry subset is strictly linearly inseparable!
+// Evaluates BOTH Codex's exact `2D - A` linear shortcut AND the population-optimal per-life OLS
+// linear classifier over [R, G, B, chem_0, chem_1, 1] (fit on ALL bodies in each life, evaluated on
+// odor==0 XOR subset) across n_worlds Stage-2 lives, vs exact bilinear XOR (qa * qb * mimic_xor_sign).
+void v9_probe_xor_linear_inseparability(
+    int n_worlds, double *lin_2da_acc_out, double *ols_lin_acc_out, double *quad_xor_acc_out) {
+  World2DV9 *w = new World2DV9();
+  WorldPhysicsConfig cfg = WorldPhysicsConfig::defaults(2);
+  int tot_xor = 0, hit_2da = 0, hit_ols = 0, hit_quad = 0;
+  // Project every world onto its exact per-life canonical coordinates (A, B, D, 1) where
+  // A = dot(rgb-0.5, u1)/0.34, B = dot(rgb-0.5, u2)/0.34, D = dot(chem, food_chem).
+  // Any linear classifier w^T [R, G, B, chem_0, chem_1, 1] in a life lives strictly in span(A, B, D, 1)!
+  double xtx[4][4] = {}, xty[4] = {};
+  struct XorRow { double f[4]; double y; double qa; double qb; double sgn; };
+  std::vector<XorRow> xor_rows;
+  xor_rows.reserve(size_t(n_worlds) * 16);
+  for (int wi = 0; wi < n_worlds; ++wi) {
+    w->init_world(sd9_world_seed(88001ULL, wi), cfg, 1);
+    for (int bi = 0; bi < W9_MAX_BODIES; ++bi) {
+      const RigidBody &b = w->bodies[bi];
+      if (!b.active || !b.is_edible) continue;
+      double y = (b.food_energy > Real(0)) ? 1.0 : -1.0;
+      double A = 0.0, B = 0.0;
+      for (int c = 0; c < 3; ++c) {
+        A += (double(b.rgb[c]) - 0.5) * double(w->mimic_u1[c]) / 0.34;
+        B += (double(b.rgb[c]) - 0.5) * double(w->mimic_u2[c]) / 0.34;
+      }
+      double D = double(b.chem[0]) * double(w->food_chem[0]) + double(b.chem[1]) * double(w->food_chem[1]);
+      double f[4] = {A, B, D, 1.0};
+      for (int r = 0; r < 4; ++r) {
+        xty[r] += f[r] * y;
+        for (int c = 0; c < 4; ++c) xtx[r][c] += f[r] * f[c];
+      }
+      if (std::abs(double(b.chem[0])) + std::abs(double(b.chem[1])) < 1e-6) {
+        xor_rows.push_back({{A, B, D, 1.0}, y, double(b.prop_a), double(b.prop_b), double(w->mimic_xor_sign)});
+      }
+    }
+  }
+  // Solve 4x4 ridge-stabilized OLS normal equations for the global Bayes-optimal linear readout in (A,B,D,1)
+  double M[4][5] = {};
+  for (int r = 0; r < 4; ++r) {
+    for (int c = 0; c < 4; ++c) M[r][c] = xtx[r][c] + (r == c ? 1e-6 : 0.0);
+    M[r][4] = xty[r];
+  }
+  for (int p = 0; p < 4; ++p) {
+    double piv = M[p][p];
+    for (int c = p; c < 5; ++c) M[p][c] /= piv;
+    for (int r = 0; r < 4; ++r) if (r != p) {
+      double f = M[r][p];
+      for (int c = p; c < 5; ++c) M[r][c] -= f * M[p][c];
+    }
+  }
+  double w_ols[4] = {M[0][4], M[1][4], M[2][4], M[3][4]};
+  for (const auto &row : xor_rows) {
+    tot_xor++;
+    double s_2da = 2.0 * row.f[2] - row.f[0];
+    double s_ols = w_ols[0] * row.f[0] + w_ols[1] * row.f[1] + w_ols[2] * row.f[2] + w_ols[3] * row.f[3];
+    double s_q   = row.qa * row.qb * row.sgn;
+    if ((s_2da >= 0.0 ? 1.0 : -1.0) == row.y) hit_2da++;
+    if ((s_ols >= 0.0 ? 1.0 : -1.0) == row.y) hit_ols++;
+    if ((s_q   >= 0.0 ? 1.0 : -1.0) == row.y) hit_quad++;
+  }
+  double denom = (tot_xor > 0) ? double(tot_xor) : 1.0;
+  *lin_2da_acc_out  = double(hit_2da) / denom;
+  *ols_lin_acc_out  = double(hit_ols) / denom;
+  *quad_xor_acc_out = double(hit_quad) / denom;
   delete w;
 }
 

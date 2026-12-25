@@ -532,15 +532,17 @@ struct World2DV9 {
     Real base_food_e = (cfg.max_stage >= 3) ? Real(28.0) : ((cfg.max_stage == 2) ? Real(21.0) : Real(22.0));
     if (cfg.max_stage >= 2) {
       // Stage 2+ Per-Life Randomized Visual Aposematic & Batesian Mimicry (exact 2-feature XOR qa * qb * s = +1 food vs -1 toxin):
-      //   * Primary Food (80% foods, +21/+28):      visual (qa=+1, qb=+s) + antipodal odor +food_chem
-      //   * Rich Cryptic XOR Food (20%, +34/+40):   visual (qa=-1, qb=-s) + odor-camouflaged (0, 0) -> 29% of food calories!
-      //   * Aposematic Toxin (85% toxins, -33/-38): visual (qa=-1, qb=+s) + antipodal odor -food_chem
-      //   * Batesian Mimic Toxin (15%, -33/-38):    visual (qa=+1, qb=-s) + odor-camouflaged (0, 0)
-      // 40-node linear olfactory/visual reflexes get a smooth evolutionary foothold on primary/aposematic morphs,
-      // while waking hidden interneurons (awake > 40) to decode visual 2-feature XOR (qa*qb*s) from 16m away
-      // unlocks +43..62% richer Cryptic calories (+34/+40) & avoids all Batesian mimics (paying back c_mitosis=6.0 15x+)!
-      bool alt_morph = is_food ? (rand_u01() < Real(0.20)) : (rand_u01() < Real(0.85));
-      Real qa = alt_morph ? Real(-1.0) : Real(1.0);
+      //   * Primary Food (80% foods, +21/+28) & Aposematic Toxin (80% toxins, -35/-38):
+      //       visual (qa=+1/-1, qb=+s) + antipodal odor +-food_chem (smooth evolutionary foothold).
+      //   * Rich Cryptic XOR Food (20%, +31/+40) & Batesian Mimic XOR Toxin (20%, -35/-38):
+      //       odor-camouflaged (0, 0) with qa sampled UNIFORMLY in {-1, +1} INDEPENDENTLY of food/toxin label
+      //       and qb = (is_food ? qa : -qa) * mimic_xor_sign -> symmetric 4-quadrant pure XOR!
+      //       Guarantees ANY linear classifier w^T [RGB, odor] + b (incl. 2D - A) gets strictly 50% chance
+      //       on the XOR subset, creating true survival pressure for waking hidden interneurons (awake > 40)!
+      bool is_xor_morph = (rand_u01() < Real(0.20));
+      Real qa = is_xor_morph
+          ? ((next_u64() & 1ULL) ? Real(1.0) : Real(-1.0))
+          : (is_food ? Real(1.0) : Real(-1.0));
       Real qb = (is_food ? qa : -qa) * mimic_xor_sign;
       b.prop_a = qa;
       b.prop_b = qb;
@@ -549,16 +551,15 @@ struct World2DV9 {
             Real(0.5) + Real(0.34) * qa * mimic_u1[c] + Real(0.34) * qb * mimic_u2[c],
             Real(0.05), Real(0.95));
       }
-      bool is_cryptic_or_mimic = is_food ? alt_morph : (!alt_morph);
-      if (is_cryptic_or_mimic) {
-        b.chem[0] = Real(0); b.chem[1] = Real(0); // Odor-camouflaged: strictly requires visual 2-feature XOR!
+      if (is_xor_morph) {
+        b.chem[0] = Real(0); b.chem[1] = Real(0); // Odor-camouflaged symmetric 4-quadrant XOR!
       } else {
         b.chem[0] = is_food ? food_chem[0] : toxin_chem[0];
         b.chem[1] = is_food ? food_chem[1] : toxin_chem[1];
       }
-      Real cryptic_e = (cfg.max_stage >= 3) ? Real(40.0) : Real(34.0);
-      Real tox_e     = (cfg.max_stage >= 3) ? Real(-38.0) : Real(-33.0);
-      b.food_energy  = is_food ? (armored ? Real(46.0) : (alt_morph ? cryptic_e : base_food_e)) : tox_e;
+      Real cryptic_e = (cfg.max_stage >= 3) ? Real(40.0) : Real(31.0);
+      Real tox_e     = (cfg.max_stage >= 3) ? Real(-38.0) : Real(-35.0);
+      b.food_energy  = is_food ? (armored ? Real(46.0) : (is_xor_morph ? cryptic_e : base_food_e)) : tox_e;
     } else if (is_food) {
       b.prop_a = Real(1.0); b.prop_b = armored ? Real(1.0) : Real(0.0);
       for (int c = 0; c < 3; ++c) b.rgb[c]  = food_rgb[c];
