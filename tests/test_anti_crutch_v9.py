@@ -729,8 +729,8 @@ def check13_body_tool_adaptability(bridge: ctypes.CDLL) -> None:
     acc_2da, acc_ols, acc_quad = ctypes.c_double(), ctypes.c_double(), ctypes.c_double()
     bridge.v9_probe_xor_linear_inseparability(512, ctypes.byref(acc_2da), ctypes.byref(acc_ols), ctypes.byref(acc_quad))
     _req(0.45 <= acc_2da.value <= 0.55 and 0.45 <= acc_ols.value <= 0.55 and acc_quad.value > 0.999,
-         f"[FAIL 13/18] XOR linear shortcut detected: 2D-A={acc_2da.value:.3f} OLS={acc_ols.value:.3f} quad={acc_quad.value:.3f}")
-    print(f"[PASS 13/18] True Body, Tool & XOR Non-Linearity: body {net_off:+.1f}->{net_on:+.1f} (med={med_on:+.1f}, rand={net_rand:+.1f}) | color {100*c_fix.value:.0f}%->{100*c_rnd.value:.1f}% | XOR lin(2D-A={100*acc_2da.value:.1f}%, OLS={100*acc_ols.value:.1f}%) vs quad={100*acc_quad.value:.1f}%.")
+         f"[FAIL 13/18] XOR linear shortcut detected: 2D-A={acc_2da.value:.3f} OLS={acc_ols.value:.3f} rgb_quad={acc_quad.value:.3f}")
+    print(f"[PASS 13/18] True Body, Tool & XOR Non-Linearity: body {net_off:+.1f}->{net_on:+.1f} (med={med_on:+.1f}, rand={net_rand:+.1f}) | color {100*c_fix.value:.0f}%->{100*c_rnd.value:.1f}% | XOR(affine<=75% ceil; 2D-A={100*acc_2da.value:.1f}%, OLS={100*acc_ols.value:.1f}%) vs RGB-quad={100*acc_quad.value:.1f}%.")
 
 
 def check14_physical_receptor_agc(bridge: ctypes.CDLL) -> None:
@@ -910,6 +910,17 @@ def check11_negative_mutations() -> None:
         _req(ok12, "Mut12 (zero-jitter duplication) not caught!")
         caught += 1
 
+        # Mut 15: Deleting the 2nd visual axis (`+ Real(0.34) * qb * mimic_u2[c]`) MUST break RGB-reconstructed quadratic XOR!
+        (tdir / "core/streamdna_v9.hpp").write_text(core_orig, encoding="utf-8")
+        m15 = world_orig.replace("+ Real(0.34) * qb * mimic_u2[c]", "+ Real(0.0)")
+        _req(m15 != world_orig, "Mut15 target missing in world2d_v9.hpp")
+        (tdir / "core/world2d_v9.hpp").write_text(m15, encoding="utf-8")
+        br15 = compile_bridge(tdir, include_dir=tdir, tag="m15")
+        a2, ao, aq = ctypes.c_double(), ctypes.c_double(), ctypes.c_double()
+        br15.v9_probe_xor_linear_inseparability(128, ctypes.byref(a2), ctypes.byref(ao), ctypes.byref(aq))
+        _req(aq.value < 0.65, f"Mut15 (missing 2nd visual axis) not caught: rgb_quad={aq.value:.3f}")
+        caught += 1
+
     # Mut 9: Hardcoded Rock/Stick enum in world
     _req(len(scan_world_text(world_orig + "\nenum ToolType { Rock, Stick };\n")) >= 1, "Mut9")
     caught += 1
@@ -929,7 +940,7 @@ def check11_negative_mutations() -> None:
     _req(m14 != cu_orig and len(scan_cuda_trainer_text(m14, py_orig)) >= 1, "Mut14 (GpuLifeResult *p = &r; p->fitness += ...) not caught!")
     caught += 1
 
-    print(f"[PASS 11/17] Deliberate Negative Mutation Fixtures: {caught}/14 violations cleanly caught (incl. pointer-aliased p->fitness, zero-jitter & fracture exception)!")
+    print(f"[PASS 11/17] Deliberate Negative Mutation Fixtures: {caught}/15 violations cleanly caught (incl. missing 2nd RGB axis, pointer-aliased p->fitness, zero-jitter & fracture exception)!")
 
 
 def check12_hygiene() -> None:

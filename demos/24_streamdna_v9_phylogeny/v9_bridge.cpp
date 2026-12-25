@@ -1186,11 +1186,13 @@ void v9_probe_xor_linear_inseparability(
   World2DV9 *w = new World2DV9();
   WorldPhysicsConfig cfg = WorldPhysicsConfig::defaults(2);
   int tot_xor = 0, hit_2da = 0, hit_ols = 0, hit_quad = 0;
-  // Project every world onto its exact per-life canonical coordinates (A, B, D, 1) where
+  // Project every world onto its exact per-life RGB/odor canonical coordinates (A, B, D, 1) where
   // A = dot(rgb-0.5, u1)/0.34, B = dot(rgb-0.5, u2)/0.34, D = dot(chem, food_chem).
-  // Any linear classifier w^T [R, G, B, chem_0, chem_1, 1] in a life lives strictly in span(A, B, D, 1)!
+  // Any affine classifier w^T [R, G, B, chem_0, chem_1] + b in a life lives in span(A, B, D, 1)
+  // (balanced 4-corner XOR affine ceiling <= 75%; symmetric zero-mean OLS/2D-A ~50%), while the
+  // RGB-reconstructed quadratic readout A * B * mimic_xor_sign recovers 100% ONLY when both RGB axes are present!
   double xtx[4][4] = {}, xty[4] = {};
-  struct XorRow { double f[4]; double y; double qa; double qb; double sgn; };
+  struct XorRow { double f[4]; double y; double sgn; };
   std::vector<XorRow> xor_rows;
   xor_rows.reserve(size_t(n_worlds) * 16);
   for (int wi = 0; wi < n_worlds; ++wi) {
@@ -1211,11 +1213,11 @@ void v9_probe_xor_linear_inseparability(
         for (int c = 0; c < 4; ++c) xtx[r][c] += f[r] * f[c];
       }
       if (std::abs(double(b.chem[0])) + std::abs(double(b.chem[1])) < 1e-6) {
-        xor_rows.push_back({{A, B, D, 1.0}, y, double(b.prop_a), double(b.prop_b), double(w->mimic_xor_sign)});
+        xor_rows.push_back({{A, B, D, 1.0}, y, double(w->mimic_xor_sign)});
       }
     }
   }
-  // Solve 4x4 ridge-stabilized OLS normal equations for the global Bayes-optimal linear readout in (A,B,D,1)
+  // Solve 4x4 ridge-stabilized OLS normal equations for the global linear readout in (A,B,D,1)
   double M[4][5] = {};
   for (int r = 0; r < 4; ++r) {
     for (int c = 0; c < 4; ++c) M[r][c] = xtx[r][c] + (r == c ? 1e-6 : 0.0);
@@ -1234,7 +1236,7 @@ void v9_probe_xor_linear_inseparability(
     tot_xor++;
     double s_2da = 2.0 * row.f[2] - row.f[0];
     double s_ols = w_ols[0] * row.f[0] + w_ols[1] * row.f[1] + w_ols[2] * row.f[2] + w_ols[3] * row.f[3];
-    double s_q   = row.qa * row.qb * row.sgn;
+    double s_q   = row.f[0] * row.f[1] * row.sgn; // Strictly RGB-reconstructed A*B*s (zero privileged prop_a/prop_b!)
     if ((s_2da >= 0.0 ? 1.0 : -1.0) == row.y) hit_2da++;
     if ((s_ols >= 0.0 ? 1.0 : -1.0) == row.y) hit_ols++;
     if ((s_q   >= 0.0 ? 1.0 : -1.0) == row.y) hit_quad++;
