@@ -1,11 +1,16 @@
-# StreamDNA (`v7.1` / `v8.0`) · Zero-Crutch Digital DNA for Scale-Ready Embodied Intelligence
+# StreamDNA (`v7.1` / `v8.0` / `v9.1`) · Zero-Crutch Digital DNA for Scale-Ready Embodied Intelligence & Physical Digital Phylogeny
 
-> **Companion Public Repositories**
-> - **Main Umbrella Paper (*Scaling Local Optimizers Up*, v0.4)**: [`EdwardOptimization/scaling-local-optimizers-up`](https://github.com/EdwardOptimization/scaling-local-optimizers-up)
-> - **Language Wing (Continuous Bilevel Local-Plasticity LM)**: [`EdwardOptimization/bilevel-llm`](https://github.com/EdwardOptimization/bilevel-llm)
-> - **Chronological Research Branches**: [`research/v7-scale-ready`](https://github.com/EdwardOptimization/streamdna/tree/research/v7-scale-ready) (`v3.2 → v7.1`), [`research/v8-grand-unification`](https://github.com/EdwardOptimization/streamdna/tree/research/v8-grand-unification) (`v8.0`) & [`JOURNEY.md`](JOURNEY.md)
+📄 **Full Standalone Paper**: [**PDF (`paper/streamdna_digital_phylogeny.pdf`)**](paper/streamdna_digital_phylogeny.pdf) · [**Markdown (`paper/streamdna_digital_phylogeny.md`)**](paper/streamdna_digital_phylogeny.md) · [**LaTeX (`paper/streamdna_digital_phylogeny.tex`)**](paper/streamdna_digital_phylogeny.tex) · **Chronological Branches**: [`research/v7-scale-ready`](https://github.com/EdwardOptimization/streamdna/tree/research/v7-scale-ready) · [`research/v8-grand-unification`](https://github.com/EdwardOptimization/streamdna/tree/research/v8-grand-unification) · [`research/v9-phylogeny`](https://github.com/EdwardOptimization/streamdna/tree/research/v9-phylogeny)
 
-**StreamDNA** tests a single first-principles hypothesis: **evolution searches for a tiny, immutable, unlabeled local plasticity & neural dynamics program (`2,560 B` in `v7.1`; `4,096 B` with symmetric local eligibility traces & Pure-2-Cell ablation in `v8.0`), not static task weights.** Born blank with zero backprop and strictly zero runtime heap allocation (`max_runtime_allocs = 0`), a single frozen genome deploys across arbitrary network widths (`D = 64 → 2048`, **32× widening with zero retraining**), arbitrary depths (`L = 2..32`), and arbitrary wire permutations (`0.00e+00` in IEEE FP64) with real hardware Block-Zero Skipping.
+### 4-Repository Research Program
+| Role | Repository | Core Focus |
+|---|---|---|
+| **Flagship Paper** | [**`scaling-local-optimizers-up`**](https://github.com/EdwardOptimization/scaling-local-optimizers-up) | *Scaling Local Optimizers Up: From Zero-Retrain Deployment Power Laws to Minimal Digital Phylogeny* |
+| **Embodied Phylogeny Paper (This Repo)** | [**`streamdna`**](https://github.com/EdwardOptimization/streamdna) | *StreamDNA*: `Pure-2-Cell` (`1–8 KB`) 6-stage physical digital phylogeny (`v9.1`), neutral gene duplication, zero-shot 3D & AV exams |
+| **Language Technical Report** | [**`bilevel-llm`**](https://github.com/EdwardOptimization/bilevel-llm) | Streaming language (`1–16 KB`), `64×` (`D = 64 → 4,096`) width power laws ($R^2 = 0.9981$), peripheral-free `Byte-256` (`4.432 BPB`) |
+| **3D Body & Speech Technical Report** | [**`basic-mind`**](https://github.com/EdwardOptimization/basic-mind) | `252–552 B` 3D MuJoCo self-healing bodies (`30 s` amputation $p = 5.02\times 10^{-5}$), `24-DoF` dexterous hands, `16 kHz` inner speech |
+
+**StreamDNA** tests a single first-principles hypothesis: **evolution searches for a tiny, immutable, unlabeled local plasticity & neural dynamics program (`2,560 B` in `v7.1`; `4,096 B` in `v8.0`; `1,040–8,320 B` 100% index-symmetric `Pure-2-Cell` self-growing graph in `v9.0/v9.1`), not static task weights.** Born blank with zero backprop and strictly zero runtime heap allocation (`max_runtime_allocs = 0`), a single frozen genome deploys across arbitrary network widths (`D = 64 → 2048`, **32× widening with zero retraining**), arbitrary depths (`L = 2..32`), and arbitrary wire permutations (`0.00e+00` in IEEE FP64) with real hardware Block-Zero Skipping.
 
 ![StreamDNA v7.1 Zero-Retrain Ultra-Wide Deployment Scaling (D = 64 to 2048)](results/22_v71_deployment_scaling/fig_v71_deployment_scaling.png)
 
@@ -127,26 +132,50 @@ Per-life randomized action order, unit-norm distractors, forward-only gated exte
 
 ---
 
-## 6. Quickstart & Reproducibility
+## 6. Milestone `v9.0 → v9.1` · 100% Bitter-Lesson `Pure-2-Cell` Six-Stage Physical Phylogeny & Zero-Retrain Cross-Universe Exam (`1,040–8,320 B`)
+
+Eliminating all remaining neuron/layer indices (`c_depth`, `c_time`), layer-wide `S_max` competition, `(1 - m)` multipliers, pre×post products, and psychological proxy rewards, **`StreamDNA v9.1`** ([`core/streamdna_v9.hpp`](core/streamdna_v9.hpp) `161`-line `step()`, [`core/world2d_v9.hpp`](core/world2d_v9.hpp), `18/18` adversarial Gate-0 checks + `15/15` negative mutations in [`tests/test_anti_crutch_v9.py`](tests/test_anti_crutch_v9.py), `6/6` live RTX 5090 IEEE-754 hardware parity `|dfit| ≤ 7.80e-5`, `1.30M life-ticks/s`) evolves a self-growing dormant cell pool under **one physical energy conservation law (`max|E_err| ≤ 3.18e-12`)** and **one immutable physical Darwinian fitness** (`cum_net_energy + 25 * repro_count + 0.005 * ticks_alive`):
+
+![StreamDNA v9.1 Six-Stage Pure-2-Cell Digital Phylogeny](results/25_streamdna_v91_phylogeny/fig_v91_phylogeny_s1_to_s6.png)
+
+- **Six-Stage Unfiltered `n = 3` (`ddof = 1`, `64` blind FP64 worlds/seed, mandatory 40-wire birth permutation, `0` `malloc`, [`summary_v91_phylogeny.json`](results/25_streamdna_v91_phylogeny/summary_v91_phylogeny.json))**:
+  - **S1 Tidepool**: **`-32.30 ± 18.23`** (`ΔL_phi = +20.07`, `repro = 0.50`, `stone = -52.72`)
+  - **S2 4-Quadrant Pure XOR + `τ ∈ [10, 200]` Poison**: **`-48.41 ± 6.13`** (`ΔL_phi = +10.45`, `repro = 0.26`, `stone = -53.24`)
+  - **S3 Dynamic Morphology + Injury**: **`-53.67 ± 7.56`** (`+3.03` over `v9.0`, `ΔL_phi = +4.73`, `repro = 0.15`, `S202 +7.56` over zero-hidden `n48h0`)
+  - **S4 Generic Rigid-Body Tools + Deep U-Alcove**: **`-27.40 ± 22.39`** (**`+29.47` over `v9.0`**, **`ΔL_phi = +27.73`**, **`repro = 0.61`**; `S202 1,040 B` hits **`-7.70`**, `ΔL_phi = +43.32`, `repro = 0.98`, **`+26.24` causal hidden-interneuron gain** over `n48h0`)
+  - **S5 Surviving Experienced Elders (3-Arm Matched Control)**: **`-49.29 ± 5.26`** (`+8.14` over `v9.0`, `ΔL_phi = +5.34`); `Experienced Elder` beats `Naive Peer` by **`+2.10`** (`S5` champs) / **`+2.61`** (`S6` champs; `S202 1,040 B`: **`-33.31` vs `-39.34` Naive [`+6.03`] vs `-44.25` Absent [`+10.94`]**)
+  - **S6 Shared-Air 2D Wave Acoustics + Uniform-Fracture Coop**: **`-49.45 ± 2.13`** (`+6.89` over `v9.0`, `ΔL_phi = +3.03`, `repro = 0.20`, `shells = 0.11–0.17/ep`, `acoustic_peak = 1.53–2.37`); **`S303` completes `1,040 → 2,080 → 4,160 → 8,320 B` (`H = 10 → 80`) neutral gene duplication with `+9.66` Stage-6 blind gain (`-61.43 → -51.77`)**, while `S202` stays compact at `1,040 B` across all 6 stages and final S6 champions beat `passive_stone` & `[NO_PLAST]` on **all 6 stages `S1..S6` simultaneously (zero forgetting)**.
+
+![StreamDNA v9.1 Zero-Retrain Cross-Universe Transfer Exam](results/25_streamdna_v91_phylogeny/fig_v91_cross_universe.png)
+
+- **Zero-Retrain Cross-Universe Transfer Exam ([`audit_v91_cross_universe.json`](results/25_streamdna_v91_phylogeny/audit_v91_cross_universe.json), `0` core edits, `0` `malloc`, full `40`/`48`-wire birth permutation)**:
+  - **Exam A1 (Unseen 3D MuJoCo `Quad8-3D` + Tick-200 Leg Amputation)**: `v91_s6_S101` (**`+66.60`, `+0.384 m`, amputation healing DiD `upright +0.0488`, `post +1.08`**) and `v91_s4_S202` (**`+60.58`, `ΔL_phi = +12.57`**) beat `Zero-Motor` & silent `Gen-0` (`+60.00`), with `3/3` S6 champions improving at `n64h8 > n48h0` (honest boundary: `S6 n=3` mean `+55.64 ± 9.65` trails static `+60.00` due to random-wired backward drift on `S202/S303`).
+  - **Exam A2 (Unseen 3D MuJoCo `16-DoF Hand16-3D`, `N_bnd = 48`)**: `100.0%` palm retention and **`4/4` positive causal error suppression (`ΔL_phi > 0`, S6 mean `+22.69`, `S101 +57.37` cutting negative spin `3.5×`)**, without inventing directed `+z` finger-gait spinning above passive cradling (`+74.21`).
+  - **Exam B (Unseen 16-D Continuous Audio-Visual Stream, `N_bnd = 48`)**: `S202-S4` suppresses OOD silence RMS **`8.5×` (`0.118`)** with zero mode switches, while 16-D next-frame cosine stays at chance (`0.000 ± 0.003`, `R² < 0`) — isolating the exact architectural boundary between scalar metabolic hormones (`blood_dE`) and per-synapse vector predictive residuals.
+
+---
+
+## 7. Quickstart & Reproducibility
 
 ```bash
-# 1. Run BOTH automated anti-crutch gates (v7.1 7/7 PASS & v8.0 10/10 PASS on 3-Cell + Pure-2-Cell):
-python3 -O tests/test_anti_crutch.py
-python3 -O tests/test_anti_crutch_v8.py
+# 1. Run ALL THREE automated anti-crutch & mutation-trap gates (v7.1 7/7, v8.0 10/10, v9.1 18/18 + 15/15 mutations):
+CUDA_VISIBLE_DEVICES="" python3 -O tests/test_anti_crutch.py
+CUDA_VISIBLE_DEVICES="" python3 -O tests/test_anti_crutch_v8.py
+CUDA_VISIBLE_DEVICES="" python3 -O tests/test_anti_crutch_v9.py
 
-# 2. Reproduce v8.0 Gate-3 (full delay spectrum + all 4 negative controls) & Gate-1 FP64 blind audits:
+# 2. Reproduce v9.1 Pure-2-Cell FP64 blind phylogeny evaluation & 3D MuJoCo / AV Cross-Universe Exam:
+CUDA_VISIBLE_DEVICES="" python3 demos/24_streamdna_v9_phylogeny/summarize_v9_phylogeny.py
+CUDA_VISIBLE_DEVICES="" python3 demos/24_streamdna_v9_phylogeny/eval_v91_cross_universe.py
+
+# 3. Reproduce v8.0 Gate-3 (full delay spectrum + all 4 negative controls) & v7.1 32x Deployment Scaling:
 CUDA_VISIBLE_DEVICES="" python3 demos/23_streamdna_v8_core/audit_v8_gate3.py --seeds 101 202 303 --lives 40
 CUDA_VISIBLE_DEVICES="" python3 demos/23_streamdna_v8_core/audit_v8_gate3.py --seeds 101 202 303 --lives 40 --pure-2cell
-CUDA_VISIBLE_DEVICES="" python3 demos/23_streamdna_v8_core/audit_v8_gate1.py --seeds 101 202 303 --lives 12
-
-# 3. Reproduce v7.1 Gate-1 Grand Slam & 32x Zero-Retrain Deployment Scaling Sweep (D = 64 -> 2048):
-python3 demos/19_streamdna_v7_gate1/audit_v7_gate1.py
 CUDA_VISIBLE_DEVICES="" python3 demos/22_v71_deployment_scaling/run_deployment_scaling_sweep.py
 ```
 
 ---
 
-## 7. Historical Archive (`v3.2 → v8.0`) & Repository Map
+## 8. Historical Archive (`v3.2 → v9.1`) & Repository Map
 
 All earlier scaffolded milestones — including `v3.2` zero-text 16 kHz Mandarin voice control ([`media/demo_voice_puppy.gif`](media/demo_voice_puppy.gif)), `0 dB` silent visual flashcard reading ([`media/demo_visual_reading.gif`](media/demo_visual_reading.gif)), `v6.1` `1,664 B` all-7-capability unified organism (`demos/17_streamdna_v61_grand_unified/`), and the technical report ([`paper/streamdna_tech_report.pdf`](paper/streamdna_tech_report.pdf)) — are preserved alongside `v7.1` and documented chronologically in [`JOURNEY.md`](JOURNEY.md) and [`PRIORS_LEDGER.md`](PRIORS_LEDGER.md).
 
@@ -161,4 +190,8 @@ All earlier scaffolded milestones — including `v3.2` zero-text 16 kHz Mandarin
 | [`demos/21_streamdna_v7_gate3/`](demos/21_streamdna_v7_gate3/) | Staged `B → A` Gate-3 long-delay attribution pipeline & FP64 delay-horizon audit |
 | [`demos/22_v71_deployment_scaling/`](demos/22_v71_deployment_scaling/) | `32×` Zero-Retrain Ultra-Wide Deployment Scaling Sweep (`D = 64 → 2048`) & power-law analysis |
 | [`demos/23_streamdna_v8_core/`](demos/23_streamdna_v8_core/) | `v8.0` PyTorch twin (`v8_torch_twin.py`), leak-free Gate-3 Staged `B → A` & Gate-1 CUDA PGPE + FP64 audits |
-| [`results/19..23_*/`](results/) | Sealed `v7.1` (`2,560 B`) & `v8.0` (`4,096 B`) `.bin` champions, complete per-seed FP64 JSON audits & figures |
+| [`core/streamdna_v9.hpp`](core/streamdna_v9.hpp) & [`core/world2d_v9.hpp`](core/world2d_v9.hpp) | Frozen `v9.0/v9.1` (`1,040–8,320 B`) 100% index-symmetric `Pure-2-Cell` self-growing graph & 6-stage energy-conserving 2D physics/acoustics |
+| [`tests/test_anti_crutch_v9.py`](tests/test_anti_crutch_v9.py) | `v9.1` 18-check adversarial Gate-0 suite (`15/15` negative mutations, `[0,0,0,0,0,0]` overlaps, RGB-quadratic XOR, matched controls) |
+| [`demos/24_streamdna_v9_phylogeny/`](demos/24_streamdna_v9_phylogeny/) | Fused `sm_120` CUDA evolution (`1.30M life-ticks/s`), FP64 blind phylogeny evaluator & 3D MuJoCo / AV cross-universe transfer exam |
+| [`paper/streamdna_digital_phylogeny.pdf`](paper/streamdna_digital_phylogeny.pdf) | Full standalone academic paper (*StreamDNA: Zero-Retrain Scaling, Scaffold Removal, and Six-Stage Physical Digital Phylogeny*) |
+| [`results/19..25_*/`](results/) | Sealed `v7.1` (`2.5 KB`), `v8.0` (`4 KB`), and `v9.0/v9.1` (`1–8 KB`) `.bin` champions, SHA-256 manifests, FP64 JSON audits & figures |
