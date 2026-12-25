@@ -93,7 +93,7 @@ Membrane potential and dead-zone sparse firing update via UID-keyed counter Gaus
 with firing-rate EMA $r_i' = \gamma_i r_i + (1-\gamma_i)|h_i'|$. Boundary nodes emit $h_i'$ directly to the body (zero $G_\omega$).
 
 \paragraph{3. Homogeneous Signed Directed Edge Cell $L_\phi$ ($9 \to H_l \to 3$).}
-Every awake directed synapse $(j \to i)$ ($i, j \in \mathcal{A}_t, i \neq j$) holds weight $W_{ij} \in [-4, 4]$ (born $\mathcal{N}(0, 0.25^2 / N_{\text{init}})$) and two unlabeled states $S_{1,ij}, S_{2,ij} \in [-4, 4]$ (born $0$). From local input $\mathbf{x}_{ij}^{(L)} = (h_{j,t-1}, h_i', u_i', I_i, W_{ij}, S_{1,ij}, S_{2,ij}, \Delta E_{\text{blood}}, 1)^\top \in \mathbb{R}^9$ and $\mathbf{p} = W_2^{(L)}\,\mathrm{SiLU}(W_1^{(L)}\mathbf{x}_{ij}^{(L)})$, $L_\phi$ outputs:
+Every awake directed synapse $(j \to i)$ ($i, j \in \mathcal{A}_t, i \neq j$) holds weight $W_{ij} \in [-4, 4]$ (born $\mathcal{N}(0, 0.25^2 / N_{\text{init}})$) and two unlabeled states $S_{1,ij}, S_{2,ij} \in [-4, 4]$ (born $0$). Given $\mathbf{p} = W_2^{(L)}\,\mathrm{SiLU}(W_1^{(L)}\mathbf{x}_{ij}^{(L)})$ over the 9-D local input $\mathbf{x}_{ij}^{(L)} = (h_{j,t-1},\allowbreak h_i',\allowbreak u_i',\allowbreak I_i,\allowbreak W_{ij},\allowbreak S_{1,ij},\allowbreak S_{2,ij},\allowbreak \Delta E_{\text{blood}},\allowbreak 1)^\top$, $L_\phi$ outputs:
 \begin{equation}
   [\Delta W_{ij},\, \Delta S_{1,ij},\, \Delta S_{2,ij}] = \big[0.10\tanh(p_0),\, 0.25\tanh(p_1),\, 0.25\tanh(p_2)\big].
 \end{equation}
