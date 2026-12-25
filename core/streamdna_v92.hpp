@@ -277,10 +277,10 @@ struct BrainEnergyConfig {
 
   SD9_HD static inline BrainEnergyConfig defaults() {
     // v9.2 Amortized Neurogenesis Economy:
-    // Lower one-time awakening cliff (0.25 vs v9.1's 6.0) paired with stronger per-tick
-    // hidden maintenance & quadratic synaptic ATP so bloat still starves while genuine
-    // mid-life demand-driven neurogenesis can amortize over a lifetime!
-    return {Real(0.0020), Real(0.0010), Real(0.000004), Real(0.25), Real(-2.0)};
+    // Lower one-time awakening cliff (0.25 vs v9.1's 6.0) with sustainable hidden-cell
+    // maintenance (0.0005/tick -> 4.8 E for 8 hidden cells over 1200 ticks) and quadratic
+    // synaptic ATP (3e-6/edge) so bloat still starves while S2-S6 can retain & grow cells!
+    return {Real(0.0005), Real(0.0010), Real(0.000003), Real(0.25), Real(-2.0)};
   }
 };
 

@@ -558,7 +558,7 @@ struct World2DV9 {
         b.chem[1] = is_food ? food_chem[1] : toxin_chem[1];
       }
       Real cryptic_e = (cfg.max_stage >= 3) ? Real(40.0) : Real(31.0);
-      Real tox_e     = (cfg.max_stage >= 3) ? Real(-46.0) : Real(-38.0);
+      Real tox_e     = (cfg.max_stage >= 3) ? Real(-38.0) : Real(-28.0);
       b.food_energy  = is_food ? (armored ? Real(46.0) : (is_xor_morph ? cryptic_e : base_food_e)) : tox_e;
     } else if (is_food) {
       b.prop_a = Real(1.0); b.prop_b = armored ? Real(1.0) : Real(0.0);
