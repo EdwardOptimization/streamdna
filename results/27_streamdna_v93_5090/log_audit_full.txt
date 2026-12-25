@@ -1,0 +1,39 @@
+=== [1/4] Matched Physical Baselines (n=128 FP64 worlds) ===
+  S1: stone=-52.74 | true_spin=-53.37 | true_ballistic=-51.89 (med=-53.55)
+  S2: stone=-53.00 | true_spin=-53.93 | true_ballistic=-64.61 (med=-54.23)
+  S3: stone=-61.27 | true_spin=-70.25 | true_ballistic=-104.30 (med=-94.84)
+  S4: stone=-59.74 | true_spin=-66.89 | true_ballistic=-83.07 (med=-90.91)
+  S5: stone=-59.10 | true_spin=-61.49 | true_ballistic=-69.13 (med=-86.05)
+  S6: stone=-60.49 | true_spin=-63.60 | true_ballistic=-72.29 (med=-86.35)
+
+=== [2/4] Mechanistic Audit (dendrite, n=128 worlds) ===
+  [S4 dendrite s101 H=20] fit=-55.97 ΔL=+36.13 (p=None) | crev=0/128 solo_sh=11 tool_g=0.8t
+  [S5-DiD dendrite s101] exp=-58.24 naive=-60.59 abs=-57.79 | NetDiD=+2.14 (p=None)
+  [S6 dendrite s101 H=20] fit=-61.16 ΔL=+30.90 (p=None) | dAc=-0.26 | coop_sh=0/128 solo_sh=12
+  [S4 dendrite s202 H=10] fit=-62.48 ΔL=+29.94 (p=None) | crev=0/128 solo_sh=4 tool_g=0.2t
+  [S5-DiD dendrite s202] exp=-59.91 naive=-56.32 abs=-59.26 | NetDiD=-0.39 (p=None)
+  [S6 dendrite s202 H=10] fit=-60.47 ΔL=+24.18 (p=None) | dAc=-0.38 | coop_sh=0/128 solo_sh=3
+  [S4 dendrite s303 H=10] fit=-62.53 ΔL=+30.12 (p=None) | crev=0/128 solo_sh=7 tool_g=4.0t
+  [S5-DiD dendrite s303] exp=-58.10 naive=-59.94 abs=-60.36 | NetDiD=+1.76 (p=None)
+  [S6 dendrite s303 H=10] fit=-62.96 ΔL=+15.96 (p=None) | dAc=-2.84 | coop_sh=0/128 solo_sh=3
+
+=== [3/4] Zero-Retrain muP Brain-Size Scaling (dendrite) ===
+  [dendrite S4] n48h0=-58.73 | n64h8=-58.75 | n128h8=-65.87 | n128h48=-62.14 | n256h8=-64.32
+  [dendrite S6] n48h0=-59.77 | n64h8=-60.76 | n128h8=-63.85 | n128h48=-62.72 | n256h8=-63.18
+
+=== [2/4] Mechanistic Audit (no_dendrite, n=128 worlds) ===
+  [S4 no_dendrite s101 H=10] fit=-66.92 ΔL=-6.85 (p=None) | crev=0/128 solo_sh=2 tool_g=1.2t
+  [S5-DiD no_dendrite s101] exp=-59.36 naive=-59.10 abs=-60.31 | NetDiD=+0.17 (p=None)
+  [S6 no_dendrite s101 H=10] fit=-64.66 ΔL=-5.51 (p=None) | dAc=+0.47 | coop_sh=0/128 solo_sh=12
+  [S4 no_dendrite s202 H=20] fit=-69.17 ΔL=+16.91 (p=None) | crev=0/128 solo_sh=12 tool_g=1.2t
+  [S5-DiD no_dendrite s202] exp=-57.80 naive=-58.19 abs=-58.05 | NetDiD=-2.68 (p=None)
+  [S6 no_dendrite s202 H=20] fit=-52.51 ΔL=+18.88 (p=None) | dAc=+2.48 | coop_sh=0/128 solo_sh=10
+  [S4 no_dendrite s303 H=10] fit=-67.45 ΔL=+14.80 (p=None) | crev=0/128 solo_sh=6 tool_g=1.4t
+  [S5-DiD no_dendrite s303] exp=-57.96 naive=-62.00 abs=-58.69 | NetDiD=+4.55 (p=None)
+  [S6 no_dendrite s303 H=10] fit=-57.53 ΔL=+21.79 (p=None) | dAc=+1.25 | coop_sh=0/128 solo_sh=18
+
+=== [3/4] Zero-Retrain muP Brain-Size Scaling (no_dendrite) ===
+  [no_dendrite S4] n48h0=-70.14 | n64h8=-72.24 | n128h8=-72.24 | n128h48=-68.70 | n256h8=-72.24
+  [no_dendrite S6] n48h0=-56.11 | n64h8=-55.88 | n128h8=-55.88 | n128h48=-57.25 | n256h8=-55.88
+
+[SAVED] Full v9.2 mechanistic & scaling audit -> results/27_streamdna_v93_5090/audit_v93_full_5090.json

@@ -1,0 +1,68 @@
+
+=== [v9.3 no_dendrite seed=303] Starting Stage 1 (H=10, 1120 B, gens=200) ===
+  [no_dendrite S1 H=10 s303] G040/200 cfm=-40.26 repro=0.38 aw=48.6 mit=0.6 sig=0.225 (91.7s)
+  [no_dendrite S1 H=10 s303] G080/200 cfm=-37.83 repro=0.36 aw=48.1 mit=0.1 sig=0.194 (184.8s)
+  [no_dendrite S1 H=10 s303] G120/200 cfm=-35.42 repro=0.42 aw=48.0 mit=0.0 sig=0.163 (274.4s)
+  [no_dendrite S1 H=10 s303] G160/200 cfm=-15.28 repro=0.72 aw=47.0 mit=0.0 sig=0.109 (373.7s)
+  [no_dendrite S1 H=10 s303] G200/200 cfm=+5.97 repro=1.08 aw=45.2 mit=0.0 sig=0.090 (478.3s)
+  [BLIND FP64 n=128 no_dendrite S1 s303 H=10 (1120B)] fit=-30.30±83.85 (med=-54.73) | NP=-37.23 (ΔL=+6.93) | repro=0.51 f/t=1.16 aw=47.2 mit=0.00 apo=0.77 | E_err=1.01e-12 (1.3s)
+
+=== [v9.3 no_dendrite seed=303] Starting Stage 2 (H=10, 1120 B, gens=200) ===
+  [no_dendrite S2 H=10 s303] G040/200 cfm=-46.58 repro=0.31 aw=44.3 mit=0.0 sig=0.136 (125.6s)
+  [no_dendrite S2 H=10 s303] G080/200 cfm=-54.80 repro=0.16 aw=42.2 mit=0.0 sig=0.108 (290.9s)
+  [no_dendrite S2 H=10 s303] G120/200 cfm=-45.21 repro=0.36 aw=46.5 mit=0.0 sig=0.093 (448.0s)
+  [no_dendrite S2 H=10 s303] G160/200 cfm=-45.49 repro=0.38 aw=46.8 mit=0.0 sig=0.077 (614.6s)
+  [no_dendrite S2 H=10 s303] G200/200 cfm=-44.14 repro=0.38 aw=45.7 mit=0.0 sig=0.060 (793.0s)
+  [DUP TRIGGERED no_dendrite S2 s303] gain_60=+0.00 < 1.0, H: 10 -> 20
+  [no_dendrite_dup S2 H=20 s803] G040/80 cfm=-34.35 repro=0.53 aw=43.0 mit=0.0 sig=0.082 (172.3s)
+  [no_dendrite_dup S2 H=20 s803] G080/80 cfm=-55.34 repro=0.02 aw=40.2 mit=0.0 sig=0.073 (367.7s)
+  [PAIRED DUP RESULT no_dendrite S2 s303] pre=-62.69 vs post=-62.69 (diff=+0.00, LCB90=+0.00) -> REJECTED
+  [BLIND FP64 n=128 no_dendrite S2 s303 H=10 (1120B)] fit=-73.50±61.60 (med=-61.82) | NP=-117.74 (ΔL=+44.24) | repro=0.16 f/t=0.95 aw=41.9 mit=0.00 apo=6.06 | E_err=9.59e-13 (1.5s)
+
+=== [v9.3 no_dendrite seed=303] Starting Stage 3 (H=10, 1120 B, gens=200) ===
+  [no_dendrite S3 H=10 s303] G040/200 cfm=-45.39 repro=0.31 aw=47.8 mit=0.0 sig=0.124 (203.6s)
+  [no_dendrite S3 H=10 s303] G080/200 cfm=-49.44 repro=0.33 aw=46.2 mit=0.0 sig=0.102 (413.1s)
+  [no_dendrite S3 H=10 s303] G120/200 cfm=-45.37 repro=0.23 aw=44.5 mit=0.0 sig=0.091 (633.5s)
+  [no_dendrite S3 H=10 s303] G160/200 cfm=-45.13 repro=0.30 aw=41.2 mit=0.0 sig=0.078 (853.5s)
+  [no_dendrite S3 H=10 s303] G200/200 cfm=-44.16 repro=0.31 aw=40.9 mit=0.0 sig=0.059 (1080.9s)
+  [DUP TRIGGERED no_dendrite S3 s303] gain_60=-2.96 < 1.0, H: 10 -> 20
+  [no_dendrite_dup S3 H=20 s803] G040/80 cfm=-55.68 repro=0.05 aw=41.6 mit=0.0 sig=0.082 (249.7s)
+  [no_dendrite_dup S3 H=20 s803] G080/80 cfm=-51.28 repro=0.20 aw=41.0 mit=0.0 sig=0.073 (503.0s)
+  [PAIRED DUP RESULT no_dendrite S3 s303] pre=-65.96 vs post=-63.26 (diff=+2.71, LCB90=-1.77) -> REJECTED
+  [BLIND FP64 n=128 no_dendrite S3 s303 H=10 (1120B)] fit=-68.55±33.60 (med=-53.49) | NP=-109.62 (ΔL=+41.07) | repro=0.08 f/t=1.04 aw=46.7 mit=0.00 apo=1.32 | E_err=9.31e-13 (2.2s)
+
+=== [v9.3 no_dendrite seed=303] Starting Stage 4 (H=10, 1120 B, gens=200) ===
+  [no_dendrite S4 H=10 s303] G040/200 cfm=-48.93 repro=0.20 aw=47.5 mit=0.0 sig=0.099 (243.3s)
+  [no_dendrite S4 H=10 s303] G080/200 cfm=-49.40 repro=0.23 aw=47.1 mit=0.0 sig=0.081 (497.4s)
+  [no_dendrite S4 H=10 s303] G120/200 cfm=-53.15 repro=0.11 aw=43.7 mit=0.1 sig=0.060 (754.8s)
+  [no_dendrite S4 H=10 s303] G160/200 cfm=-59.11 repro=0.11 aw=46.4 mit=0.1 sig=0.048 (1003.4s)
+  [no_dendrite S4 H=10 s303] G200/200 cfm=-52.14 repro=0.17 aw=49.3 mit=2.2 sig=0.040 (1259.0s)
+  [DUP TRIGGERED no_dendrite S4 s303] gain_60=+0.00 < 1.0, H: 10 -> 20
+  [no_dendrite_dup S4 H=20 s803] G040/80 cfm=-55.16 repro=0.22 aw=44.5 mit=0.0 sig=0.082 (265.4s)
+  [no_dendrite_dup S4 H=20 s803] G080/80 cfm=-47.33 repro=0.19 aw=45.2 mit=0.0 sig=0.067 (529.3s)
+  [PAIRED DUP RESULT no_dendrite S4 s303] pre=-62.86 vs post=-56.48 (diff=+6.37, LCB90=-1.33) -> REJECTED
+  [BLIND FP64 n=128 no_dendrite S4 s303 H=10 (1120B)] fit=-67.45±43.86 (med=-53.89) | NP=-82.25 (ΔL=+14.80) | repro=0.09 f/t=0.96 aw=47.1 mit=0.00 apo=0.90 | E_err=1.13e-12 (2.2s)
+
+=== [v9.3 no_dendrite seed=303] Starting Stage 5 (H=10, 1120 B, gens=160) ===
+  [no_dendrite S5 H=10 s303] G040/160 cfm=-44.93 repro=0.31 aw=41.4 mit=0.0 sig=0.125 (405.4s)
+  [no_dendrite S5 H=10 s303] G080/160 cfm=-50.01 repro=0.31 aw=42.8 mit=0.0 sig=0.092 (810.6s)
+  [no_dendrite S5 H=10 s303] G120/160 cfm=-56.03 repro=0.17 aw=42.4 mit=0.0 sig=0.069 (1215.6s)
+  [no_dendrite S5 H=10 s303] G160/160 cfm=-48.39 repro=0.33 aw=41.7 mit=0.0 sig=0.050 (1631.9s)
+  [DUP TRIGGERED no_dendrite S5 s303] gain_60=-3.46 < 1.0, H: 10 -> 20
+  [no_dendrite_dup S5 H=20 s803] G040/80 cfm=-54.33 repro=0.14 aw=41.2 mit=0.0 sig=0.080 (486.2s)
+  [no_dendrite_dup S5 H=20 s803] G080/80 cfm=-53.37 repro=0.11 aw=40.4 mit=0.0 sig=0.071 (953.8s)
+  [PAIRED DUP RESULT no_dendrite S5 s303] pre=-57.24 vs post=-60.60 (diff=-3.36, LCB90=-8.23) -> REJECTED
+  [BLIND FP64 n=128 no_dendrite S5 s303 H=10 (1120B)] fit=-57.96±28.73 (med=-53.23) | NP=-82.23 (ΔL=+24.27) | repro=0.05 f/t=1.23 aw=43.0 mit=0.00 apo=4.96 | E_err=1.07e-12 (4.6s)
+
+=== [v9.3 no_dendrite seed=303] Starting Stage 6 (H=10, 1120 B, gens=160) ===
+  [no_dendrite S6 H=10 s303] G040/160 cfm=-51.37 repro=0.14 aw=40.8 mit=0.0 sig=0.104 (462.0s)
+  [no_dendrite S6 H=10 s303] G080/160 cfm=-53.44 repro=0.14 aw=40.2 mit=0.0 sig=0.095 (927.6s)
+  [no_dendrite S6 H=10 s303] G120/160 cfm=-51.71 repro=0.14 aw=44.6 mit=0.0 sig=0.067 (1409.8s)
+  [no_dendrite S6 H=10 s303] G160/160 cfm=-48.96 repro=0.34 aw=40.6 mit=0.0 sig=0.056 (1899.0s)
+  [DUP TRIGGERED no_dendrite S6 s303] gain_60=-8.18 < 1.0, H: 10 -> 20
+  [no_dendrite_dup S6 H=20 s803] G040/80 cfm=-55.63 repro=0.03 aw=41.1 mit=0.0 sig=0.074 (514.8s)
+  [no_dendrite_dup S6 H=20 s803] G080/80 cfm=-37.72 repro=0.44 aw=40.9 mit=0.0 sig=0.057 (1031.9s)
+  [PAIRED DUP RESULT no_dendrite S6 s303] pre=-57.20 vs post=-57.20 (diff=+0.00, LCB90=+0.00) -> REJECTED
+  [BLIND FP64 n=128 no_dendrite S6 s303 H=10 (1120B)] fit=-57.53±31.96 (med=-53.24) | NP=-77.63 (ΔL=+20.09) | repro=0.09 f/t=1.15 aw=40.6 mit=0.00 apo=7.45 | E_err=1.58e-12 (4.5s)
+
+[COMPLETE] v9.3 no_dendrite seed=303 finished S1..S6 in 10611.4s
