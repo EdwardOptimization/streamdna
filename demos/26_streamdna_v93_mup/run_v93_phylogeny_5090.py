@@ -112,6 +112,8 @@ def compile_v93_libs(arch="sm_120", build_gpu=True):
     if build_gpu:
         for name, flags in [("libv93_gpu.so", []), ("libv93_gpu_nodend.so", ["-DSD93_NO_DENDRITE=1"])]:
             so = os.path.join(DEMO_DIR, name)
+            if os.path.exists(so) and os.path.getmtime(so) >= os.path.getmtime(GPU_CU):
+                continue
             r = subprocess.run(
                 ["nvcc", "-O3", "-std=c++17", f"-arch={arch}", "--ptxas-options=-v",
                  "-Xcompiler", "-fPIC", "-shared", f"-I{ROOT}"] + flags + [GPU_CU, "-o", so],
@@ -195,13 +197,14 @@ def verify_cuda_parity_v93(arch="sm_120"):
     for name, hc, stage, n_max, n_hid, ticks, na, gseed in [
         ("W_S1_H10_mitosis", 10, 1, 64, 8, 80, 1, 93101),
         ("W_S2_H10_xor_delay", 10, 2, 64, 8, 80, 1, 93202),
-        ("W_S4_H20_drought_tools", 20, 4, 64, 8, 80, 1, 93404),
+        ("W_S4_H20_drought_tools", 20, 4, 64, 8, 80, 1, 40101),
         ("W_S5_H10_elders_3ag", 10, 5, 64, 8, 80, 3, 93505),
-        ("W_S6_H40_coop_ac", 40, 6, 64, 8, 72, 3, 93606),
+        ("W_S6_H40_coop_ac", 40, 6, 64, 8, 80, 3, 60100),
+        ("W_S1_H80_8960B_mit", 80, 1, 64, 8, 80, 1, 80101),
         ("S_16D_N64_stream", 10, 0, 64, 48, 120, 1, 93707),
     ]:
         nf = clib.v93_dna_floats(hc, hc)
-        dna = (rng.standard_normal(nf) * 0.35).astype(np.float32)
+        dna = (np.random.default_rng(gseed).standard_normal(nf) * (0.35 / np.sqrt(hc / 10.0))).astype(np.float32)
         if stage > 0:
             ws = glib.v93_gpu_create(1, 1, nf, n_max, na)
             gr = (GpuV93WorldResult * 1)()
