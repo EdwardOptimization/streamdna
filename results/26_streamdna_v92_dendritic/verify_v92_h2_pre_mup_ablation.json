@@ -1,0 +1,390 @@
+{
+  "arch": "sm_120",
+  "ptxas": {
+    "libv92_gpu.so": "ptxas info    : 48 bytes gmem\nptxas info    : Compiling entry function '_Z22eval_v92_stream_kernelPKfiiiiiiiiiimPfS1_S1_P18GpuV92StreamResult' for 'sm_120'\nptxas info    : Function properties for _Z22eval_v92_stream_kernelPKfiiiiiiiiiimPfS1_S1_P18GpuV92StreamResult\n    32 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 70 registers, used 1 barriers, 32 bytes cumulative stack size, 22000 bytes smem\nptxas info    : Compile time = 217.401 ms\nptxas info    : Compiling entry function '_Z21eval_v92_world_kernelPKfiiiiiiiiiiimPfS1_S1_P20GpuV92AgentNodeStateP17GpuV92WorldResult' for 'sm_120'\nptxas info    : Function properties for _Z21eval_v92_world_kernelPKfiiiiiiiiiiimPfS1_S1_P20GpuV92AgentNodeStateP17GpuV92WorldResult\n    384 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 121 registers, used 1 barriers, 384 bytes cumulative stack size, 38960 bytes smem\nptxas info    : Compile time = 62559.684 ms",
+    "libv92_gpu_nodend.so": "ptxas info    : 48 bytes gmem\nptxas info    : Compiling entry function '_Z22eval_v92_stream_kernelPKfiiiiiiiiiimPfS1_S1_P18GpuV92StreamResult' for 'sm_120'\nptxas info    : Function properties for _Z22eval_v92_stream_kernelPKfiiiiiiiiiimPfS1_S1_P18GpuV92StreamResult\n    32 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 70 registers, used 1 barriers, 32 bytes cumulative stack size, 22000 bytes smem\nptxas info    : Compile time = 197.311 ms\nptxas info    : Compiling entry function '_Z21eval_v92_world_kernelPKfiiiiiiiiiiimPfS1_S1_P20GpuV92AgentNodeStateP17GpuV92WorldResult' for 'sm_120'\nptxas info    : Function properties for _Z21eval_v92_world_kernelPKfiiiiiiiiiiimPfS1_S1_P20GpuV92AgentNodeStateP17GpuV92WorldResult\n    384 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 121 registers, used 1 barriers, 384 bytes cumulative stack size, 38960 bytes smem\nptxas info    : Compile time = 62387.945 ms"
+  },
+  "parity": {
+    "world_fixtures": [
+      {
+        "name": "W_S1_H10_dend",
+        "ticks_cpu": 80,
+        "ticks_gpu": 80,
+        "awake_cpu": 64,
+        "awake_gpu": 64,
+        "mitosis_cpu": 16,
+        "mitosis_gpu": 16,
+        "dfit": 2.197424313266083e-05,
+        "dw_rel": 1.1760821122870101e-07,
+        "pass": true
+      },
+      {
+        "name": "W_S3_H10_dend",
+        "ticks_cpu": 80,
+        "ticks_gpu": 80,
+        "awake_cpu": 64,
+        "awake_gpu": 64,
+        "mitosis_cpu": 16,
+        "mitosis_gpu": 16,
+        "dfit": 0.0005215199613246568,
+        "dw_rel": 3.6813369480130176e-06,
+        "pass": true
+      },
+      {
+        "name": "W_S5_H10_social",
+        "ticks_cpu": 80,
+        "ticks_gpu": 80,
+        "awake_cpu": 64,
+        "awake_gpu": 64,
+        "mitosis_cpu": 16,
+        "mitosis_gpu": 16,
+        "dfit": 2.4263061487062032e-05,
+        "dw_rel": 3.5174560065804356e-08,
+        "pass": true
+      },
+      {
+        "name": "W_S1_H80_8960B",
+        "ticks_cpu": 80,
+        "ticks_gpu": 80,
+        "awake_cpu": 64,
+        "awake_gpu": 64,
+        "mitosis_cpu": 16,
+        "mitosis_gpu": 16,
+        "dfit": 1.145623623699521e-05,
+        "dw_rel": 8.297888482832466e-08,
+        "pass": true
+      },
+      {
+        "name": "W_S1_H10_nodend",
+        "ticks_cpu": 80,
+        "ticks_gpu": 80,
+        "awake_cpu": 64,
+        "awake_gpu": 64,
+        "mitosis_cpu": 16,
+        "mitosis_gpu": 16,
+        "dfit": 7.343737379272852e-05,
+        "dw_rel": 0.0001582433881982989,
+        "pass": true
+      }
+    ],
+    "stream_fixtures": [
+      {
+        "name": "S16_N48_dend",
+        "awake_cpu": 32,
+        "awake_gpu": 32,
+        "dcos": 4.476378642759293e-09,
+        "dr2_rel": 6.822067323642407e-08,
+        "dw_rel": 1.7317418643481677e-07,
+        "pass": true
+      },
+      {
+        "name": "S16_N48_nodend",
+        "awake_cpu": 32,
+        "awake_gpu": 32,
+        "dcos": 6.128628882336173e-08,
+        "dr2_rel": 6.283710751293934e-07,
+        "dw_rel": 1.464010499342805e-07,
+        "pass": true
+      },
+      {
+        "name": "S16_N128_dend",
+        "awake_cpu": 127,
+        "awake_gpu": 127,
+        "dcos": 1.9868612904233585e-08,
+        "dr2_rel": 1.3297569009770543e-06,
+        "dw_rel": 9.034842192334532e-08,
+        "pass": true
+      }
+    ],
+    "throughput": {
+      "stream_256x8_s_per_gen": 0.0925,
+      "stream_life_ticks_per_s": 7085432.6,
+      "world_s1_256x8_s_per_gen": 1.1521,
+      "world_s1_life_ticks_per_s": 499074.1
+    }
+  },
+  "h2_sensory_stream": {
+    "arms": {
+      "v92_dendrite": {
+        "seeds": [
+          {
+            "seed": 101,
+            "sha256_16": "426be771091375f1",
+            "elapsed_s": 18.5,
+            "normal": {
+              "cos_q1": 0.9964537073412936,
+              "cos_q4": 0.9997654702144787,
+              "r2_q1": 0.9879082169456637,
+              "r2_q4": 0.9994207664490842,
+              "ood_silence_ratio": 0.05774369846879478,
+              "weight_l1_delta": 35.17456401338801,
+              "runtime_allocs": 0
+            },
+            "no_plast": {
+              "cos_q1": 0.002966447976898945,
+              "cos_q4": -0.0015513437451057002,
+              "r2_q1": -0.07213721926222913,
+              "r2_q4": -0.06946224456943462,
+              "ood_silence_ratio": 0.9940810147447521,
+              "weight_l1_delta": 0.0,
+              "runtime_allocs": 0
+            },
+            "delta_cos_lphi": 1.0013168139595845,
+            "delta_r2_lphi": 1.0688830110185188,
+            "online_gain_cos": 0.003311762873185131
+          },
+          {
+            "seed": 202,
+            "sha256_16": "80356e037ba9477d",
+            "elapsed_s": 17.8,
+            "normal": {
+              "cos_q1": 0.9887889813676339,
+              "cos_q4": 0.9996332953526073,
+              "r2_q1": 0.9739088810779211,
+              "r2_q4": 0.9991278736413836,
+              "ood_silence_ratio": 0.0570453916746615,
+              "weight_l1_delta": 35.17665998953252,
+              "runtime_allocs": 0
+            },
+            "no_plast": {
+              "cos_q1": -0.00872145819376624,
+              "cos_q4": 0.0015793300447817047,
+              "r2_q1": -0.06295133076209615,
+              "r2_q4": -0.05913105596547414,
+              "ood_silence_ratio": 0.988214509665629,
+              "weight_l1_delta": 0.0,
+              "runtime_allocs": 0
+            },
+            "delta_cos_lphi": 0.9980539653078255,
+            "delta_r2_lphi": 1.0582589296068576,
+            "online_gain_cos": 0.01084431398497332
+          },
+          {
+            "seed": 303,
+            "sha256_16": "96108ac2e76968fe",
+            "elapsed_s": 18.3,
+            "normal": {
+              "cos_q1": 0.9861962952402799,
+              "cos_q4": 0.9996988466601078,
+              "r2_q1": 0.9292632791189164,
+              "r2_q4": 0.9993116284068522,
+              "ood_silence_ratio": 0.06760182515528843,
+              "weight_l1_delta": 35.17457945923074,
+              "runtime_allocs": 0
+            },
+            "no_plast": {
+              "cos_q1": -0.00815740104748429,
+              "cos_q4": 0.0012134736336227503,
+              "r2_q1": -0.0727149084253555,
+              "r2_q4": -0.06911399624434011,
+              "ood_silence_ratio": 1.0335259331017606,
+              "weight_l1_delta": 0.0,
+              "runtime_allocs": 0
+            },
+            "delta_cos_lphi": 0.998485373026485,
+            "delta_r2_lphi": 1.0684256246511923,
+            "online_gain_cos": 0.013502551419827924
+          }
+        ],
+        "mean_cos_q4": 0.9996992040757312,
+        "sd_cos_q4": 6.608815580064263e-05,
+        "mean_r2_q4": 0.9992867561657732,
+        "sd_r2_q4": 0.00014802202701929808,
+        "mean_delta_cos_lphi": 0.999285384097965,
+        "sd_delta_cos_lphi": 0.001772444249317669,
+        "mean_ood_sil": 0.06079697176624824
+      },
+      "v92_no_dendrite": {
+        "seeds": [
+          {
+            "seed": 101,
+            "sha256_16": "9dc36d007f4cce57",
+            "elapsed_s": 18.1,
+            "normal": {
+              "cos_q1": 0.9592999372756448,
+              "cos_q4": 0.992724444720767,
+              "r2_q1": 0.929358694124996,
+              "r2_q4": 0.9851089195689373,
+              "ood_silence_ratio": 0.09030192418223264,
+              "weight_l1_delta": 35.341908642754575,
+              "runtime_allocs": 0
+            },
+            "no_plast": {
+              "cos_q1": 0.015301749662832521,
+              "cos_q4": 0.0017581892625899908,
+              "r2_q1": -0.02864167269781024,
+              "r2_q4": -0.032009023784338494,
+              "ood_silence_ratio": 0.7065275637517752,
+              "weight_l1_delta": 0.0,
+              "runtime_allocs": 0
+            },
+            "delta_cos_lphi": 0.9909662554581771,
+            "delta_r2_lphi": 1.0171179433532758,
+            "online_gain_cos": 0.033424507445122265
+          },
+          {
+            "seed": 202,
+            "sha256_16": "02792a170a03e502",
+            "elapsed_s": 18.3,
+            "normal": {
+              "cos_q1": 0.9883353283165266,
+              "cos_q4": 0.9997401239764496,
+              "r2_q1": 0.9530103859360906,
+              "r2_q4": 0.9993477887661033,
+              "ood_silence_ratio": 0.08575748076183967,
+              "weight_l1_delta": 35.17690743680821,
+              "runtime_allocs": 0
+            },
+            "no_plast": {
+              "cos_q1": -0.007246035015393268,
+              "cos_q4": 0.004147062691349649,
+              "r2_q1": -0.06074200205211261,
+              "r2_q4": -0.05605278875334294,
+              "ood_silence_ratio": 0.9291298773537853,
+              "weight_l1_delta": 0.0,
+              "runtime_allocs": 0
+            },
+            "delta_cos_lphi": 0.9955930612851,
+            "delta_r2_lphi": 1.0554005775194462,
+            "online_gain_cos": 0.011404795659923028
+          },
+          {
+            "seed": 303,
+            "sha256_16": "c44aedf913b26508",
+            "elapsed_s": 18.3,
+            "normal": {
+              "cos_q1": 0.9906421348933574,
+              "cos_q4": 0.9988749509960398,
+              "r2_q1": 0.9845134404668553,
+              "r2_q4": 0.9975800334002136,
+              "ood_silence_ratio": 0.04878970120167901,
+              "weight_l1_delta": 35.17369319867845,
+              "runtime_allocs": 0
+            },
+            "no_plast": {
+              "cos_q1": -0.009359609017585698,
+              "cos_q4": 0.0004957520831244567,
+              "r2_q1": -0.05469556909302757,
+              "r2_q4": -0.051745338644773944,
+              "ood_silence_ratio": 0.9555861763471681,
+              "weight_l1_delta": 0.0,
+              "runtime_allocs": 0
+            },
+            "delta_cos_lphi": 0.9983791989129154,
+            "delta_r2_lphi": 1.0493253720449875,
+            "online_gain_cos": 0.00823281610268245
+          }
+        ],
+        "mean_cos_q4": 0.9971131732310855,
+        "sd_cos_q4": 0.0038252888158241552,
+        "mean_r2_q4": 0.9940122472450849,
+        "sd_r2_q4": 0.007761003320450751,
+        "mean_delta_cos_lphi": 0.9949795052187308,
+        "sd_delta_cos_lphi": 0.0037443652266733627,
+        "mean_ood_sil": 0.07494970204858377
+      }
+    },
+    "width_scaling": {
+      "v92_dendrite": {
+        "16": {
+          "n_max": 16,
+          "n_hid": 0,
+          "mean_cos_q4": 0.9948496043126777,
+          "sd_cos_q4": 0.0025743918905565327,
+          "mean_r2_q4": 0.9853301594280791,
+          "sd_r2_q4": 0.007624471861949388
+        },
+        "32": {
+          "n_max": 32,
+          "n_hid": 16,
+          "mean_cos_q4": 0.9997080969665711,
+          "sd_cos_q4": 6.057566405845477e-05,
+          "mean_r2_q4": 0.9992816679280837,
+          "sd_r2_q4": 0.00014226544250893708
+        },
+        "48": {
+          "n_max": 48,
+          "n_hid": 32,
+          "mean_cos_q4": 0.7807455217721394,
+          "sd_cos_q4": 0.13072161903858195,
+          "mean_r2_q4": 0.4471439294443102,
+          "sd_r2_q4": 0.4321144659246187
+        },
+        "64": {
+          "n_max": 64,
+          "n_hid": 48,
+          "mean_cos_q4": 0.43589049974191973,
+          "sd_cos_q4": 0.14113751753321496,
+          "mean_r2_q4": -1.9695038894164416,
+          "sd_r2_q4": 0.372372587805861
+        },
+        "128": {
+          "n_max": 128,
+          "n_hid": 112,
+          "mean_cos_q4": 0.2764090776066291,
+          "sd_cos_q4": 0.2753247516945594,
+          "mean_r2_q4": -17.62707384377746,
+          "sd_r2_q4": 15.790108117624769
+        },
+        "256": {
+          "n_max": 256,
+          "n_hid": 240,
+          "mean_cos_q4": 0.34355259754726797,
+          "sd_cos_q4": 0.5674583706365064,
+          "mean_r2_q4": -204887.20301484634,
+          "sd_r2_q4": 354760.8246296705
+        }
+      },
+      "v92_no_dendrite": {
+        "16": {
+          "n_max": 16,
+          "n_hid": 0,
+          "mean_cos_q4": 0.9733526352428195,
+          "sd_cos_q4": 0.008569873188736405,
+          "mean_r2_q4": -52.92427933441777,
+          "sd_r2_q4": 93.31773669511297
+        },
+        "32": {
+          "n_max": 32,
+          "n_hid": 16,
+          "mean_cos_q4": 0.9971334110781264,
+          "sd_cos_q4": 0.003812635478842341,
+          "mean_r2_q4": 0.9940929249952052,
+          "sd_r2_q4": 0.007629003346555507
+        },
+        "48": {
+          "n_max": 48,
+          "n_hid": 32,
+          "mean_cos_q4": 0.9127205578429933,
+          "sd_cos_q4": 0.06994726778559343,
+          "mean_r2_q4": 0.767514492400594,
+          "sd_r2_q4": 0.2407542042810974
+        },
+        "64": {
+          "n_max": 64,
+          "n_hid": 48,
+          "mean_cos_q4": 0.5215297051987228,
+          "sd_cos_q4": 0.4441844600684047,
+          "mean_r2_q4": -31100.76412391079,
+          "sd_r2_q4": 53868.039944364944
+        },
+        "128": {
+          "n_max": 128,
+          "n_hid": 112,
+          "mean_cos_q4": 0.3002188097475,
+          "sd_cos_q4": 0.11246835539723028,
+          "mean_r2_q4": -115237.95911250076,
+          "sd_r2_q4": 138337.1751011221
+        },
+        "256": {
+          "n_max": 256,
+          "n_hid": 240,
+          "mean_cos_q4": -0.006927994102904566,
+          "sd_cos_q4": 0.003510536793666373,
+          "mean_r2_q4": -1834780.760148865,
+          "sd_r2_q4": 323701.2259944255
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,674 @@
+{
+  "arch": "sm_120",
+  "ptxas": {},
+  "h3_world2d_v92": {
+    "baselines": {
+      "S1": {
+        "stone": {
+          "mean": -52.89100049999968,
+          "med": -52.88515199999967
+        },
+        "true_spin": {
+          "mean": -53.50014287500031,
+          "med": -53.49946400000031
+        },
+        "true_ballistic": {
+          "mean": -53.246135390508385,
+          "med": -53.98125614031105
+        }
+      },
+      "S2": {
+        "stone": {
+          "mean": -52.87349399999967,
+          "med": -52.88515199999967
+        },
+        "true_spin": {
+          "mean": -53.499464000000316,
+          "med": -53.49946400000031
+        },
+        "true_ballistic": {
+          "mean": -78.34224959627366,
+          "med": -54.58108391665421
+        }
+      },
+      "S3": {
+        "stone": {
+          "mean": -63.14828499999966,
+          "med": -52.88515199999967
+        },
+        "true_spin": {
+          "mean": -72.7767927500003,
+          "med": -53.5792240000003
+        },
+        "true_ballistic": {
+          "mean": -137.9671982790896,
+          "med": -126.68734802752327
+        }
+      }
+    },
+    "arms": {
+      "v92_dendrite": {
+        "S1": {
+          "fit_mean": -45.078976193393395,
+          "fit_sd": 5.807846236673692,
+          "delta_lphi_mean": 7.794215841520817,
+          "delta_lphi_sd": 4.642234285243326,
+          "mitosis_mean": 0.0,
+          "awake_mean": 43.90625,
+          "seeds": [
+            {
+              "seed": 101,
+              "elapsed_s": 64.2,
+              "normal": {
+                "fit_mean": -50.728566626221195,
+                "fit_med": -54.28414493926166,
+                "repro": 0.09375,
+                "food": 2.03125,
+                "toxin": 1.96875,
+                "ft_ratio": 1.0317460314940792,
+                "awake_final": 41.65625,
+                "mitosis": 0.0,
+                "apoptosis": 6.34375,
+                "max_energy_err": 1.7479351299698465e-12,
+                "runtime_allocs": 0
+              },
+              "no_plast": {
+                "fit_mean": -55.5713412463681,
+                "fit_med": -54.38512532632804,
+                "repro": 0.0,
+                "food": 1.0,
+                "toxin": 0.859375,
+                "ft_ratio": 1.163636360661157,
+                "awake_final": 48.0,
+                "mitosis": 0.0,
+                "apoptosis": 0.0,
+                "max_energy_err": 1.8207657603852567e-13,
+                "runtime_allocs": 0
+              },
+              "delta_lphi": 4.842774620146905
+            },
+            {
+              "seed": 202,
+              "elapsed_s": 65.2,
+              "normal": {
+                "fit_mean": -45.38350580269194,
+                "fit_med": -54.516469520757525,
+                "repro": 0.203125,
+                "food": 2.59375,
+                "toxin": 2.375,
+                "ft_ratio": 1.092105262551939,
+                "awake_final": 42.25,
+                "mitosis": 0.0,
+                "apoptosis": 5.75,
+                "max_energy_err": 8.879563750952002e-13,
+                "runtime_allocs": 0
+              },
+              "no_plast": {
+                "fit_mean": -50.778253847006525,
+                "fit_med": -54.7074124027868,
+                "repro": 0.09375,
+                "food": 1.140625,
+                "toxin": 1.390625,
+                "ft_ratio": 0.8202247211210706,
+                "awake_final": 48.0,
+                "mitosis": 0.0,
+                "apoptosis": 0.0,
+                "max_energy_err": 1.509903313490213e-13,
+                "runtime_allocs": 0
+              },
+              "delta_lphi": 5.394748044314582
+            },
+            {
+              "seed": 303,
+              "elapsed_s": 69.7,
+              "normal": {
+                "fit_mean": -39.12485615126705,
+                "fit_med": -56.2447623940334,
+                "repro": 0.375,
+                "food": 3.53125,
+                "toxin": 3.375,
+                "ft_ratio": 1.0462962960819615,
+                "awake_final": 47.8125,
+                "mitosis": 0.0,
+                "apoptosis": 0.1875,
+                "max_energy_err": 8.038014698286133e-13,
+                "runtime_allocs": 0
+              },
+              "no_plast": {
+                "fit_mean": -52.26998101136802,
+                "fit_med": -54.59838467481794,
+                "repro": 0.0625,
+                "food": 1.140625,
+                "toxin": 1.40625,
+                "ft_ratio": 0.8111111132098765,
+                "awake_final": 48.0,
+                "mitosis": 0.0,
+                "apoptosis": 0.0,
+                "max_energy_err": 1.4066525722000733e-13,
+                "runtime_allocs": 0
+              },
+              "delta_lphi": 13.145124860100964
+            }
+          ]
+        },
+        "S2": {
+          "fit_mean": -53.4642592142028,
+          "fit_sd": 1.2648196198501285,
+          "delta_lphi_mean": 46.25122129270978,
+          "delta_lphi_sd": 41.106599596793544,
+          "mitosis_mean": 0.0,
+          "awake_mean": 40.052083333333336,
+          "seeds": [
+            {
+              "seed": 101,
+              "elapsed_s": 148.6,
+              "normal": {
+                "fit_mean": -52.68634151539486,
+                "fit_med": -52.541181416599265,
+                "repro": 0.0,
+                "food": 0.03125,
+                "toxin": 0.015625,
+                "ft_ratio": 1.9999990000010004,
+                "awake_final": 40.0,
+                "mitosis": 0.0,
+                "apoptosis": 8.0,
+                "max_energy_err": 1.0729195309977513e-12,
+                "runtime_allocs": 0
+              },
+              "no_plast": {
+                "fit_mean": -52.68361715042728,
+                "fit_med": -52.54174162483444,
+                "repro": 0.0,
+                "food": 0.03125,
+                "toxin": 0.015625,
+                "ft_ratio": 1.9999990000010004,
+                "awake_final": 40.0,
+                "mitosis": 0.0,
+                "apoptosis": 8.0,
+                "max_energy_err": 1.0729195309977513e-12,
+                "runtime_allocs": 0
+              },
+              "delta_lphi": -0.0027243649675767756
+            },
+            {
+              "seed": 202,
+              "elapsed_s": 147.5,
+              "normal": {
+                "fit_mean": -54.92368605059603,
+                "fit_med": -52.63342310722963,
+                "repro": 0.046875,
+                "food": 0.265625,
+                "toxin": 0.234375,
+                "ft_ratio": 1.1333333244444452,
+                "awake_final": 40.109375,
+                "mitosis": 0.0,
+                "apoptosis": 7.890625,
+                "max_energy_err": 1.4921397450962104e-12,
+                "runtime_allocs": 0
+              },
+              "no_plast": {
+                "fit_mean": -133.5312850139303,
+                "fit_med": -130.52134296520012,
+                "repro": 0.046875,
+                "food": 2.78125,
+                "toxin": 2.9375,
+                "ft_ratio": 0.9468085109212313,
+                "awake_final": 48.0,
+                "mitosis": 0.0,
+                "apoptosis": 0.0,
+                "max_energy_err": 4.689582056016661e-13,
+                "runtime_allocs": 0
+              },
+              "delta_lphi": 78.60759896333427
+            },
+            {
+              "seed": 303,
+              "elapsed_s": 133.4,
+              "normal": {
+                "fit_mean": -52.78275007661751,
+                "fit_med": -52.58958212819813,
+                "repro": 0.0,
+                "food": 0.328125,
+                "toxin": 0.078125,
+                "ft_ratio": 4.199999360000128,
+                "awake_final": 40.046875,
+                "mitosis": 0.0,
+                "apoptosis": 7.953125,
+                "max_energy_err": 3.3338054539200357e-12,
+                "runtime_allocs": 0
+              },
+              "no_plast": {
+                "fit_mean": -112.93153935638017,
+                "fit_med": -98.17754374075321,
+                "repro": 0.046875,
+                "food": 2.59375,
+                "toxin": 2.4375,
+                "ft_ratio": 1.0641025636916501,
+                "awake_final": 47.5625,
+                "mitosis": 0.140625,
+                "apoptosis": 0.578125,
+                "max_energy_err": 4.5305426077391076e-13,
+                "runtime_allocs": 0
+              },
+              "delta_lphi": 60.14878927976266
+            }
+          ]
+        },
+        "S3": {
+          "fit_mean": -61.03796014882374,
+          "fit_sd": 2.749077699878678,
+          "delta_lphi_mean": 35.119858796653865,
+          "delta_lphi_sd": 34.17773029010635,
+          "mitosis_mean": 0.0,
+          "awake_mean": 40.057291666666664,
+          "seeds": [
+            {
+              "seed": 101,
+              "elapsed_s": 182.3,
+              "normal": {
+                "fit_mean": -58.16966635451655,
+                "fit_med": -52.67886069273517,
+                "repro": 0.03125,
+                "food": 0.84375,
+                "toxin": 0.453125,
+                "ft_ratio": 1.8620689357907263,
+                "awake_final": 40.0,
+                "mitosis": 0.0,
+                "apoptosis": 8.0,
+                "max_energy_err": 3.417710559006082e-12,
+                "runtime_allocs": 0
+              },
+              "no_plast": {
+                "fit_mean": -59.042363375848204,
+                "fit_med": -52.59400222010129,
+                "repro": 0.0,
+                "food": 0.828125,
+                "toxin": 0.390625,
+                "ft_ratio": 2.1199999552000017,
+                "awake_final": 40.0,
+                "mitosis": 0.0,
+                "apoptosis": 8.0,
+                "max_energy_err": 3.165939732596712e-12,
+                "runtime_allocs": 0
+              },
+              "delta_lphi": 0.8726970213316534
+            },
+            {
+              "seed": 202,
+              "elapsed_s": 183.2,
+              "normal": {
+                "fit_mean": -61.294356549427064,
+                "fit_med": -52.72235321423384,
+                "repro": 0.0,
+                "food": 0.765625,
+                "toxin": 0.4375,
+                "ft_ratio": 1.7499999732142866,
+                "awake_final": 40.078125,
+                "mitosis": 0.0,
+                "apoptosis": 7.921875,
+                "max_energy_err": 1.5489831639570184e-12,
+                "runtime_allocs": 0
+              },
+              "no_plast": {
+                "fit_mean": -130.52208840428702,
+                "fit_med": -111.94326530866698,
+                "repro": 0.09375,
+                "food": 2.578125,
+                "toxin": 2.390625,
+                "ft_ratio": 1.0784313720363963,
+                "awake_final": 48.0,
+                "mitosis": 0.0,
+                "apoptosis": 0.0,
+                "max_energy_err": 7.446265826160925e-13,
+                "runtime_allocs": 0
+              },
+              "delta_lphi": 69.22773185485995
+            },
+            {
+              "seed": 303,
+              "elapsed_s": 188.0,
+              "normal": {
+                "fit_mean": -63.6498575425276,
+                "fit_med": -56.144419867911935,
+                "repro": 0.03125,
+                "food": 0.84375,
+                "toxin": 0.8125,
+                "ft_ratio": 1.0384615377218935,
+                "awake_final": 40.09375,
+                "mitosis": 0.0,
+                "apoptosis": 7.90625,
+                "max_energy_err": 6.153300091682468e-12,
+                "runtime_allocs": 0
+              },
+              "no_plast": {
+                "fit_mean": -98.90900505629757,
+                "fit_med": -71.74214512486748,
+                "repro": 0.015625,
+                "food": 1.359375,
+                "toxin": 1.28125,
+                "ft_ratio": 1.0609756090124927,
+                "awake_final": 48.0,
+                "mitosis": 0.015625,
+                "apoptosis": 0.015625,
+                "max_energy_err": 1.2745360322696797e-13,
+                "runtime_allocs": 0
+              },
+              "delta_lphi": 35.259147513769975
+            }
+          ]
+        }
+      },
+      "v92_no_dendrite": {
+        "S1": {
+          "fit_mean": -42.90039596679736,
+          "fit_sd": 4.613637671069909,
+          "delta_lphi_mean": 8.391531881288183,
+          "delta_lphi_sd": 3.4695461964174554,
+          "mitosis_mean": 0.052083333333333336,
+          "awake_mean": 42.958333333333336,
+          "seeds": [
+            {
+              "seed": 101,
+              "elapsed_s": 58.8,
+              "normal": {
+                "fit_mean": -38.915721175934806,
+                "fit_med": -56.021662698489436,
+                "repro": 0.375,
+                "food": 3.4375,
+                "toxin": 3.015625,
+                "ft_ratio": 1.1398963723321431,
+                "awake_final": 44.671875,
+                "mitosis": 0.0,
+                "apoptosis": 3.328125,
+                "max_energy_err": 6.197820034969936e-13,
+                "runtime_allocs": 0
+              },
+              "no_plast": {
+                "fit_mean": -51.086435567785045,
+                "fit_med": -54.19047685675681,
+                "repro": 0.109375,
+                "food": 2.15625,
+                "toxin": 2.0,
+                "ft_ratio": 1.0781249993896485,
+                "awake_final": 48.0,
+                "mitosis": 0.0,
+                "apoptosis": 0.0,
+                "max_energy_err": 7.664424650499768e-13,
+                "runtime_allocs": 0
+              },
+              "delta_lphi": 12.17071439185024
+            },
+            {
+              "seed": 202,
+              "elapsed_s": 71.2,
+              "normal": {
+                "fit_mean": -47.95499195160572,
+                "fit_med": -55.760897663980984,
+                "repro": 0.21875,
+                "food": 2.921875,
+                "toxin": 3.15625,
+                "ft_ratio": 0.9257425746250367,
+                "awake_final": 42.953125,
+                "mitosis": 0.15625,
+                "apoptosis": 5.203125,
+                "max_energy_err": 7.65609797781508e-13,
+                "runtime_allocs": 0
+              },
+              "no_plast": {
+                "fit_mean": -53.30537473148823,
+                "fit_med": -54.57586296892383,
+                "repro": 0.046875,
+                "food": 1.1875,
+                "toxin": 1.4375,
+                "ft_ratio": 0.8260869584120982,
+                "awake_final": 48.015625,
+                "mitosis": 0.015625,
+                "apoptosis": 0.0,
+                "max_energy_err": 1.89681603757208e-13,
+                "runtime_allocs": 0
+              },
+              "delta_lphi": 5.3503827798825085
+            },
+            {
+              "seed": 303,
+              "elapsed_s": 74.4,
+              "normal": {
+                "fit_mean": -41.83047477285156,
+                "fit_med": -57.35896049454964,
+                "repro": 0.328125,
+                "food": 3.078125,
+                "toxin": 3.3125,
+                "ft_ratio": 0.9292452833526166,
+                "awake_final": 41.25,
+                "mitosis": 0.0,
+                "apoptosis": 6.75,
+                "max_energy_err": 2.7000623958883807e-13,
+                "runtime_allocs": 0
+              },
+              "no_plast": {
+                "fit_mean": -49.48397324498336,
+                "fit_med": -54.71760392737771,
+                "repro": 0.109375,
+                "food": 1.15625,
+                "toxin": 1.421875,
+                "ft_ratio": 0.8131868152397054,
+                "awake_final": 48.0,
+                "mitosis": 0.0,
+                "apoptosis": 0.0,
+                "max_energy_err": 1.1457501614131615e-13,
+                "runtime_allocs": 0
+              },
+              "delta_lphi": 7.653498472131801
+            }
+          ]
+        },
+        "S2": {
+          "fit_mean": -53.2261863940173,
+          "fit_sd": 0.6912318949016155,
+          "delta_lphi_mean": 39.143689153728275,
+          "delta_lphi_sd": 36.20981907700828,
+          "mitosis_mean": 0.005208333333333333,
+          "awake_mean": 40.015625,
+          "seeds": [
+            {
+              "seed": 101,
+              "elapsed_s": 111.1,
+              "normal": {
+                "fit_mean": -53.929650382156474,
+                "fit_med": -52.60406734969693,
+                "repro": 0.0,
+                "food": 0.140625,
+                "toxin": 0.09375,
+                "ft_ratio": 1.4999999166666804,
+                "awake_final": 40.046875,
+                "mitosis": 0.015625,
+                "apoptosis": 7.96875,
+                "max_energy_err": 1.0587086762825493e-12,
+                "runtime_allocs": 0
+              },
+              "no_plast": {
+                "fit_mean": -125.3723530899453,
+                "fit_med": -104.13455196701177,
+                "repro": 0.03125,
+                "food": 2.28125,
+                "toxin": 2.5,
+                "ft_ratio": 0.912500000546875,
+                "awake_final": 48.03125,
+                "mitosis": 0.03125,
+                "apoptosis": 0.0,
+                "max_energy_err": 2.077227279073668e-13,
+                "runtime_allocs": 0
+              },
+              "delta_lphi": 71.44270270778884
+            },
+            {
+              "seed": 202,
+              "elapsed_s": 148.0,
+              "normal": {
+                "fit_mean": -53.20103570004429,
+                "fit_med": -52.6174423618141,
+                "repro": 0.0,
+                "food": 0.078125,
+                "toxin": 0.078125,
+                "ft_ratio": 1.0,
+                "awake_final": 40.0,
+                "mitosis": 0.0,
+                "apoptosis": 8.0,
+                "max_energy_err": 8.393286066166183e-13,
+                "runtime_allocs": 0
+              },
+              "no_plast": {
+                "fit_mean": -99.18937581660376,
+                "fit_med": -92.67022672086583,
+                "repro": 0.03125,
+                "food": 1.703125,
+                "toxin": 1.765625,
+                "ft_ratio": 0.9646017702247631,
+                "awake_final": 40.359375,
+                "mitosis": 0.0,
+                "apoptosis": 7.640625,
+                "max_energy_err": 1.2256862191861728e-13,
+                "runtime_allocs": 0
+              },
+              "delta_lphi": 45.98834011655947
+            },
+            {
+              "seed": 303,
+              "elapsed_s": 132.3,
+              "normal": {
+                "fit_mean": -52.54787309985113,
+                "fit_med": -52.55362536639285,
+                "repro": 0.0,
+                "food": 0.015625,
+                "toxin": 0.0,
+                "ft_ratio": 1000001.0,
+                "awake_final": 40.0,
+                "mitosis": 0.0,
+                "apoptosis": 8.0,
+                "max_energy_err": 9.57456336436735e-13,
+                "runtime_allocs": 0
+              },
+              "no_plast": {
+                "fit_mean": -52.54789773668765,
+                "fit_med": -52.55362698901099,
+                "repro": 0.0,
+                "food": 0.015625,
+                "toxin": 0.0,
+                "ft_ratio": 1000001.0,
+                "awake_final": 40.0,
+                "mitosis": 0.0,
+                "apoptosis": 8.0,
+                "max_energy_err": 9.610090501155355e-13,
+                "runtime_allocs": 0
+              },
+              "delta_lphi": 2.463683652109694e-05
+            }
+          ]
+        },
+        "S3": {
+          "fit_mean": -67.23778371162395,
+          "fit_sd": 4.654736119748239,
+          "delta_lphi_mean": 33.36630148322468,
+          "delta_lphi_sd": 38.84473321145941,
+          "mitosis_mean": 0.09895833333333333,
+          "awake_mean": 40.098958333333336,
+          "seeds": [
+            {
+              "seed": 101,
+              "elapsed_s": 174.6,
+              "normal": {
+                "fit_mean": -66.96136876340992,
+                "fit_med": -52.71084933521827,
+                "repro": 0.0,
+                "food": 0.640625,
+                "toxin": 0.53125,
+                "ft_ratio": 1.2058823468858133,
+                "awake_final": 40.171875,
+                "mitosis": 0.296875,
+                "apoptosis": 8.125,
+                "max_energy_err": 1.5631940186722204e-12,
+                "runtime_allocs": 0
+              },
+              "no_plast": {
+                "fit_mean": -143.04285641987568,
+                "fit_med": -141.45597109949483,
+                "repro": 0.15625,
+                "food": 2.65625,
+                "toxin": 2.734375,
+                "ft_ratio": 0.9714285715918367,
+                "awake_final": 49.015625,
+                "mitosis": 1.015625,
+                "apoptosis": 0.0,
+                "max_energy_err": 3.694822225952521e-13,
+                "runtime_allocs": 0
+              },
+              "delta_lphi": 76.08148765646575
+            },
+            {
+              "seed": 202,
+              "elapsed_s": 184.6,
+              "normal": {
+                "fit_mean": -72.02456778796005,
+                "fit_med": -64.21218424504974,
+                "repro": 0.015625,
+                "food": 0.875,
+                "toxin": 1.015625,
+                "ft_ratio": 0.8615384636686391,
+                "awake_final": 40.125,
+                "mitosis": 0.0,
+                "apoptosis": 7.875,
+                "max_energy_err": 1.4992451724538114e-12,
+                "runtime_allocs": 0
+              },
+              "no_plast": {
+                "fit_mean": -95.88540472371167,
+                "fit_med": -67.31500834595884,
+                "repro": 0.015625,
+                "food": 1.359375,
+                "toxin": 1.234375,
+                "ft_ratio": 1.1012658215029643,
+                "awake_final": 48.0,
+                "mitosis": 0.0,
+                "apoptosis": 0.0,
+                "max_energy_err": 1.27675647831893e-13,
+                "runtime_allocs": 0
+              },
+              "delta_lphi": 23.86083693575162
+            },
+            {
+              "seed": 303,
+              "elapsed_s": 184.4,
+              "normal": {
+                "fit_mean": -62.72741458350187,
+                "fit_med": -52.569583925623576,
+                "repro": 0.0,
+                "food": 0.65625,
+                "toxin": 0.375,
+                "ft_ratio": 1.7499999687500012,
+                "awake_final": 40.0,
+                "mitosis": 0.0,
+                "apoptosis": 8.0,
+                "max_energy_err": 1.6058265828178264e-12,
+                "runtime_allocs": 0
+              },
+              "no_plast": {
+                "fit_mean": -62.88399444095854,
+                "fit_med": -52.569583925623576,
+                "repro": 0.0,
+                "food": 0.640625,
+                "toxin": 0.375,
+                "ft_ratio": 1.7083333038194455,
+                "awake_final": 40.0,
+                "mitosis": 0.0,
+                "apoptosis": 8.0,
+                "max_energy_err": 1.5916157281026244e-12,
+                "runtime_allocs": 0
+              },
+              "delta_lphi": 0.1565798574566699
+            }
+          ]
+        }
+      }
+    }
+  }
+}

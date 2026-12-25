@@ -1,0 +1,100 @@
+{
+  "arch": "sm_120",
+  "ptxas": {
+    "libv92_gpu.so": "/home/quyaonan/workspace/streamdna/demos/25_streamdna_v92_dendritic/evolve_v92_gpu.cu(573): warning #550-D: variable \"s_trophic\" was set but never used\n    __attribute__((shared)) float s_trophic[GPU_STREAM_MAX_N];\n                                  ^\n\nRemark: The warnings can be suppressed with \"-diag-suppress <warning-number>\"\n\n/home/quyaonan/workspace/streamdna/demos/25_streamdna_v92_dendritic/evolve_v92_gpu.cu(585): warning #550-D: variable \"s_n_hid\" was set but never used\n    __attribute__((shared)) int s_n_hid;\n                                ^\n\nptxas info    : 48 bytes gmem\nptxas info    : Compiling entry function '_Z22eval_v92_stream_kernelPKfiiiiiiiiiimPfS1_S1_P18GpuV92StreamResult' for 'sm_120'\nptxas info    : Function properties for _Z22eval_v92_stream_kernelPKfiiiiiiiiiimPfS1_S1_P18GpuV92StreamResult\n    32 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 66 registers, used 1 barriers, 32 bytes cumulative stack size, 20972 bytes smem\nptxas info    : Compile time = 200.715 ms\nptxas info    : Compiling entry function '_Z21eval_v92_world_kernelPKfiiiiiiiiiiimPfS1_S1_P20GpuV92AgentNodeStateP17GpuV92WorldResult' for 'sm_120'\nptxas info    : Function properties for _Z21eval_v92_world_kernelPKfiiiiiiiiiiimPfS1_S1_P20GpuV92AgentNodeStateP17GpuV92WorldResult\n    384 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 121 registers, used 1 barriers, 384 bytes cumulative stack size, 38960 bytes smem\nptxas info    : Compile time = 63621.871 ms",
+    "libv92_gpu_nodend.so": "/home/quyaonan/workspace/streamdna/demos/25_streamdna_v92_dendritic/evolve_v92_gpu.cu(573): warning #550-D: variable \"s_trophic\" was set but never used\n    __attribute__((shared)) float s_trophic[GPU_STREAM_MAX_N];\n                                  ^\n\nRemark: The warnings can be suppressed with \"-diag-suppress <warning-number>\"\n\n/home/quyaonan/workspace/streamdna/demos/25_streamdna_v92_dendritic/evolve_v92_gpu.cu(585): warning #550-D: variable \"s_n_hid\" was set but never used\n    __attribute__((shared)) int s_n_hid;\n                                ^\n\nptxas info    : 48 bytes gmem\nptxas info    : Compiling entry function '_Z22eval_v92_stream_kernelPKfiiiiiiiiiimPfS1_S1_P18GpuV92StreamResult' for 'sm_120'\nptxas info    : Function properties for _Z22eval_v92_stream_kernelPKfiiiiiiiiiimPfS1_S1_P18GpuV92StreamResult\n    32 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 66 registers, used 1 barriers, 32 bytes cumulative stack size, 20972 bytes smem\nptxas info    : Compile time = -567.186 ms\nptxas info    : Compiling entry function '_Z21eval_v92_world_kernelPKfiiiiiiiiiiimPfS1_S1_P20GpuV92AgentNodeStateP17GpuV92WorldResult' for 'sm_120'\nptxas info    : Function properties for _Z21eval_v92_world_kernelPKfiiiiiiiiiiimPfS1_S1_P20GpuV92AgentNodeStateP17GpuV92WorldResult\n    384 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 121 registers, used 1 barriers, 384 bytes cumulative stack size, 38960 bytes smem\nptxas info    : Compile time = 63424.543 ms"
+  },
+  "parity": {
+    "world_fixtures": [
+      {
+        "name": "W_S1_H10_dend",
+        "ticks_cpu": 120,
+        "ticks_gpu": 120,
+        "awake_cpu": 64,
+        "awake_gpu": 64,
+        "mitosis_cpu": 16,
+        "mitosis_gpu": 16,
+        "dfit": 3.7930053657930785e-05,
+        "dw_rel": 3.5500895927693345e-08,
+        "pass": true
+      },
+      {
+        "name": "W_S3_H10_dend",
+        "ticks_cpu": 120,
+        "ticks_gpu": 120,
+        "awake_cpu": 64,
+        "awake_gpu": 64,
+        "mitosis_cpu": 16,
+        "mitosis_gpu": 16,
+        "dfit": 3.111952516479505,
+        "dw_rel": 0.3272685959028045,
+        "pass": false
+      },
+      {
+        "name": "W_S5_H10_social",
+        "ticks_cpu": 100,
+        "ticks_gpu": 100,
+        "awake_cpu": 64,
+        "awake_gpu": 64,
+        "mitosis_cpu": 16,
+        "mitosis_gpu": 16,
+        "dfit": 3.227813072825825e-05,
+        "dw_rel": 3.5174560065804356e-08,
+        "pass": true
+      },
+      {
+        "name": "W_S1_H80_8960B",
+        "ticks_cpu": 100,
+        "ticks_gpu": 100,
+        "awake_cpu": 64,
+        "awake_gpu": 64,
+        "mitosis_cpu": 16,
+        "mitosis_gpu": 16,
+        "dfit": 1.4890134764300456e-05,
+        "dw_rel": 2.3489984648537083e-07,
+        "pass": true
+      },
+      {
+        "name": "W_S1_H10_nodend",
+        "ticks_cpu": 120,
+        "ticks_gpu": 120,
+        "awake_cpu": 64,
+        "awake_gpu": 64,
+        "mitosis_cpu": 16,
+        "mitosis_gpu": 16,
+        "dfit": 0.3763047536284816,
+        "dw_rel": 0.0147673939926,
+        "pass": false
+      }
+    ],
+    "stream_fixtures": [
+      {
+        "name": "S16_N48_dend",
+        "dcos": 4.476378642759293e-09,
+        "dr2": 9.737662853837037e-08,
+        "dw_rel": 1.7317418643481677e-07,
+        "pass": true
+      },
+      {
+        "name": "S16_N48_nodend",
+        "dcos": 6.128628882336173e-08,
+        "dr2": 0.019928667396015953,
+        "dw_rel": 1.464010499342805e-07,
+        "pass": false
+      },
+      {
+        "name": "S16_N128_dend",
+        "dcos": 1.1486709732694278e-08,
+        "dr2": 7560.181607260776,
+        "dw_rel": 0.015870311139494903,
+        "pass": false
+      }
+    ],
+    "throughput": {
+      "stream_256x8_s_per_gen": 0.0898,
+      "stream_life_ticks_per_s": 7298962.6,
+      "world_s1_256x8_s_per_gen": 1.1359,
+      "world_s1_life_ticks_per_s": 506198.4
+    }
+  }
+}
