@@ -169,8 +169,8 @@ struct WorldPhysicsConfig {
   SD9_HD static inline WorldPhysicsConfig defaults(int stage = 2) {
     WorldPhysicsConfig c{};
     c.max_stage           = stage;
-    c.width               = (stage <= 2) ? Real(20.0) : Real(36.0);
-    c.height              = (stage <= 2) ? Real(20.0) : Real(36.0);
+    c.width               = (stage <= 2) ? Real(20.0) : Real(24.0);
+    c.height              = (stage <= 2) ? Real(20.0) : Real(24.0);
     c.dt                  = Real(0.20);
     c.e_init              = Real(55.0);
     c.e_ref               = Real(55.0);
@@ -304,8 +304,9 @@ struct World2DV9 {
   uint64_t world_seed_saved;
   uint64_t rng_state;
 
-  // Per-life randomized appearance & delay parameters
+  // Per-life randomized appearance, Stage-2+ aposematic mimicry axes & delay parameters
   Real food_rgb[3], toxin_rgb[3], trap_rgb[3];
+  Real mimic_u1[3], mimic_u2[3], mimic_xor_sign;
   Real food_chem[2], toxin_chem[2];
   Real prop_rgb_basis[6];
   int  life_dig_delay_base; // Randomized across full [10, 200] range
@@ -320,6 +321,7 @@ struct World2DV9 {
   // Continuous 2D damped acoustic pressure field (active strictly when Stage >= 6)
   Real ac_curr[W9_ACOUSTIC_G * W9_ACOUSTIC_G];
   Real ac_prev[W9_ACOUSTIC_G * W9_ACOUSTIC_G];
+  Real ac_next[W9_ACOUSTIC_G * W9_ACOUSTIC_G];
   Real ac_src[W9_ACOUSTIC_G * W9_ACOUSTIC_G];
   uint8_t ac_solid[W9_ACOUSTIC_G * W9_ACOUSTIC_G];
 
@@ -384,13 +386,23 @@ struct World2DV9 {
     return min_clear;
   }
 
+  SD9_HD static inline Real local_rand_range(uint64_t &st, Real lo, Real hi) {
+    st += 0x9e3779b97f4a7c15ULL;
+    uint64_t r = sd9_mix64(st);
+    Real u = Real(double(r >> 11) * (1.0 / 9007199254740992.0));
+    return lo + (hi - lo) * u;
+  }
+
   // Strict overlap-free placement with fine deterministic grid fallback (0/256 initial overlaps across all 6 stages!)
+  // Uses a locally forked PRNG (consuming exactly 1 next_u64() from rng_state) so FP32/FP64 clearance
+  // boundary ties NEVER desync the world's RNG stream across future ticks or focal newborn spawning!
   SD9_HD bool place_free_pos(Real rad, Real margin, Real &ox, Real &oy, Real lo_x, Real hi_x, Real lo_y, Real hi_y) {
-    Real best_x = rand_range(lo_x, hi_x), best_y = rand_range(lo_y, hi_y);
+    uint64_t prng = next_u64();
+    Real best_x = local_rand_range(prng, lo_x, hi_x), best_y = local_rand_range(prng, lo_y, hi_y);
     Real best_clear = Real(-1e9);
     for (int attempt = 0; attempt < 96; ++attempt) {
-      Real cx = rand_range(lo_x, hi_x);
-      Real cy = rand_range(lo_y, hi_y);
+      Real cx = local_rand_range(prng, lo_x, hi_x);
+      Real cy = local_rand_range(prng, lo_y, hi_y);
       Real mc = compute_min_clearance(cx, cy, rad);
       if (mc >= margin) { ox = cx; oy = cy; return true; }
       if (mc > best_clear) { best_clear = mc; best_x = cx; best_y = cy; }
@@ -483,11 +495,17 @@ struct World2DV9 {
   }
 
   // Spawn focal newborn (agent 0) AFTER elders finish online pre-warm in Stage 5+
+  // Uses a deterministic focal-birth PRNG derived from world_seed_saved so focal morphology/position
+  // is strictly invariant to elder prewarm respawn timing (exact FP64<->FP32 & matched 3-arm parity!).
   SD9_HD void spawn_focal_newborn() {
+    uint64_t saved_rng = rng_state;
+    rng_state = sd9_mix64(world_seed_saved ^ 0xF0CA1B12749E3779ULL);
     Real ax, ay;
-    place_free_pos(Real(1.1), Real(1.5), ax, ay, Real(8.0), cfg.width - Real(8.0), Real(8.0), cfg.height - Real(8.0));
+    Real m_ag = (cfg.width < Real(25.0)) ? Real(4.5) : Real(5.5);
+    place_free_pos(Real(1.2), Real(1.5), ax, ay, m_ag, cfg.width - m_ag, m_ag, cfg.height - m_ag);
     spawn_agent(0, ax, ay, uint8_t(0));
     focal_spawned = 1;
+    rng_state = saved_rng;
   }
 
   SD9_HD void spawn_nutrient_body(int slot, bool is_food, bool armored, bool midlife_comp = false) {
@@ -505,22 +523,52 @@ struct World2DV9 {
     b.inv_m         = Real(1.0) / b.mass;
     b.friction      = Real(0.05);
     b.restitution   = Real(0.75);
-    Real pad = (cfg.width < Real(25.0)) ? Real(1.5) : Real(2.5);
-    if (!place_free_pos(Real(0.5) * b.width, Real(0.85), b.x, b.y, pad, cfg.width - pad, pad, cfg.height - pad)) {
+    Real pad = (cfg.width < Real(25.0)) ? Real(1.5) : Real(1.8);
+    if (!place_free_pos(Real(0.5) * b.width, Real(0.75), b.x, b.y, pad, cfg.width - pad, pad, cfg.height - pad)) {
       return; // Strictly reject negative-clearance placement
     }
     b.active = 1;
 
-    if (is_food) {
+    Real base_food_e = (cfg.max_stage >= 3) ? Real(28.0) : ((cfg.max_stage == 2) ? Real(21.0) : Real(22.0));
+    if (cfg.max_stage >= 2) {
+      // Stage 2+ Per-Life Randomized Visual Aposematic & Batesian Mimicry (exact 2-feature XOR qa * qb * s = +1 food vs -1 toxin):
+      //   * Primary Food (80% foods, +21/+28):      visual (qa=+1, qb=+s) + antipodal odor +food_chem
+      //   * Rich Cryptic XOR Food (20%, +34/+40):   visual (qa=-1, qb=-s) + odor-camouflaged (0, 0) -> 29% of food calories!
+      //   * Aposematic Toxin (85% toxins, -33/-38): visual (qa=-1, qb=+s) + antipodal odor -food_chem
+      //   * Batesian Mimic Toxin (15%, -33/-38):    visual (qa=+1, qb=-s) + odor-camouflaged (0, 0)
+      // 40-node linear olfactory/visual reflexes get a smooth evolutionary foothold on primary/aposematic morphs,
+      // while waking hidden interneurons (awake > 40) to decode visual 2-feature XOR (qa*qb*s) from 16m away
+      // unlocks +43..62% richer Cryptic calories (+34/+40) & avoids all Batesian mimics (paying back c_mitosis=6.0 15x+)!
+      bool alt_morph = is_food ? (rand_u01() < Real(0.20)) : (rand_u01() < Real(0.85));
+      Real qa = alt_morph ? Real(-1.0) : Real(1.0);
+      Real qb = (is_food ? qa : -qa) * mimic_xor_sign;
+      b.prop_a = qa;
+      b.prop_b = qb;
+      for (int c = 0; c < 3; ++c) {
+        b.rgb[c] = sd9_clamp(
+            Real(0.5) + Real(0.34) * qa * mimic_u1[c] + Real(0.34) * qb * mimic_u2[c],
+            Real(0.05), Real(0.95));
+      }
+      bool is_cryptic_or_mimic = is_food ? alt_morph : (!alt_morph);
+      if (is_cryptic_or_mimic) {
+        b.chem[0] = Real(0); b.chem[1] = Real(0); // Odor-camouflaged: strictly requires visual 2-feature XOR!
+      } else {
+        b.chem[0] = is_food ? food_chem[0] : toxin_chem[0];
+        b.chem[1] = is_food ? food_chem[1] : toxin_chem[1];
+      }
+      Real cryptic_e = (cfg.max_stage >= 3) ? Real(40.0) : Real(34.0);
+      Real tox_e     = (cfg.max_stage >= 3) ? Real(-38.0) : Real(-33.0);
+      b.food_energy  = is_food ? (armored ? Real(46.0) : (alt_morph ? cryptic_e : base_food_e)) : tox_e;
+    } else if (is_food) {
       b.prop_a = Real(1.0); b.prop_b = armored ? Real(1.0) : Real(0.0);
       for (int c = 0; c < 3; ++c) b.rgb[c]  = food_rgb[c];
       for (int c = 0; c < 2; ++c) b.chem[c] = food_chem[c];
-      b.food_energy = armored ? Real(32.0) : Real(20.0);
+      b.food_energy = armored ? Real(46.0) : base_food_e;
     } else {
       b.prop_a = Real(-1.0); b.prop_b = armored ? Real(1.0) : Real(0.0);
       for (int c = 0; c < 3; ++c) b.rgb[c]  = toxin_rgb[c];
       for (int c = 0; c < 2; ++c) b.chem[c] = toxin_chem[c];
-      b.food_energy = (cfg.max_stage >= 2) ? Real(-26.0) : Real(-24.0);
+      b.food_energy = Real(-26.0);
     }
 
     if (cfg.max_stage >= 2) {
@@ -541,7 +589,7 @@ struct World2DV9 {
     if (midlife_comp) {
       b.prop_a = Real(1.0); b.prop_b = Real(-1.0);
       b.shell_hp = Real(1.2); b.fracture_impulse = Real(0.50);
-      b.food_energy = Real(30.0);
+      b.food_energy = Real(40.0);
       for (int c = 0; c < 3; ++c) b.rgb[c] = sd9_clamp(Real(0.5) * food_rgb[c] + Real(0.5) * prop_rgb_basis[3 + c], Real(0.05), Real(0.98));
     }
     if (b.food_energy > Real(0)) total_spawned_food_energy += b.food_energy;
@@ -567,7 +615,7 @@ struct World2DV9 {
     b.fracture_impulse = rand_range(Real(4.0), Real(7.0));
     b.prop_a           = b.mass;
     b.prop_b           = aspect;
-    if (!place_free_pos(Real(0.5) * b.length, Real(0.9), b.x, b.y, Real(4.0), cfg.width - Real(4.0), Real(4.0), cfg.height - Real(4.0))) {
+    if (!place_free_pos(Real(0.5) * b.length, Real(0.65), b.x, b.y, Real(2.5), cfg.width - Real(2.5), Real(2.5), cfg.height - Real(2.5))) {
       return;
     }
     b.active = 1;
@@ -593,11 +641,11 @@ struct World2DV9 {
     focal_spawned     = 0;
     crevice_food_idx  = -1;
     crevice_cx        = cfg.width * Real(0.25);
-    crevice_cy        = cfg.height * Real(0.75);
+    crevice_cy        = cfg.height * Real(0.77);
     total_spawned_food_energy = Real(0);
 
     for (int i = 0; i < W9_ACOUSTIC_G * W9_ACOUSTIC_G; ++i) {
-      ac_curr[i] = ac_prev[i] = ac_src[i] = Real(0);
+      ac_curr[i] = ac_prev[i] = ac_next[i] = ac_src[i] = Real(0);
       ac_solid[i] = 0;
     }
     for (int i = 0; i < W9_MAX_BODIES; ++i) bodies[i].active = 0;
@@ -607,18 +655,28 @@ struct World2DV9 {
     for (int i = 0; i < 6; ++i) prop_rgb_basis[i] = rand_range(Real(0.15), Real(0.95));
 
     if (cfg.max_stage >= 2) {
+      // Orthonormal per-life rotated color pair perpendicular to gray (1,1,1)/sqrt(3)
       Real ang = rand_range(Real(0), Real(6.2831853));
-      food_rgb[0]  = Real(0.5) + Real(0.45) * std::cos(ang);
-      food_rgb[1]  = Real(0.5) + Real(0.45) * std::sin(ang);
-      food_rgb[2]  = Real(0.5) - Real(0.35) * std::cos(ang);
-      toxin_rgb[0] = Real(1.0) - food_rgb[0];
-      toxin_rgb[1] = Real(1.0) - food_rgb[1];
-      toxin_rgb[2] = Real(1.0) - food_rgb[2];
+      Real ca = std::cos(ang), sa = std::sin(ang);
+      Real e1[3] = {Real(0.70710678), Real(-0.70710678), Real(0.0)};
+      Real e2[3] = {Real(0.40824829), Real(0.40824829), Real(-0.81649658)};
+      for (int c = 0; c < 3; ++c) {
+        mimic_u1[c] = ca * e1[c] + sa * e2[c];
+        mimic_u2[c] = -sa * e1[c] + ca * e2[c];
+      }
+      mimic_xor_sign = (next_u64() & 1ULL) ? Real(1.0) : Real(-1.0);
+      for (int c = 0; c < 3; ++c) {
+        food_rgb[c]  = sd9_clamp(Real(0.5) + Real(0.32) * mimic_u1[c] + Real(0.32) * mimic_xor_sign * mimic_u2[c], Real(0.05), Real(0.95));
+        toxin_rgb[c] = sd9_clamp(Real(0.5) - Real(0.32) * mimic_u1[c] + Real(0.32) * mimic_xor_sign * mimic_u2[c], Real(0.05), Real(0.95));
+      }
       Real cang = rand_range(Real(0), Real(6.2831853));
       food_chem[0]  = std::cos(cang); food_chem[1]  = std::sin(cang);
       toxin_chem[0] = -food_chem[0];  toxin_chem[1] = -food_chem[1];
       life_dig_delay_base = 10 + int(next_u64() % 191ULL); // Full [10, 200] support!
     } else {
+      mimic_u1[0] = Real(1); mimic_u1[1] = mimic_u1[2] = Real(0);
+      mimic_u2[0] = Real(0); mimic_u2[1] = Real(1); mimic_u2[2] = Real(0);
+      mimic_xor_sign = Real(1.0);
       food_rgb[0] = Real(0.15); food_rgb[1] = Real(0.90); food_rgb[2] = Real(0.25);
       toxin_rgb[0] = Real(0.90); toxin_rgb[1] = Real(0.15); toxin_rgb[2] = Real(0.25);
       food_chem[0] = Real(1.0); food_chem[1] = Real(0.0);
@@ -637,10 +695,10 @@ struct World2DV9 {
       for (int ti = 0; ti < 2 && ti < W9_MAX_TRAPS; ++ti) {
         TrapZone &tz = traps[ti];
         tz.active      = 1;
-        tz.x           = (ti == 0) ? cfg.width * Real(0.75) : cfg.width * Real(0.25);
-        tz.y           = cfg.height * Real(0.25);
-        tz.r_rim       = Real(3.2);
-        tz.r_core      = Real(1.1);
+        tz.x           = (ti == 0) ? cfg.width * Real(0.78) : cfg.width * Real(0.22);
+        tz.y           = cfg.height * Real(0.22);
+        tz.r_rim       = Real(2.4);
+        tz.r_core      = Real(0.90);
         tz.grav_pull   = Real(3.2);
         tz.core_damage = Real(5.5);
         for (int c = 0; c < 3; ++c) tz.rgb[c] = trap_rgb[c];
@@ -679,8 +737,9 @@ struct World2DV9 {
           spawn_nutrient_body(slot, true, false);
           bodies[slot].x = cx; bodies[slot].y = cy + Real(0.40);
           bodies[slot].width = bodies[slot].length = Real(0.48); // 0.48 m < 0.84 m gap (0 wall overlap!)
-          bodies[slot].food_energy = Real(28.0);
-          total_spawned_food_energy += Real(8.0); // Delta over base 20.0
+          Real old_e = bodies[slot].food_energy;
+          bodies[slot].food_energy = Real(50.0);
+          total_spawned_food_energy += (Real(50.0) - old_e);
           slot++;
         }
       }
@@ -689,16 +748,16 @@ struct World2DV9 {
     // Stage 2+: Place static opaque occluding terrain rocks FIRST (before agents & nutrients -> 0/256 overlaps!)
     if (cfg.max_stage >= 2) {
       const bool compact = (cfg.width < Real(25.0));
-      const int n_rocks  = compact ? 4 : 6;
-      const Real m_ob    = compact ? Real(2.8) : Real(5.0);
+      const int n_rocks  = 4;
+      const Real m_ob    = compact ? Real(2.8) : Real(3.5);
       for (int i = 0; i < n_rocks && slot < W9_MAX_BODIES; ++i) {
         RigidBody &ob = bodies[slot];
         std::memset(&ob, 0, sizeof(RigidBody));
         ob.active = 0; ob.inv_m = Real(0); ob.mass = Real(1e6);
-        ob.width  = compact ? rand_range(Real(1.8), Real(2.3)) : rand_range(Real(2.4), Real(3.6));
-        ob.length = ob.width * (compact ? rand_range(Real(1.0), Real(1.35)) : rand_range(Real(1.0), Real(1.6)));
+        ob.width  = compact ? rand_range(Real(1.8), Real(2.3)) : rand_range(Real(2.0), Real(2.5));
+        ob.length = ob.width * rand_range(Real(1.0), Real(1.35));
         ob.angle  = rand_range(Real(0), Real(6.2831853));
-        if (place_free_pos(Real(0.5) * ob.length, Real(1.2), ob.x, ob.y, m_ob, cfg.width - m_ob, m_ob, cfg.height - m_ob)) {
+        if (place_free_pos(Real(0.5) * ob.length, Real(1.1), ob.x, ob.y, m_ob, cfg.width - m_ob, m_ob, cfg.height - m_ob)) {
           ob.active = 1;
           ob.restitution = Real(0.4); ob.friction = Real(0.2);
           ob.rgb[0] = ob.rgb[1] = ob.rgb[2] = Real(0.35);
@@ -710,7 +769,7 @@ struct World2DV9 {
     // Spawn agents SECOND (strictly overlap-free against ALL static terrain rocks & traps!).
     // In Stage 5+ with elder_prewarm_ticks > 0, spawn elders first and defer focal newborn (agent 0).
     bool defer_focal = (cfg.max_stage >= 5 && cfg.elder_prewarm_ticks > 0 && n_agents >= 2);
-    const Real m_ag = (cfg.width < Real(25.0)) ? Real(4.5) : Real(8.0);
+    const Real m_ag = (cfg.width < Real(25.0)) ? Real(4.5) : Real(5.5);
     for (int a = 0; a < n_agents; ++a) {
       if (a == 0 && defer_focal) continue;
       Real ax, ay;
@@ -720,34 +779,40 @@ struct World2DV9 {
     }
     if (!defer_focal) focal_spawned = 1;
 
-    // Stage 1+: Baseline tidepool nutrients + toxins THIRD (balanced 16+16 in 20x20 Stages 1-2, 14+14 in 36x36 Stages 3-6)
-    const int n_nt   = (cfg.max_stage <= 2) ? 16 : 14;
-    nutrient_slot_lo = slot;
-    nutrient_slot_n  = n_nt;
+    // Stage 1+: 1:1 stationary tidepool nutrients + toxins THIRD (16+16 in 20x20 S1-2; 20+20 in 24x24 S3-6,
+    // 63<=64 body slots; -40 toxins strictly outweigh food+prey -> net-negative for blind/spin/const!)
+    const int n_food_nt = (cfg.max_stage <= 2) ? 16 : 20;
+    const int n_tox_nt  = n_food_nt;
+    nutrient_slot_lo    = slot;
+    nutrient_slot_n     = n_food_nt;
     if (cfg.spawn_nutrients) {
-      for (int i = 0; i < n_nt && slot < W9_MAX_BODIES; ++i) spawn_nutrient_body(slot++, true, false);
+      for (int i = 0; i < n_food_nt && slot < W9_MAX_BODIES; ++i) spawn_nutrient_body(slot++, true, false);
     }
-    for (int i = 0; i < n_nt && slot < W9_MAX_BODIES; ++i) spawn_nutrient_body(slot++, false, false);
+    for (int i = 0; i < n_tox_nt && slot < W9_MAX_BODIES; ++i) spawn_nutrient_body(slot++, false, false);
 
-    // Stage 3+: Fleeing mobile prey (4) + predators (2)
+    // Stage 3+: Fleeing mobile prey (2) + predator (1 in 24x24 arena -> lethal to stones, survivable for active learners!)
     if (cfg.max_stage >= 3) {
-      for (int i = 0; i < 4 && slot < W9_MAX_BODIES; ++i) {
+      for (int i = 0; i < 2 && slot < W9_MAX_BODIES; ++i) {
         spawn_nutrient_body(slot, true, false);
-        bodies[slot].food_energy = Real(22.0);
-        bodies[slot].flee_speed  = Real(1.25);
+        if (bodies[slot].active) {
+          Real old_e = bodies[slot].food_energy;
+          bodies[slot].food_energy = Real(32.0);
+          total_spawned_food_energy += (Real(32.0) - old_e);
+          bodies[slot].flee_speed  = Real(0.65);
+        }
         slot++;
       }
-      for (int i = 0; i < 2 && slot < W9_MAX_BODIES; ++i) {
+      for (int i = 0; i < 1 && slot < W9_MAX_BODIES; ++i) {
         RigidBody &pr = bodies[slot];
         std::memset(&pr, 0, sizeof(RigidBody));
         pr.active = 0; pr.is_movable = 1; pr.mass = Real(2.5); pr.inv_m = Real(0.4);
-        pr.width = pr.length = Real(2.0);
+        pr.width = pr.length = Real(1.8);
         pr.restitution = Real(0.5); pr.friction = Real(0.12);
-        if (place_free_pos(Real(1.0), Real(3.0), pr.x, pr.y, Real(3.5), cfg.width - Real(3.5), Real(3.5), cfg.height - Real(3.5))) {
+        if (place_free_pos(Real(0.95), Real(4.5), pr.x, pr.y, Real(2.5), cfg.width - Real(2.5), Real(2.5), cfg.height - Real(2.5))) {
           pr.active = 1;
           pr.rgb[0] = Real(0.95); pr.rgb[1] = Real(0.45); pr.rgb[2] = Real(0.05);
-          pr.chase_speed = Real(0.85);
-          pr.contact_dmg = Real(2.5);
+          pr.chase_speed = Real(0.18);
+          pr.contact_dmg = Real(0.60);
           slot++;
         }
       }
@@ -765,25 +830,28 @@ struct World2DV9 {
     //   fracture_impulse = 12.6, shell_hp = 0.75:
     //   * Passive terrain/prey bumps: J <= 5.7 << 12.6 -> 0/512 cracks;
     //   * Worst-case loaded adult solo charge (scale=1.37, load=0.80, gain=1.34, cmd=0.999): J <= 11.3 < 12.6 -> 0 solo cracks;
-    //   * Coordinated 2-organism opposing crush: J1 + J2 >= 13.5 > 12.6 -> fractures & unlocks +45.0 prey!
+    //   * Coordinated 2-organism opposing crush: J1 + J2 >= 13.5 > 12.6 -> fractures & unlocks +60.0 prey!
     if (cfg.max_stage >= 6 && cfg.spawn_nutrients) {
       for (int i = 0; i < 2 && slot < W9_MAX_BODIES; ++i) {
         spawn_nutrient_body(slot, true, false);
+        Real old_e = bodies[slot].active ? bodies[slot].food_energy : Real(0);
         bodies[slot].active           = 0;
         bodies[slot].width            = bodies[slot].length = Real(2.20);
         bodies[slot].mass             = Real(14.0);
         bodies[slot].inv_m            = Real(1.0) / Real(14.0);
         bodies[slot].restitution      = Real(0.15);
         bodies[slot].friction         = Real(0.22);
-        bodies[slot].food_energy      = Real(45.0);
-        total_spawned_food_energy    += Real(25.0); // Delta over base 20.0
+        bodies[slot].food_energy      = Real(65.0);
         bodies[slot].flee_speed       = Real(0.35);
         bodies[slot].is_heavy_coop    = 1;
         bodies[slot].shell_hp         = Real(0.75);
         bodies[slot].fracture_impulse = Real(12.6);
-        if (place_free_pos(Real(1.15), Real(2.0), bodies[slot].x, bodies[slot].y, Real(6.0), cfg.width - Real(6.0), Real(6.0), cfg.height - Real(6.0))) {
+        if (place_free_pos(Real(1.15), Real(1.6), bodies[slot].x, bodies[slot].y, Real(4.0), cfg.width - Real(4.0), Real(4.0), cfg.height - Real(4.0))) {
           bodies[slot].active = 1;
+          total_spawned_food_energy += (Real(65.0) - old_e);
           slot++;
+        } else {
+          total_spawned_food_energy -= old_e;
         }
       }
     }
@@ -1011,7 +1079,7 @@ struct World2DV9 {
       Real cth = std::cos(ag.theta), sth = std::sin(ag.theta);
 
       Real tphase  = Real(tick) * Real(0.015);
-      Real cur_amp = (cfg.max_stage <= 2) ? Real(0.03) : Real(0.35);
+      Real cur_amp = Real(0.03); // Calm drift across ALL 6 stages (passive stones never drift into free food!)
       Real vfx = cur_amp * std::sin(Real(6.2831853) * ag.y / cfg.height + tphase);
       Real vfy = cur_amp * std::cos(Real(6.2831853) * ag.x / cfg.width - tphase);
 
@@ -1384,7 +1452,6 @@ struct World2DV9 {
 
     // 5. Step 2D damped acoustic pressure field (active strictly when max_stage >= 6)
     if (cfg.max_stage >= 6) {
-      Real ac_next[W9_ACOUSTIC_G * W9_ACOUSTIC_G];
       const Real c2_open = Real(0.22), damp_open = Real(0.035);
       for (int gy = 0; gy < W9_ACOUSTIC_G; ++gy) {
         for (int gx = 0; gx < W9_ACOUSTIC_G; ++gx) {
@@ -1444,13 +1511,14 @@ struct World2DV9 {
     Real season_mult = (cfg.max_stage >= 4)
         ? (Real(0.70) + Real(0.30) * std::cos(Real(6.2831853) * Real(tick) / Real(600.0)))
         : Real(1.0);
-    Real rsp_p = (cfg.max_stage <= 2) ? Real(0.22) : Real(0.10);
+    Real rsp_p = (cfg.max_stage <= 2) ? Real(0.25) : Real(0.35);
     if (cfg.enable_respawn && cfg.spawn_nutrients && rand_u01() < rsp_p * season_mult) {
       int food_lo = nutrient_slot_lo;
-      int n_each  = nutrient_slot_n;
-      for (int bi = food_lo; bi < food_lo + 2 * n_each && bi < W9_MAX_BODIES; ++bi) {
+      int n_food  = nutrient_slot_n;
+      int n_tox   = n_food;
+      for (int bi = food_lo; bi < food_lo + n_food + n_tox && bi < W9_MAX_BODIES; ++bi) {
         if (!bodies[bi].active) {
-          spawn_nutrient_body(bi, (bi < food_lo + n_each), false);
+          spawn_nutrient_body(bi, (bi < food_lo + n_food), false);
           break;
         }
       }

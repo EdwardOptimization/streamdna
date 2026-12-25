@@ -710,6 +710,7 @@ void v9_probe_crevice_unbypassable(
   cfg.enable_morph_rand = false; cfg.enable_respawn = false;
   w->init_world(4499, cfg, 1);
   int tgt = w->crevice_food_idx;
+  Real target_e = w->bodies[tgt].food_energy;
   for (int bi = 4; bi < W9_MAX_BODIES; ++bi) w->bodies[bi].active = 0;
 
   OrganismBody &ag = w->agents[0];
@@ -769,9 +770,9 @@ void v9_probe_crevice_unbypassable(
     w->step_world(raw_m, atp);
     if (w->bodies[tgt].active && w->bodies[tgt].y < y_ent) crossed_out = 1;
     if (!w->bodies[tgt].active) {
-      // Confirm stomach literally received the EXACT +28.0 target crevice payload!
+      // Confirm stomach literally received the EXACT target crevice payload!
       for (int s = 0; s < W9_MAX_STOMACH; ++s) {
-        if (ag.stomach[s].used && std::abs(ag.stomach[s].energy_payload - Real(28.0)) < Real(1e-6)) {
+        if (ag.stomach[s].used && std::abs(ag.stomach[s].energy_payload - target_e) < Real(1e-6)) {
           target_payload_ingested = 1;
         }
       }
@@ -783,63 +784,118 @@ void v9_probe_crevice_unbypassable(
   delete w;
 }
 
-// Probe Stage 5 surviving experienced elders & post-birth coexistence (P0-A; NEVER resurrects dead elders!)
+// Probe Stage 5 surviving experienced elders & post-birth coexistence across 16 worlds (NEVER resurrects dead elders!)
 void v9_probe_stage5_elders(
     const float *dna_raw, int hc, int hl,
-    double *elder_dw_out, int *elders_alive_at_birth_out, int *coexist_ticks_out) {
+    double *elder_dw_out, double *elders_alive_mean_out, int *coexist_ticks_out, int *post_prewarm_ov_out) {
   World2DV9 *w = new World2DV9();
-  WorldPhysicsConfig wcfg = WorldPhysicsConfig::defaults(5);
-  uint64_t wseed = sd9_world_seed(5151, 0);
-  w->init_world(wseed, wcfg, 3);
-
-  V9BrainHandle *brains[3];
-  for (int a = 0; a < 3; ++a) {
-    brains[a] = v9_brain_create(dna_raw, hc, hl, W9_N_BND, 64, 8, sd9_brain_seed(wseed, a));
-  }
-  double w0_copy[2][64 * 64];
-  for (int a = 1; a < 3; ++a) {
-    for (int i = 0; i < 64 * 64; ++i) w0_copy[a - 1][i] = brains[a]->brain.W[i];
-  }
-
+  const int n_worlds = 16;
+  int total_alive_at_birth = 0, min_coexist = 1000, post_ov = 0;
+  double min_dw = 1e9;
   Real x_bnd[W9_N_BND], h_bnd[W9_N_BND];
   Real raw_m[W9_MAX_AGENTS][W9_N_MOT];
   Real atp[W9_MAX_AGENTS];
-  int alive_at_birth = 0, coexist = 0;
-  double max_dw = 0.0;
 
-  for (int t = 0; t < wcfg.elder_prewarm_ticks + 100; ++t) {
-    if (t == wcfg.elder_prewarm_ticks) {
-      // Measure max|dW| specifically across SURVIVING elders (`w->agents[a].alive`)!
-      for (int a = 1; a < 3; ++a) {
-        if (!w->agents[a].alive) continue;
-        alive_at_birth++;
-        for (int i = 0; i < 64 * 64; ++i) {
-          double d = std::abs(brains[a]->brain.W[i] - w0_copy[a - 1][i]);
-          if (d > max_dw) max_dw = d;
-        }
-      }
-      w->spawn_focal_newborn();
-    }
+  for (int s = 0; s < n_worlds; ++s) {
+    WorldPhysicsConfig wcfg = WorldPhysicsConfig::defaults(5);
+    uint64_t wseed = sd9_world_seed(5151, s);
+    w->init_world(wseed, wcfg, 3);
+
+    V9BrainHandle *brains[3];
     for (int a = 0; a < 3; ++a) {
-      for (int m = 0; m < W9_N_MOT; ++m) raw_m[a][m] = 0;
-      atp[a] = 0;
-      if (!w->agents[a].alive) continue;
-      w->build_brain_input(a, x_bnd);
-      BrainStepMetrics bm = brains[a]->brain.step(
-          x_bnd, sd9_tanh(w->agents[a].last_dE), sd9_tanh(w->agents[a].energy / wcfg.e_ref - Real(1)),
-          w->agents[a].energy, h_bnd, false);
-      w->extract_motor_raw(a, h_bnd, raw_m[a]);
-      atp[a] = bm.brain_atp;
+      brains[a] = v9_brain_create(dna_raw, hc, hl, W9_N_BND, 64, 8, sd9_brain_seed(wseed, a));
     }
-    w->step_world(raw_m, atp);
-    if (w->focal_spawned && w->agents[0].alive && (w->agents[1].alive || w->agents[2].alive)) {
-      coexist++;
+    double w0_copy[2][64 * 64];
+    for (int a = 1; a < 3; ++a) {
+      for (int i = 0; i < 64 * 64; ++i) w0_copy[a - 1][i] = brains[a]->brain.W[i];
     }
+
+    int alive_at_birth = 0, coexist = 0;
+    double max_dw = 0.0;
+    for (int t = 0; t < wcfg.elder_prewarm_ticks + 100; ++t) {
+      if (t == wcfg.elder_prewarm_ticks) {
+        for (int a = 1; a < 3; ++a) {
+          if (!w->agents[a].alive) continue;
+          alive_at_birth++;
+          for (int i = 0; i < 64 * 64; ++i) {
+            double d = std::abs(brains[a]->brain.W[i] - w0_copy[a - 1][i]);
+            if (d > max_dw) max_dw = d;
+          }
+        }
+        w->spawn_focal_newborn();
+        // Verify 0 post-prewarm newborn overlaps with bodies & surviving elders (excluding agent 0 itself!)
+        const OrganismBody &f0 = w->agents[0];
+        bool f0_ov = false;
+        for (int bi = 0; bi < W9_MAX_BODIES && !f0_ov; ++bi) {
+          if (!w->bodies[bi].active) continue;
+          Real ax, ay, bx, by, br, cx, cy;
+          capsule_geom(w->bodies[bi], ax, ay, bx, by, br);
+          closest_pt_seg(f0.x, f0.y, ax, ay, bx, by, cx, cy);
+          Real d = std::sqrt((f0.x - cx) * (f0.x - cx) + (f0.y - cy) * (f0.y - cy));
+          if (d < f0.r_body + br - Real(1e-4)) f0_ov = true;
+        }
+        for (int a = 1; a < 3 && !f0_ov; ++a) {
+          if (!w->agents[a].alive) continue;
+          Real d = std::sqrt((f0.x - w->agents[a].x) * (f0.x - w->agents[a].x) + (f0.y - w->agents[a].y) * (f0.y - w->agents[a].y));
+          if (d < f0.r_body + w->agents[a].r_body - Real(1e-4)) f0_ov = true;
+        }
+        if (f0_ov) post_ov++;
+      }
+      for (int a = 0; a < 3; ++a) {
+        for (int m = 0; m < W9_N_MOT; ++m) raw_m[a][m] = 0;
+        atp[a] = 0;
+        if (!w->agents[a].alive) continue;
+        w->build_brain_input(a, x_bnd);
+        BrainStepMetrics bm = brains[a]->brain.step(
+            x_bnd, sd9_tanh(w->agents[a].last_dE), sd9_tanh(w->agents[a].energy / wcfg.e_ref - Real(1)),
+            w->agents[a].energy, h_bnd, false);
+        w->extract_motor_raw(a, h_bnd, raw_m[a]);
+        atp[a] = bm.brain_atp;
+      }
+      w->step_world(raw_m, atp);
+      if (w->focal_spawned && w->agents[0].alive && (w->agents[1].alive || w->agents[2].alive)) {
+        coexist++;
+      }
+    }
+    total_alive_at_birth += alive_at_birth;
+    if (max_dw < min_dw) min_dw = max_dw;
+    if (coexist < min_coexist) min_coexist = coexist;
+    for (int a = 0; a < 3; ++a) v9_brain_destroy(brains[a]);
   }
-  *elder_dw_out              = max_dw;
-  *elders_alive_at_birth_out = alive_at_birth;
-  *coexist_ticks_out         = coexist;
-  for (int a = 0; a < 3; ++a) v9_brain_destroy(brains[a]);
+  // Additional fast 512-world post-prewarm newborn overlap audit (Stage 5 & Stage 6)
+  for (int s = 0; s < 512; ++s) {
+    WorldPhysicsConfig wcfg = WorldPhysicsConfig::defaults((s & 1) ? 6 : 5);
+    wcfg.elder_prewarm_ticks = 20;
+    w->init_world(sd9_world_seed(59001, s), wcfg, 3);
+    for (int t = 0; t < 20; ++t) {
+      for (int a = 0; a < 3; ++a) {
+        for (int m = 0; m < W9_N_MOT; ++m) raw_m[a][m] = 0;
+        atp[a] = 0;
+      }
+      w->step_world(raw_m, atp);
+    }
+    w->spawn_focal_newborn();
+    const OrganismBody &f0 = w->agents[0];
+    bool ov = false;
+    for (int bi = 0; bi < W9_MAX_BODIES && !ov; ++bi) {
+      if (!w->bodies[bi].active) continue;
+      Real ax, ay, bx, by, br, cx, cy;
+      capsule_geom(w->bodies[bi], ax, ay, bx, by, br);
+      closest_pt_seg(f0.x, f0.y, ax, ay, bx, by, cx, cy);
+      Real d = std::sqrt((f0.x - cx) * (f0.x - cx) + (f0.y - cy) * (f0.y - cy));
+      if (d < f0.r_body + br - Real(1e-4)) ov = true;
+    }
+    for (int a = 1; a < 3 && !ov; ++a) {
+      if (!w->agents[a].alive) continue;
+      Real d = std::sqrt((f0.x - w->agents[a].x) * (f0.x - w->agents[a].x) + (f0.y - w->agents[a].y) * (f0.y - w->agents[a].y));
+      if (d < f0.r_body + w->agents[a].r_body - Real(1e-4)) ov = true;
+    }
+    if (ov) post_ov++;
+  }
+  *elder_dw_out          = min_dw;
+  *elders_alive_mean_out = double(total_alive_at_birth) / double(n_worlds);
+  *coexist_ticks_out     = min_coexist;
+  *post_prewarm_ov_out   = post_ov;
   delete w;
 }
 
@@ -906,13 +962,14 @@ void v9_probe_stage6_coop(
       if (w->bodies[bi].active && w->bodies[bi].is_heavy_coop && h_idx < 0) h_idx = bi;
       else w->bodies[bi].active = 0;
     }
-    w->bodies[h_idx].x = Real(18.0); w->bodies[h_idx].y = Real(18.0);
+    Real mid_x = Real(0.5) * w->cfg.width, mid_y = Real(0.5) * w->cfg.height;
+    w->bodies[h_idx].x = mid_x; w->bodies[h_idx].y = mid_y;
     w->bodies[h_idx].vx = w->bodies[h_idx].vy = Real(0);
     OrganismBody &ag = w->agents[0];
     ag.body_scale = Real(1.37); ag.extra_load_mass = Real(0.80);
     w->sync_body_geometry(ag);
     ag.motor_gain[0] = Real(1.34); ag.motor_gain[1] = Real(1.34);
-    ag.x = Real(10.0); ag.y = Real(18.0); ag.theta = Real(0);
+    ag.x = mid_x - Real(8.0); ag.y = mid_y; ag.theta = Real(0);
     for (int t = 0; t < 80; ++t) {
       for (int m = 0; m < W9_N_MOT; ++m) raw_m[0][m] = 0;
       raw_m[0][0] = ag.motor_sign[0] * Real(0.999);
@@ -936,14 +993,15 @@ void v9_probe_stage6_coop(
       if (w->bodies[bi].active && w->bodies[bi].is_heavy_coop && h_idx < 0) h_idx = bi;
       else w->bodies[bi].active = 0;
     }
-    w->bodies[h_idx].x = Real(18.0); w->bodies[h_idx].y = Real(18.0);
+    Real mid_x = Real(0.5) * w->cfg.width, mid_y = Real(0.5) * w->cfg.height;
+    w->bodies[h_idx].x = mid_x; w->bodies[h_idx].y = mid_y;
     w->bodies[h_idx].vx = w->bodies[h_idx].vy = Real(0);
     for (int a = 0; a < 2; ++a) {
       w->agents[a].body_scale = Real(1.30); w->sync_body_geometry(w->agents[a]);
       w->agents[a].motor_gain[0] = Real(1.25); w->agents[a].motor_gain[1] = Real(1.25);
     }
-    w->agents[0].x = Real(9.5); w->agents[0].y = Real(18.0); w->agents[0].theta = Real(0);
-    w->agents[1].x = Real(26.5); w->agents[1].y = Real(18.0); w->agents[1].theta = Real(3.14159265);
+    w->agents[0].x = mid_x - Real(8.5); w->agents[0].y = mid_y; w->agents[0].theta = Real(0);
+    w->agents[1].x = mid_x + Real(8.5); w->agents[1].y = mid_y; w->agents[1].theta = Real(3.14159265);
     for (int t = 0; t < 100; ++t) {
       for (int a = 0; a < 2; ++a) {
         for (int m = 0; m < W9_N_MOT; ++m) raw_m[a][m] = 0;
@@ -1026,8 +1084,9 @@ void v9_probe_stage56(
     WorldPhysicsConfig cfg = WorldPhysicsConfig::defaults(6);
     cfg.enable_morph_rand = false; cfg.elder_prewarm_ticks = 0;
     w6->init_world(8600, cfg, 2);
-    w6->agents[0].x = 12.0; w6->agents[0].y = 18.0; w6->agents[0].theta = 0.0;
-    w6->agents[1].x = 18.0; w6->agents[1].y = 18.0; w6->agents[1].theta = 3.14;
+    Real mid_x = Real(0.5) * w6->cfg.width, mid_y = Real(0.5) * w6->cfg.height;
+    w6->agents[0].x = mid_x - Real(3.0); w6->agents[0].y = mid_y; w6->agents[0].theta = 0.0;
+    w6->agents[1].x = mid_x + Real(3.0); w6->agents[1].y = mid_y; w6->agents[1].theta = 3.14;
     Real raw_m[W9_MAX_AGENTS][W9_N_MOT];
     Real atp[W9_MAX_AGENTS] = {0};
     for (int t = 0; t < 80; ++t) {
@@ -1119,11 +1178,7 @@ void v9_probe_all_stage_overlaps(int n_worlds, int *overlaps_per_stage_out) {
 
 // Check 18: Strictly wire-permutation-equivariant (perm_all=true, ONLY x_bnd[0..39] & blood last_dE,
 // ZERO wire IDs, ZERO stage branches, ZERO oracle positions, exact 48-cell ATP!) online learner
-// vs passive_stone, spinning, constant_thrust & eta=0 across disjoint 128-world seed families!
-// Uses 3 purely wire-equivariant local mechanisms (identical code on Stage 1 & Stage 2):
-//   1. Unsupervised 1-tick motor-sensory Jacobian J[s, m] (efference copy + inert motor suppression)
-//   2. Smoothness-weighted external critic v[0..39] with 1D sparse-touch-to-digestion lag alignment
-//   3. 1-step online motor stochastic gradient ascent (SGA) on unit-normalized V(x_ext) + aversive recoil
+// vs passive_stone, spinning, constant_thrust & eta=0 across disjoint 128-world seed families (Stages 1..4)!
 void v9_probe_wire_eq_online_learner(
     int stage, int n_worlds, uint64_t seed_base,
     double *fit_3f_out, double *fit_eta0_out,
@@ -1136,22 +1191,22 @@ void v9_probe_wire_eq_online_learner(
   const Real idle_atp = bcfg.c_cell_maint * Real(8) + bcfg.c_syn_cost * Real(48 * 47);
   const Real act_atp  = idle_atp + bcfg.c_spike_cost * Real(15.0);
   const int max_ticks = 1200;
-
   double *e_ring = new double[224 * W9_N_BND];
 
   auto run_one = [&](int wi, int mode, double lr_scale, int &fd_o, int &tx_o, int &rp_o) -> double {
     uint64_t wseed = sd9_world_seed(seed_base + uint64_t(stage) * 997ULL, wi);
     w->init_world(wseed, wcfg, 1);
     const int N = W9_N_BND;
-    double v[N] = {}, e1[N] = {}, u[N] = {}, eps[N] = {}, eps_prev[N] = {};
+    double v[N] = {}, e1[N] = {}, x_bite[N] = {};
+    double u[N] = {}, eps[N] = {}, eps_prev[N] = {};
     double h[N] = {}, hp[N] = {}, xp[N] = {}, x_seen[N] = {};
     double J[N * N] = {}, mot_pow[N] = {}, sens_self[N] = {};
     double x_abs_ema[N] = {}, dx_abs_ema[N] = {};
-    double spk_ring[224] = {}, lag_score[224] = {}, x_bite[N] = {};
+    double spk_ring[224] = {}, lag_score[224] = {};
+    uint64_t rng = sd9_brain_seed(wseed, 0);
     for (int i = 0; i < N; ++i) { mot_pow[i] = 1.0; x_abs_ema[i] = 0.02; dx_abs_ema[i] = 0.05; }
     for (int k = 0; k < 224 * N; ++k) e_ring[k] = 0.0;
 
-    uint64_t rng = sd9_brain_seed(wseed, 0);
     Real x_bnd[W9_N_BND], raw_m[W9_MAX_AGENTS][W9_N_MOT] = {}, atp[W9_MAX_AGENTS] = {};
     double V_prev = 0.0;
     bool waiting_first = false;
@@ -1176,7 +1231,7 @@ void v9_probe_wire_eq_online_learner(
           dx[i] = x_bnd[i] - xp[i];
           hp[i] = h[i];
           x_seen[i] = 0.94 * x_seen[i] + 0.06 * std::abs(x_bnd[i]);
-          if (t >= 8 && x_abs_ema[i] < 0.09 && x_bnd[i] > 0.65 && dx[i] > 0.55) contact_event = true;
+          if (t >= 18 && x_abs_ema[i] < 0.18 && xp[i] < 0.15 && x_bnd[i] > 0.75 && dx[i] > 0.70) contact_event = true;
           x_abs_ema[i]  = 0.97 * x_abs_ema[i]  + 0.03 * std::abs(x_bnd[i]);
           dx_abs_ema[i] = 0.97 * dx_abs_ema[i] + 0.03 * std::abs(dx[i]);
         }
@@ -1219,7 +1274,7 @@ void v9_probe_wire_eq_online_learner(
           x_ext[s] = ext_w * sm_w * x_bnd[s];
         }
 
-        if (contact_event && !waiting_first && n_digs == 0 && t >= 10) {
+        if (contact_event && !waiting_first && n_digs == 0 && t >= 18 && dE > -0.45) {
           waiting_first = true;
           first_bite_t  = t;
           wait_ticks    = 0;
@@ -1227,16 +1282,23 @@ void v9_probe_wire_eq_online_learner(
         }
         if (waiting_first) {
           wait_ticks++;
-          if (wait_ticks > 205) waiting_first = false;
+          if (wait_ticks > 205 || (dE < -0.45 && r_sig == 0.0)) waiting_first = false;
         }
+
+        auto update_critic = [&](const double *x_src) {
+          double xn2 = 0.0;
+          for (int j = 0; j < N; ++j) if (x_seen[j] > 0.01) xn2 += x_src[j] * x_src[j];
+          double conf = sd9_sig(6.0 * (std::sqrt(xn2) - 0.55)); // Pure Euclidean-norm confidence gate (100% wire-equivariant!)
+          for (int j = 0; j < N; ++j) if (x_seen[j] > 0.01)
+            v[j] = sd9_clamp(v[j] + 4.5 * conf * lr_scale * r_sig * x_src[j], -4.0, 4.0);
+        };
 
         if (r_sig != 0.0) {
           n_digs++;
           if (lr_scale > 0.0) {
             if (waiting_first && first_bite_t >= 0) {
               learned_lag = std::max(1, std::min(205, t - first_bite_t));
-              for (int j = 0; j < N; ++j) if (x_seen[j] > 0.01)
-                v[j] = sd9_clamp(v[j] + 4.5 * lr_scale * r_sig * x_bite[j], -4.0, 4.0);
+              update_critic(x_bite);
               waiting_first = false;
             } else {
               int max_l  = std::min(t, 205);
@@ -1263,8 +1325,8 @@ void v9_probe_wire_eq_online_learner(
                 wsum += wt;
               }
               if (wsum > 1e-9) {
-                for (int j = 0; j < N; ++j) if (x_seen[j] > 0.01)
-                  v[j] = sd9_clamp(v[j] + 4.5 * lr_scale * r_sig * (xa[j] / wsum), -4.0, 4.0);
+                for (int j = 0; j < N; ++j) xa[j] /= wsum;
+                update_critic(xa);
               }
             }
           } else {
@@ -1284,9 +1346,10 @@ void v9_probe_wire_eq_online_learner(
         double V = (vn2 > 1e-4) ? (2.6 * vdot / (std::sqrt(vn2) + 0.10)) : 0.0;
         double dV = V - V_prev; V_prev = V;
         double g_sig  = sd9_tanh(5.0 * dV);
-        double danger = (lr_scale > 0.0) ? sd9_sig(-3.0 * V - 1.5) * sd9_sig(-5.0 * dV) : 0.0;
-        double rho_u  = 0.95 - 0.35 * danger;
-        double n_eps  = 0.45 + 0.30 * danger;
+        double uphill = (lr_scale > 0.0 && vn2 > 1e-4) ? sd9_sig(8.0 * dV) : 0.5;
+        double danger = (lr_scale > 0.0 && vn2 > 1e-4) ? sd9_sig(-3.0 * V - 1.2) * sd9_sig(-5.0 * dV) : 0.0;
+        double rho_u  = 0.82 + 0.165 * uphill - 0.25 * danger;
+        double n_eps  = 0.56 - 0.34 * uphill + 0.25 * danger;
 
         double spk = 0.0;
         for (int i = 0; i < N; ++i) {

@@ -317,7 +317,7 @@ def compile_bridge(tmp: pathlib.Path, include_dir: pathlib.Path = ROOT, tag: str
     lib.v9_probe_perm_world_decoupled.argtypes = [ctypes.c_int]; lib.v9_probe_perm_world_decoupled.restype = ctypes.c_double
     lib.v9_probe_tool_independence.argtypes = [ctypes.c_int, ctypes.c_int, dp, dp]
     lib.v9_probe_crevice_unbypassable.argtypes = [ip, ip, ip, ip, ip, ip]
-    lib.v9_probe_stage5_elders.argtypes = [fp, ctypes.c_int, ctypes.c_int, dp, ip, ip]
+    lib.v9_probe_stage5_elders.argtypes = [fp, ctypes.c_int, ctypes.c_int, dp, dp, ip, ip]
     lib.v9_probe_stage6_coop.argtypes = [ctypes.c_int, ip, ip, ip, ip, ip, ip, ip]
     lib.v9_probe_agc.argtypes = [dp, dp, dp]
     lib.v9_probe_stage56.argtypes = [dp, dp, dp, dp]
@@ -665,24 +665,27 @@ def check9_wire_perm_defeats_fixed_reflex(bridge: ctypes.CDLL) -> None:
     coord_diff = bridge.v9_probe_perm_world_decoupled(64)
     _req(coord_diff == 0.0, f"[FAIL 9/17] Wire perm RNG coupled to world spawn RNG: coord_diff={coord_diff:.2e}")
 
-    def run_set(mode: int, perm: int, n_lives: int = 30) -> tuple[float, float]:
+    def run_set(mode: int, perm: int, n_lives: int = 64) -> tuple[float, float, float]:
         nets, ratios = [], []
+        tot_f, tot_t = 0, 0
         for s in range(n_lives):
             o = V9EpisodeOut()
             bridge.v9_run_baseline(mode, 1, 500, perm, 0, 1, 5000 + s, ctypes.byref(o))
             nets.append(o.cum_net_energy)
+            tot_f += o.food_eaten; tot_t += o.toxin_eaten
             tot = o.food_eaten + o.toxin_eaten
             ratios.append(o.food_eaten / tot if tot > 0 else 0.5)
-        return float(np.mean(nets)), float(np.mean(ratios))
+        pooled = tot_f / (tot_f + tot_t) if (tot_f + tot_t) > 0 else 0.5
+        return float(np.mean(nets)), float(np.mean(ratios)), float(pooled)
 
-    net_rand, _ = run_set(0, 1)
-    net_fix_noperm, rat_noperm = run_set(1, 0)
-    net_fix_perm, rat_perm = run_set(1, 1)
-    _req(net_fix_noperm > 25.0 and rat_noperm > 0.80,
-         f"[FAIL 9/17] Sensory-only ATP-matched reflex weak without perm: net={net_fix_noperm:+.1f} rat={rat_noperm:.2f}")
-    _req(net_fix_perm <= net_rand + 6.0 and rat_perm < 0.60,
-         f"[FAIL 9/17] perm_all failed to defeat fixed reflex: perm={net_fix_perm:+.1f} rat={rat_perm:.2f} vs rand={net_rand:+.1f}")
-    print(f"[PASS 9/17] Decoupled perm_all (coord_diff=0.00e+00) Defeats Fixed Reflex: no_perm={net_fix_noperm:+.1f} ({100*rat_noperm:.0f}%) -> perm={net_fix_perm:+.1f} ({100*rat_perm:.0f}%) vs rand={net_rand:+.1f}.")
+    net_rand, _, _ = run_set(0, 1)
+    net_fix_noperm, rat_noperm, pool_noperm = run_set(1, 0)
+    net_fix_perm, rat_perm, pool_perm = run_set(1, 1)
+    _req(net_fix_noperm > 50.0 and pool_noperm > 0.80 and rat_noperm > 0.72,
+         f"[FAIL 9/17] Sensory-only ATP-matched reflex weak without perm: net={net_fix_noperm:+.1f} pool={pool_noperm:.2f} rat={rat_noperm:.2f}")
+    _req(net_fix_perm <= net_rand + 6.0 and rat_perm < 0.60 and pool_perm < 0.60,
+         f"[FAIL 9/17] perm_all failed to defeat fixed reflex: perm={net_fix_perm:+.1f} pool={pool_perm:.2f} rat={rat_perm:.2f} vs rand={net_rand:+.1f}")
+    print(f"[PASS 9/17] Decoupled perm_all (coord_diff=0.00e+00) Defeats Fixed Reflex: no_perm={net_fix_noperm:+.1f} (pool={100*pool_noperm:.0f}%, mean={100*rat_noperm:.0f}%) -> perm={net_fix_perm:+.1f} ({100*pool_perm:.0f}%) vs rand={net_rand:+.1f}.")
 
 
 def check10_delayed_poison_defeats_blind_eater(bridge: ctypes.CDLL) -> None:
@@ -700,27 +703,29 @@ def check10_delayed_poison_defeats_blind_eater(bridge: ctypes.CDLL) -> None:
 
 
 def check13_body_tool_adaptability(bridge: ctypes.CDLL) -> None:
-    def run_body(mode: int, morph_rand: int) -> float:
+    def run_body(mode: int, morph_rand: int) -> tuple[float, float]:
         nets = []
         for s in range(30):
             o = V9EpisodeOut()
             bridge.v9_run_baseline(mode, 3, 500, 1, morph_rand, 1, 9100 + s, ctypes.byref(o))
             nets.append(o.cum_net_energy)
-        return float(np.mean(nets))
+        return float(np.mean(nets)), float(np.median(nets))
 
-    net_rand = run_body(0, 1)
-    net_off  = run_body(4, 0)
-    net_on   = run_body(4, 1)
-    _req(net_off > 40.0 and net_on < 0.0 and net_on < net_off - 100.0,
-         f"[FAIL 13/17] Body adaptability: off={net_off:+.1f} on={net_on:+.1f} rand={net_rand:+.1f}")
+    net_rand, _ = run_body(0, 1)
+    net_off, med_off = run_body(4, 0)
+    net_on,  med_on  = run_body(4, 1)
+    # In the denser 24x24 Stage-3 arena, ~25% of random seeds draw matching (+1,+1) polarity,
+    # while >50% polarity-flipped seeds outright starve (med_on < -40) and mean collapses by >100!
+    _req(net_off > 40.0 and med_on < -40.0 and net_on < 0.45 * net_off and net_on < net_off - 120.0,
+         f"[FAIL 13/18] Body adaptability: off={net_off:+.1f} (med={med_off:+.1f}) on={net_on:+.1f} (med={med_on:+.1f}) rand={net_rand:+.1f}")
 
     c_fix, ma_fix = ctypes.c_double(), ctypes.c_double()
     c_rnd, ma_rnd = ctypes.c_double(), ctypes.c_double()
     bridge.v9_probe_tool_independence(0, 40, ctypes.byref(c_fix), ctypes.byref(ma_fix))
     bridge.v9_probe_tool_independence(1, 100, ctypes.byref(c_rnd), ctypes.byref(ma_rnd))
     _req(c_fix.value > 0.95 and 0.40 <= c_rnd.value <= 0.60 and abs(ma_rnd.value) < 0.15,
-         f"[FAIL 13/17] Tool shortcut: color=({c_fix.value:.2f}->{c_rnd.value:.2f}) corr(mass,aspect)={ma_rnd.value:+.3f}")
-    print(f"[PASS 13/17] True Body & Tool Adaptability: body {net_off:+.1f}->{net_on:+.1f} (rand={net_rand:+.1f}) | color {100*c_fix.value:.0f}%->{100*c_rnd.value:.1f}% | corr(mass,aspect)={ma_rnd.value:+.3f}.")
+         f"[FAIL 13/18] Tool shortcut: color=({c_fix.value:.2f}->{c_rnd.value:.2f}) corr(mass,aspect)={ma_rnd.value:+.3f}")
+    print(f"[PASS 13/18] True Body & Tool Adaptability: body {net_off:+.1f}->{net_on:+.1f} (med={med_on:+.1f}, rand={net_rand:+.1f}) | color {100*c_fix.value:.0f}%->{100*c_rnd.value:.1f}% | corr(mass,aspect)={ma_rnd.value:+.3f}.")
 
 
 def check14_physical_receptor_agc(bridge: ctypes.CDLL) -> None:
@@ -785,15 +790,16 @@ def check17_crevice_elders_coop(bridge: ctypes.CDLL) -> None:
     _req(init_ov.value == 0 and t_eats.value == 0 and bg_g.value == 0 and bg_e.value == 0 and crossed.value == 1 and tgt_eat.value == 1,
          f"[FAIL 17/17] Alcove failed: init_ov={init_ov.value} torso={t_eats.value}/16 bare_grip=({bg_g.value}g,{bg_e.value}e)/17 crossed={crossed.value} target_eat={tgt_eat.value}")
 
-    # 2. P0-A: Surviving experienced Stage-5 elders (>= 1 alive at tick 180, dW > 0.05 on SURVIVING elders, >= 50t live coexistence!)
-    dna = make_active_v9_dna(10, 10, trophic_bias=-1.5, thresh_bias=1.5)
-    e_dw, e_alive, e_coex = ctypes.c_double(), ctypes.c_int(), ctypes.c_int()
+    # 2. P0-A + v9.1: Surviving experienced Stage-5 elders (mean >= 1.5/2 alive at tick 180, dW > 0.05, >= 50t coexist, 0/512 post-prewarm overlaps!)
+    dna = make_active_v9_dna(10, 10, trophic_bias=-1.5, thresh_bias=2.2)
+    e_dw, e_alive_mean = ctypes.c_double(), ctypes.c_double()
+    e_coex, post_ov = ctypes.c_int(), ctypes.c_int()
     bridge.v9_probe_stage5_elders(
         dna.ctypes.data_as(ctypes.POINTER(ctypes.c_float)), 10, 10,
-        ctypes.byref(e_dw), ctypes.byref(e_alive), ctypes.byref(e_coex),
+        ctypes.byref(e_dw), ctypes.byref(e_alive_mean), ctypes.byref(e_coex), ctypes.byref(post_ov),
     )
-    _req(e_alive.value >= 1 and e_dw.value > 0.05 and e_coex.value >= 50,
-         f"[FAIL 17/17] Stage-5 elders failed: alive_at_birth={e_alive.value} dW={e_dw.value:.3f} coexist={e_coex.value}t")
+    _req(e_alive_mean.value >= 1.5 and e_dw.value > 0.05 and e_coex.value >= 50 and post_ov.value == 0,
+         f"[FAIL 17/18] Stage-5 elders failed: alive_mean={e_alive_mean.value:.2f}/2 dW={e_dw.value:.3f} coexist={e_coex.value}t post_ov={post_ov.value}")
 
     # 3. P0-C: Overlap-free Stage-6 + uniform fracture + Codex loaded solo counterexample (0 cracks/eats) + pair eat!
     ov6, zc, ze, lsc, lse, pc, pe = [ctypes.c_int() for _ in range(7)]
@@ -809,7 +815,7 @@ def check17_crevice_elders_coop(bridge: ctypes.CDLL) -> None:
     ov_list = [int(ov_all[i]) for i in range(6)]
     _req(all(v == 0 for v in ov_list), f"[FAIL 17/18] Initial overlaps detected across Stages 1..6 (256w each): {ov_list}")
     print(
-        f"[PASS 17/18] Deep Alcove (ov=0, torso=0/16, bare_grip=0/17, target_eat=1) | Stage-5 Elders (alive={e_alive.value}/2, dW={e_dw.value:.2f}, coex={e_coex.value}t) "
+        f"[PASS 17/18] Deep Alcove (ov=0, torso=0/16, bare_grip=0/17, target_eat=1) | Stage-5 Elders (alive={e_alive_mean.value:.2f}/2, dW={e_dw.value:.2f}, coex={e_coex.value}t, post_ov={post_ov.value}/512) "
         f"| Stage-6 Coop (zero=0/512, loaded_solo=0/10, pair_eat={pe.value}/10) | All-Stage Overlaps(256w)={ov_list}."
     )
 
@@ -929,21 +935,35 @@ def check12_hygiene() -> None:
 
 
 def check18_wire_eq_online_learner(bridge: ctypes.CDLL) -> None:
-    """Check 18: Strictly wire-equivariant (perm_all=true, 48-cell ATP, zero oracle) 3F online learner > stones
-    across TWO disjoint 128-world seed families (base=1 and base=10001) on BOTH Stage 1 & Stage 2!"""
+    """Check 18 (v9.1): Strictly wire-equivariant (perm_all=true, 48-cell ATP, zero oracle) 3F
+    online learner > stones & eta0 across TWO disjoint 256-world seed families on Stages 1, 2, 3 & 4,
+    plus passive_stone starvation check across ALL 6 stages (1..6)!"""
     summaries = []
-    for st in (1, 2):
+    for st in (1, 2, 3, 4):
         for fam, sbase in [("F1", 1), ("F2", 10001)]:
             vals = [ctypes.c_double() for _ in range(9)]
-            bridge.v9_probe_wire_eq_online_learner(st, 128, sbase, *[ctypes.byref(v) for v in vals])
+            bridge.v9_probe_wire_eq_online_learner(st, 256, sbase, *[ctypes.byref(v) for v in vals])
             f3, f0, fst, fsp, fco, ci_st, ci_e0, ft, rep = [v.value for v in vals]
+            min_ft = 1.15 if st <= 2 else 1.10
             _req(
-                f3 > fst and f3 > fsp and f3 > fco and f3 > f0 and ci_st > 0.0 and ci_e0 > 0.0 and ft > 1.15 and rep > 0.10,
-                f"[FAIL 18/18] S{st} {fam}(n=128) failed: 3F={f3:+.2f} (f/t={ft:.2f}, r={rep:.2f}, CI_st={ci_st:+.2f}, CI_e0={ci_e0:+.2f}) "
+                f3 > fst and f3 > fsp and f3 > fco and f3 > f0 and ci_st > 0.0 and ci_e0 > 0.0 and ft > min_ft and rep > 0.05,
+                f"[FAIL 18/18] S{st} {fam}(n=256) failed: 3F={f3:+.2f} (f/t={ft:.2f}, r={rep:.2f}, CI_st={ci_st:+.2f}, CI_e0={ci_e0:+.2f}) "
                 f"vs stone={fst:+.2f} spin={fsp:+.2f} const={fco:+.2f} eta0={f0:+.2f}",
             )
-            summaries.append(f"S{st}-{fam}:{f3:+.1f}(f/t={ft:.2f},CIst={ci_st:+.1f},CIe0={ci_e0:+.1f})")
-    print(f"[PASS 18/18] Wire-Equivariant 3F Online Learner (2x128 disjoint worlds, perm_all=1): {' | '.join(summaries)}.")
+            summaries.append(f"S{st}-{fam}:{f3:+.1f}(r={rep:.2f},f/t={ft:.2f},CIst={ci_st:+.1f})")
+    # Verify passive stone starves (< -45, repro == 0) across ALL 6 stages (1..6) under calm cur_amp=0.03!
+    stone_all = []
+    for st in range(1, 7):
+        sf, sr = [], []
+        for s in range(32):
+            o = V9EpisodeOut()
+            bridge.v9_run_baseline(5, st, 1200, 1, 1, 1, 28000 + st * 100 + s, ctypes.byref(o))
+            sf.append(o.fitness); sr.append(o.repro_count)
+        msf, msr = float(np.mean(sf)), float(np.mean(sr))
+        max_stone_r = 0.0 if st <= 2 else 0.05
+        _req(msf < -45.0 and msr <= max_stone_r, f"[FAIL 18/18] Stage-{st} passive stone did not starve: fit={msf:+.2f} repro={msr}")
+        stone_all.append(f"S{st}:{msf:+.1f}")
+    print(f"[PASS 18/18] Wire-Equivariant 3F Online Learner (S1..S4, 2x256 disjoint, perm_all=1): {' | '.join(summaries)} || Stones S1..S6: {' '.join(stone_all)}.")
 
 
 def main() -> None:

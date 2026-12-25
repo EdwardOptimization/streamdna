@@ -118,7 +118,7 @@ __global__ void eval_v9_phylogeny_kernel(
     const float *__restrict__ pop_dna,
     int pop, int worlds, int dna_floats, int hc, int hl,
     int n_max, int n_init_hid, int stage, int max_ticks, int num_agents,
-    uint64_t gen_seed,
+    int backward_mix, uint64_t gen_seed,
     float *__restrict__ d_W_T,
     float *__restrict__ d_S1_T,
     float *__restrict__ d_S2_T,
@@ -132,7 +132,12 @@ __global__ void eval_v9_phylogeny_kernel(
   const int cand_id  = life_id / worlds;
   const int world_id = life_id % worlds;
   const int tid      = threadIdx.x;
-  const int na       = (num_agents < 1) ? 1 : (num_agents > GPU_MAX_AGENTS_K ? GPU_MAX_AGENTS_K : num_agents);
+  // Backward-inclusive multi-stage sampling: 5/8 worlds at target stage, 3/8 cycling Stages 1..(stage-1)
+  const int w_stage  = (backward_mix != 0 && stage >= 2 && (world_id & 7) >= 5)
+      ? (1 + (((world_id / 8) * 3 + ((world_id & 7) - 5)) % (stage - 1)))
+      : stage;
+  const int na_cap   = (num_agents < 1) ? 1 : (num_agents > GPU_MAX_AGENTS_K ? GPU_MAX_AGENTS_K : num_agents);
+  const int na       = (w_stage >= 5) ? na_cap : 1;
 
   __shared__ GpuDnaSmem s_dna;
   __shared__ World2DV9  s_world;
@@ -183,20 +188,20 @@ __global__ void eval_v9_phylogeny_kernel(
   // 2. Shared deterministic world seed (exact parity with CPU bridge!)
   const uint64_t world_seed = sd9_world_seed(gen_seed, world_id);
   if (tid == 0) {
-    WorldPhysicsConfig wcfg = WorldPhysicsConfig::defaults(stage);
+    WorldPhysicsConfig wcfg = WorldPhysicsConfig::defaults(w_stage);
     s_world.init_world(world_seed, wcfg, na);
-    s_prewarm_ticks = (stage >= 5 && na >= 2) ? wcfg.elder_prewarm_ticks : 0;
+    s_prewarm_ticks = (w_stage >= 5 && na >= 2) ? wcfg.elder_prewarm_ticks : 0;
   }
   __syncthreads();
 
   const BrainEnergyConfig ecfg = BrainEnergyConfig::defaults();
   const int n_init = (W9_N_BND + n_init_hid > n_max) ? n_max : (W9_N_BND + n_init_hid);
-  const float w_scale = rsqrtf(float(n_init > 1 ? n_init : 1));
+  const float w_scale = 1.0f / sqrtf(float(n_init > 1 ? n_init : 1));
   const size_t nn = size_t(n_max) * size_t(n_max);
 
   // 3. Initialize all agents' brains (exact sd9_brain_seed parity + full active_idx tail zero-init)
   for (int a = 0; a < na; ++a) {
-    const size_t ag_slot  = size_t(life_id) * na + a;
+    const size_t ag_slot  = size_t(life_id) * na_cap + a;
     const size_t syn_base = ag_slot * nn;
     const uint64_t bseed  = sd9_brain_seed(world_seed, a);
 
@@ -269,7 +274,7 @@ __global__ void eval_v9_phylogeny_kernel(
       __syncthreads();
       if (!s_world.agents[a].alive) continue;
 
-      const size_t ag_slot  = size_t(life_id) * na + a;
+      const size_t ag_slot  = size_t(life_id) * na_cap + a;
       const size_t syn_base = ag_slot * nn;
 
       if (na > 1) {
@@ -475,11 +480,11 @@ __global__ void eval_v9_phylogeny_kernel(
   // 5. Compute lightweight awake-synapse plasticity checksum & write immutable physical fitness!
   __shared__ float s_wdelta_part[GPU_BLOCK_THREADS];
   {
-    const size_t syn_base0 = size_t(life_id) * na * nn;
+    const size_t syn_base0 = size_t(life_id) * na_cap * nn;
     const uint64_t bseed0  = sd9_brain_seed(world_seed, 0);
-    const int n_aw0 = (na > 1) ? d_nodes[size_t(life_id) * na].n_awake : s_n_awake;
-    const int *act0 = (na > 1) ? d_nodes[size_t(life_id) * na].active_idx : s_active_idx;
-    const uint64_t *uid0 = (na > 1) ? d_nodes[size_t(life_id) * na].uid : s_uid;
+    const int n_aw0 = (na > 1) ? d_nodes[size_t(life_id) * na_cap].n_awake : s_n_awake;
+    const int *act0 = (na > 1) ? d_nodes[size_t(life_id) * na_cap].active_idx : s_active_idx;
+    const uint64_t *uid0 = (na > 1) ? d_nodes[size_t(life_id) * na_cap].uid : s_uid;
     float local_dw = 0.0f;
     for (int ai = tid; ai < n_aw0; ai += GPU_BLOCK_THREADS) {
       int i = act0[ai];
@@ -579,7 +584,7 @@ int v9_gpu_eval_generation(
     GpuV9Workspace *ws, const float *h_pop_dna,
     int pop, int worlds, int dna_floats, int hc, int hl,
     int n_max, int n_init_hid, int stage, int max_ticks, int num_agents,
-    uint64_t gen_seed, GpuLifeResult *h_out_res) {
+    int backward_mix, uint64_t gen_seed, GpuLifeResult *h_out_res) {
   if (!ws || !h_pop_dna || !h_out_res) return -1;
   if (pop <= 0 || worlds <= 0 || pop > ws->cap_pop || worlds > ws->cap_worlds) return -2;
   if (hc <= 0 || hl <= 0 || hc > GPU_MAX_H_SMEM || hl > GPU_MAX_H_SMEM) return -3;
@@ -587,6 +592,7 @@ int v9_gpu_eval_generation(
   if (n_max < W9_N_BND || n_max > ws->cap_n_max || (n_max % SD9_TILE) != 0) return -5;
   if (n_init_hid < 0 || n_init_hid > n_max - W9_N_BND) return -5;
   if (num_agents < 1 || num_agents > ws->cap_agents || stage < 1 || stage > 6 || max_ticks <= 0) return -6;
+  if (backward_mix != 0 && backward_mix != 1) return -6;
 
   size_t total_lives = size_t(pop) * size_t(worlds);
   if (cudaMemcpy(ws->d_dna, h_pop_dna, size_t(pop) * size_t(dna_floats) * sizeof(float), cudaMemcpyHostToDevice) != cudaSuccess) {
@@ -596,7 +602,7 @@ int v9_gpu_eval_generation(
   eval_v9_phylogeny_kernel<<<int(total_lives), GPU_BLOCK_THREADS>>>(
       ws->d_dna, pop, worlds, dna_floats, hc, hl,
       n_max, n_init_hid, stage, max_ticks, num_agents,
-      gen_seed, ws->d_W_T, ws->d_S1_T, ws->d_S2_T, ws->d_nodes, ws->d_res);
+      backward_mix, gen_seed, ws->d_W_T, ws->d_S1_T, ws->d_S2_T, ws->d_nodes, ws->d_res);
 
   cudaError_t err = cudaGetLastError();
   if (err != cudaSuccess) {

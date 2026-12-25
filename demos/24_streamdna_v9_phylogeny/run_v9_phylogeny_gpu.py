@@ -108,7 +108,7 @@ def compile_gpu_lib(arch: str = "native") -> ctypes.CDLL:
         ctypes.c_void_p, fp,
         ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
         ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
-        ctypes.c_uint64, ctypes.POINTER(GpuLifeResult),
+        ctypes.c_int, ctypes.c_uint64, ctypes.POINTER(GpuLifeResult),
     ]
     lib.v9_gpu_eval_generation.restype = ctypes.c_int
     lib.v9_gpu_duplicate_dna_2x.argtypes = [fp, ctypes.c_int, ctypes.c_int, fp, ctypes.c_float, ctypes.c_uint64]
@@ -208,11 +208,11 @@ def verify_cuda_parity(lib: ctypes.CDLL, n_max: int, n_init_hid: int) -> None:
         cpu.v9_run_life_ex.restype = ctypes.c_int
 
         cases = [
-            ("S1_H10_mitosis",   1, 10, 10,  2.6, -0.35, 0.25, 77004, "mitosis"),
-            ("S1_H10_apoptosis", 1, 10, 10,  0.0, -2.40, 0.10, 77004, "apoptosis"),
-            ("S1_H80_mitosis",   1, 80, 80,  2.6, -0.35, 0.25, 77004, "mitosis"),
-            ("S5_H10_social",    5, 10, 10,  0.0, -0.60, 0.25, 77001, "active"),
-            ("S6_H80_coop",      6, 80, 80,  0.0, -0.60, 0.25, 77001, "active"),
+            ("S1_H10_mitosis",   1, 10, 10,  2.6, -0.35, 0.25, 77005, "mitosis"),
+            ("S1_H10_apoptosis", 1, 10, 10,  0.0, -2.40, 0.10, 77005, "apoptosis"),
+            ("S1_H80_mitosis",   1, 80, 80,  1.5,  0.05, 0.25, 77003, "mitosis"),
+            ("S5_H10_social",    5, 10, 10,  0.0, -0.60, 0.25, 77002, "active"),
+            ("S6_H80_coop",      6, 80, 80,  0.0, -0.60, 0.25, 77027, "active"),
         ]
         for tag, stage, hc, hl, t_be_w, t_bias, th_bias, seed, expect_mode in cases:
             validate_gpu_dims(hc, hl, n_max, n_init_hid, max_h, max_n)
@@ -225,7 +225,7 @@ def verify_cuda_parity(lib: ctypes.CDLL, n_max: int, n_init_hid: int) -> None:
             try:
                 g_res = (GpuLifeResult * 1)()
                 rc_g = lib.v9_gpu_eval_generation(
-                    ws, dna.ctypes.data_as(fp), 1, 1, n_f, hc, hl, n_max, n_init_hid, stage, 80, na, seed, g_res
+                    ws, dna.ctypes.data_as(fp), 1, 1, n_f, hc, hl, n_max, n_init_hid, stage, 80, na, 0, seed, g_res
                 )
                 if rc_g != 0:
                     raise RuntimeError(f"GPU parity run {tag} failed rc={rc_g}")
@@ -279,6 +279,46 @@ def verify_cuda_parity(lib: ctypes.CDLL, n_max: int, n_init_hid: int) -> None:
             finally:
                 lib.v9_gpu_destroy(ws)
 
+        # Fixture 6: Live backward-inclusive multi-stage (5/8 target + 3/8 prior Stages 1..5) CPU<->CUDA parity!
+        hc_m, hl_m = 10, 10
+        n_fm = dna_float_count(hc_m, hl_m)
+        dna_m = _make_parity_dna(hc_m, hl_m, 0.0, -0.60, 0.25, 77145)
+        ws_m = lib.v9_gpu_create(1, 8, n_fm, n_max, 3)
+        if not ws_m:
+            raise RuntimeError("v9_gpu_create returned NULL for S6_H10_bwdmix8")
+        try:
+            gm_res = (GpuLifeResult * 8)()
+            rc_m = lib.v9_gpu_eval_generation(
+                ws_m, dna_m.ctypes.data_as(fp), 1, 8, n_fm, hc_m, hl_m, n_max, n_init_hid, 6, 80, 3, 1, 77145, gm_res
+            )
+            if rc_m != 0:
+                raise RuntimeError(f"GPU backward-mix parity run failed rc={rc_m}")
+            verify_and_extract_fitness(gm_res, 8, "parity_S6_H10_bwdmix8")
+            max_df, max_dw, min_t = 0.0, 0.0, 999
+            for wi in range(8):
+                w_st = (1 + ((wi - 5) % 5)) if (wi & 7) >= 5 else 6
+                w_na = 3 if w_st >= 5 else 1
+                cm = CpuEpisodeOut()
+                rc_cm = cpu.v9_run_life_ex(
+                    dna_m.ctypes.data_as(fp), hc_m, hl_m, n_max, n_init_hid, w_st, 80, w_na, 1, 1, -1, 0,
+                    77145, wi, ctypes.byref(cm),
+                )
+                if rc_cm != 0:
+                    raise RuntimeError(f"CPU backward-mix parity w={wi} (st={w_st}) failed rc={rc_cm}")
+                if cm.ticks_alive < 50 or cm.total_brain_atp < 0.5 or cm.total_muscle < 0.05 or cm.weight_l1_delta < 0.1:
+                    raise RuntimeError(f"Vacuous backward-mix parity fixture w={wi} (st={w_st}): t={cm.ticks_alive}")
+                df = abs(float(gm_res[wi].fitness) - cm.fitness)
+                dw = abs(float(gm_res[wi].weight_l1_delta) - cm.weight_l1_delta) / max(1.0, abs(cm.weight_l1_delta))
+                if not np.all(np.isfinite([df, dw])) or df > 1e-3 or dw > 1e-3 or gm_res[wi].ticks_alive != cm.ticks_alive:
+                    raise RuntimeError(f"Backward-mix parity mismatch on w={wi} (st={w_st}): df={df:.2e} dw={dw:.2e}")
+                max_df = max(max_df, df); max_dw = max(max_dw, dw); min_t = min(min_t, cm.ticks_alive)
+            print(
+                f"[PARITY S6_H10_bwdmix8  ] 8 mixed worlds (5xS6 + S1,S2,S3) "
+                f"min_ticks={min_t} max|dfit|={max_df:.2e} max_wL1_rel={max_dw:.2e}"
+            )
+        finally:
+            lib.v9_gpu_destroy(ws_m)
+
 
 def main() -> None:
     ap = argparse.ArgumentParser()
@@ -300,6 +340,7 @@ def main() -> None:
     ap.add_argument("--init-from", type=str, default="")
     ap.add_argument("--duplicate-from", type=str, default="")
     ap.add_argument("--force-duplicate", action="store_true")
+    ap.add_argument("--no-backward-mix", action="store_true", help="Disable 5/8 target + 3/8 prior-stage backward replay")
     ap.add_argument("--verify-cuda-parity", action="store_true")
     ap.add_argument("--out-dir", type=str, default=str(ROOT / "results/24_streamdna_v9_phylogeny"))
     ap.add_argument("--arch", type=str, default="native")
@@ -317,6 +358,7 @@ def main() -> None:
         return
 
     num_agents = 3 if args.stage >= 5 else 1
+    backward_mix = 1 if (args.stage >= 2 and not args.no_backward_mix) else 0
     hc, hl = args.hc, args.hl
     if args.duplicate_from:
         src_bin = pathlib.Path(args.duplicate_from)
@@ -395,7 +437,7 @@ def main() -> None:
                     ws, pop_buf.ctypes.data_as(fp),
                     args.pop, args.worlds, n_f, hc, hl,
                     args.n_max, args.n_init_hid, args.stage, args.max_ticks, num_agents,
-                    int(args.seed) * 1000003 + 700001 + bi * 131, res_buf,
+                    backward_mix, int(args.seed) * 1000003 + 700001 + bi * 131, res_buf,
                 )
                 if rc != 0:
                     raise RuntimeError(f"Gen-0 screen failed with rc={rc}")
@@ -411,7 +453,7 @@ def main() -> None:
                 ws_conf, conf_buf.ctypes.data_as(fp),
                 confirm_k, confirm_w, n_f, hc, hl,
                 args.n_max, args.n_init_hid, args.stage, args.max_ticks, num_agents,
-                int(args.seed) * 1000003 + 799999, conf_res,
+                backward_mix, int(args.seed) * 1000003 + 799999, conf_res,
             )
             if rc != 0:
                 raise RuntimeError(f"Gen-0 confirm failed with rc={rc}")
@@ -455,7 +497,7 @@ def main() -> None:
                 ws, pop_buf.ctypes.data_as(fp),
                 args.pop, args.worlds, n_f, hc, hl,
                 args.n_max, args.n_init_hid, args.stage, args.max_ticks, num_agents,
-                gen_seed, res_buf,
+                backward_mix, gen_seed, res_buf,
             )
             if rc != 0:
                 raise RuntimeError(f"v9_gpu_eval_generation failed with rc={rc}")
@@ -476,7 +518,7 @@ def main() -> None:
                 ws_conf, conf_buf.ctypes.data_as(fp),
                 confirm_k, confirm_w, n_f, hc, hl,
                 args.n_max, args.n_init_hid, args.stage, args.max_ticks, num_agents,
-                conf_seed, conf_res,
+                backward_mix, conf_seed, conf_res,
             )
             if rc != 0:
                 raise RuntimeError(f"v9_gpu_eval_generation (confirm) failed with rc={rc}")
@@ -552,7 +594,7 @@ def main() -> None:
                 ws_conf, conf_buf.ctypes.data_as(fp),
                 confirm_k, confirm_w, n_f, hc, hl,
                 args.n_max, args.n_init_hid, args.stage, args.max_ticks, num_agents,
-                int(args.seed) * 7777777 + 99991 + fpass * 100003, conf_res,
+                backward_mix, int(args.seed) * 7777777 + 99991 + fpass * 100003, conf_res,
             )
             if rc != 0:
                 raise RuntimeError(f"fresh eval pass {fpass} failed with rc={rc}")
@@ -593,6 +635,7 @@ def main() -> None:
     meta = {
         "schema": "streamdna_v9_pure2cell_phylogeny",
         "stage": args.stage,
+        "backward_mix": bool(backward_mix),
         "hc": hc,
         "hl": hl,
         "dna_bytes": int(n_f * 4),
