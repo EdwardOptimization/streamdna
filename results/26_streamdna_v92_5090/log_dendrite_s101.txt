@@ -1,0 +1,48 @@
+
+=== [dendrite seed=101] Starting Stage 1 (H=10, 1120 B, gens=200) ===
+  [dendrite S1 H=10 s101] G040/200 cfm=-43.17 repro=0.25 aw=44.0 mit=0.0 sig=0.194 (104.8s)
+  [dendrite S1 H=10 s101] G080/200 cfm=-35.38 repro=0.45 aw=45.7 mit=0.0 sig=0.143 (204.6s)
+  [dendrite S1 H=10 s101] G120/200 cfm=-30.70 repro=0.52 aw=42.0 mit=0.0 sig=0.110 (294.5s)
+  [dendrite S1 H=10 s101] G160/200 cfm=-28.71 repro=0.55 aw=42.3 mit=0.0 sig=0.087 (385.1s)
+  [dendrite S1 H=10 s101] G200/200 cfm=-37.02 repro=0.41 aw=42.5 mit=0.0 sig=0.066 (476.8s)
+  [BLIND FP64 n=128 dendrite S1 s101 H=10 (1120B)] fit=-38.88±59.67 (med=-59.16) | NP=-52.35 (ΔL=+13.47) | repro=0.39 f/t=1.10 aw=42.0 mit=0.02 apo=5.98 | E_err=1.20e-12 (1.6s)
+
+=== [dendrite seed=101] Starting Stage 2 (H=10, 1120 B, gens=200) ===
+  [dendrite S2 H=10 s101] G040/200 cfm=-52.51 repro=0.00 aw=40.0 mit=0.0 sig=0.188 (192.6s)
+  [dendrite S2 H=10 s101] G080/200 cfm=-56.99 repro=0.00 aw=40.3 mit=0.0 sig=0.153 (405.7s)
+  [dendrite S2 H=10 s101] G120/200 cfm=-52.32 repro=0.08 aw=40.1 mit=0.1 sig=0.135 (613.9s)
+  [dendrite S2 H=10 s101] G160/200 cfm=-43.37 repro=0.22 aw=40.0 mit=0.0 sig=0.092 (817.9s)
+  [dendrite S2 H=10 s101] G200/200 cfm=-42.16 repro=0.28 aw=40.0 mit=0.1 sig=0.077 (1015.6s)
+  [BLIND FP64 n=128 dendrite S2 s101 H=10 (1120B)] fit=-52.36±38.41 (med=-53.61) | NP=-53.58 (ΔL=+1.21) | repro=0.16 f/t=1.05 aw=40.0 mit=0.00 apo=8.00 | E_err=2.21e-12 (2.3s)
+
+=== [dendrite seed=101] Starting Stage 3 (H=10, 1120 B, gens=200) ===
+  [dendrite S3 H=10 s101] G040/200 cfm=-51.06 repro=0.14 aw=40.0 mit=0.0 sig=0.130 (275.2s)
+  [dendrite S3 H=10 s101] G080/200 cfm=-54.14 repro=0.14 aw=40.0 mit=0.0 sig=0.101 (540.9s)
+  [dendrite S3 H=10 s101] G120/200 cfm=-50.91 repro=0.16 aw=40.0 mit=0.0 sig=0.084 (802.1s)
+  [dendrite S3 H=10 s101] G160/200 cfm=-51.32 repro=0.19 aw=40.0 mit=0.0 sig=0.066 (1056.1s)
+  [dendrite S3 H=10 s101] G200/200 cfm=-49.29 repro=0.25 aw=40.2 mit=0.0 sig=0.051 (1305.6s)
+  [BLIND FP64 n=128 dendrite S3 s101 H=10 (1120B)] fit=-60.18±15.60 (med=-52.77) | NP=-61.15 (ΔL=+0.97) | repro=0.02 f/t=0.92 aw=40.0 mit=0.00 apo=8.00 | E_err=2.97e-12 (2.3s)
+
+=== [dendrite seed=101] Starting Stage 4 (H=10, 1120 B, gens=200) ===
+  [dendrite S4 H=10 s101] G040/200 cfm=-57.03 repro=0.16 aw=40.0 mit=0.0 sig=0.139 (365.3s)
+  [dendrite S4 H=10 s101] G080/200 cfm=-51.47 repro=0.19 aw=40.0 mit=0.0 sig=0.116 (722.5s)
+  [dendrite S4 H=10 s101] G120/200 cfm=-53.36 repro=0.23 aw=40.2 mit=0.0 sig=0.089 (1064.0s)
+  [dendrite S4 H=10 s101] G160/200 cfm=-50.53 repro=0.25 aw=40.0 mit=0.0 sig=0.058 (1400.9s)
+  [dendrite S4 H=10 s101] G200/200 cfm=-48.39 repro=0.27 aw=40.0 mit=0.0 sig=0.043 (1743.5s)
+  [BLIND FP64 n=128 dendrite S4 s101 H=10 (1120B)] fit=-63.51±42.41 (med=-54.61) | NP=-55.76 (ΔL=-7.75) | repro=0.13 f/t=1.22 aw=40.0 mit=0.00 apo=8.00 | E_err=2.36e-12 (2.3s)
+
+=== [dendrite seed=101] Starting Stage 5 (H=10, 1120 B, gens=160) ===
+  [dendrite S5 H=10 s101] G040/160 cfm=-43.64 repro=0.36 aw=40.0 mit=0.0 sig=0.116 (580.5s)
+  [dendrite S5 H=10 s101] G080/160 cfm=-51.38 repro=0.20 aw=40.0 mit=0.0 sig=0.062 (1145.0s)
+  [dendrite S5 H=10 s101] G120/160 cfm=-38.73 repro=0.47 aw=40.0 mit=0.0 sig=0.042 (1698.6s)
+  [dendrite S5 H=10 s101] G160/160 cfm=-53.54 repro=0.17 aw=40.0 mit=0.0 sig=0.040 (2260.7s)
+  [BLIND FP64 n=128 dendrite S5 s101 H=10 (1120B)] fit=-57.05±55.54 (med=-55.81) | NP=-62.43 (ΔL=+5.38) | repro=0.20 f/t=1.07 aw=40.0 mit=0.00 apo=8.00 | E_err=1.97e-12 (5.1s)
+
+=== [dendrite seed=101] Starting Stage 6 (H=10, 1120 B, gens=160) ===
+  [dendrite S6 H=10 s101] G040/160 cfm=-48.74 repro=0.23 aw=40.0 mit=0.0 sig=0.112 (624.1s)
+  [dendrite S6 H=10 s101] G080/160 cfm=-53.67 repro=0.23 aw=40.0 mit=0.0 sig=0.081 (1258.0s)
+  [dendrite S6 H=10 s101] G120/160 cfm=-48.40 repro=0.30 aw=40.0 mit=0.0 sig=0.053 (1870.7s)
+  [dendrite S6 H=10 s101] G160/160 cfm=-41.76 repro=0.38 aw=40.0 mit=0.0 sig=0.040 (2476.8s)
+  [BLIND FP64 n=128 dendrite S6 s101 H=10 (1120B)] fit=-57.54±48.79 (med=-55.12) | NP=-61.63 (ΔL=+4.10) | repro=0.19 f/t=1.24 aw=40.0 mit=0.00 apo=8.00 | E_err=2.12e-12 (5.0s)
+
+[COMPLETE] dendrite seed=101 finished S1..S6 in 9337.1s -> results/26_streamdna_v92_5090/lineage_dendrite_s101.json

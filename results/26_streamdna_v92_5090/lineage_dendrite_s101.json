@@ -1,0 +1,271 @@
+{
+  "arm": "dendrite",
+  "seed": 101,
+  "stages": {
+    "S1": {
+      "H": 10,
+      "bytes": 1120,
+      "sha256_16": "5bab9dc7c33c2eed",
+      "ckpt": "v92_dendrite_S1_s101_H10.bin",
+      "hof_fit_128w": -33.04216534376144,
+      "elapsed_s": 477.7,
+      "duplication": {
+        "triggered": false
+      },
+      "blind_fp64_128w": {
+        "fit_mean": -38.8794128120748,
+        "fit_sd": 59.670513208970064,
+        "fit_med": -59.15504735590982,
+        "netE_mean": -49.4794909370748,
+        "repro_mean": 0.390625,
+        "food_mean": 4.46875,
+        "toxin_mean": 4.0546875,
+        "ft_ratio": 1.1021194603042015,
+        "ticks_mean": 166.890625,
+        "awake_mean": 42.0390625,
+        "mitosis_mean": 0.0234375,
+        "apoptosis_mean": 5.984375,
+        "max_energy_err": 1.2008172234345693e-12,
+        "runtime_allocs": 0
+      },
+      "no_plast_fp64_128w": {
+        "fit_mean": -52.35132547896876,
+        "fit_sd": 18.33729146132362,
+        "fit_med": -54.610262675462,
+        "netE_mean": -54.75226297896877,
+        "repro_mean": 0.0703125,
+        "food_mean": 1.3046875,
+        "toxin_mean": 1.4140625,
+        "ft_ratio": 0.9226519341289948,
+        "ticks_mean": 128.625,
+        "awake_mean": 48.0,
+        "mitosis_mean": 0.0,
+        "apoptosis_mean": 0.0,
+        "max_energy_err": 2.05613304160579e-13,
+        "runtime_allocs": 0
+      },
+      "delta_lphi": 13.471912666893964
+    },
+    "S2": {
+      "H": 10,
+      "bytes": 1120,
+      "sha256_16": "675d811874c5ee82",
+      "ckpt": "v92_dendrite_S2_s101_H10.bin",
+      "hof_fit_128w": -52.06506666958332,
+      "elapsed_s": 1018.1,
+      "duplication": {
+        "triggered": false
+      },
+      "blind_fp64_128w": {
+        "fit_mean": -52.362327941206274,
+        "fit_sd": 38.412084400737875,
+        "fit_med": -53.60587663237152,
+        "netE_mean": -58.33986700370627,
+        "repro_mean": 0.15625,
+        "food_mean": 1.765625,
+        "toxin_mean": 1.6796875,
+        "ft_ratio": 1.051162790459708,
+        "ticks_mean": 414.2578125,
+        "awake_mean": 40.0,
+        "mitosis_mean": 0.0,
+        "apoptosis_mean": 8.0,
+        "max_energy_err": 2.2097879082139116e-12,
+        "runtime_allocs": 0
+      },
+      "no_plast_fp64_128w": {
+        "fit_mean": -53.576136280840416,
+        "fit_sd": 4.203418484387025,
+        "fit_med": -52.642595270464724,
+        "netE_mean": -55.91699565584041,
+        "repro_mean": 0.0,
+        "food_mean": 0.1875,
+        "toxin_mean": 0.203125,
+        "ft_ratio": 0.9230769260355028,
+        "ticks_mean": 468.171875,
+        "awake_mean": 47.9921875,
+        "mitosis_mean": 0.0,
+        "apoptosis_mean": 0.0078125,
+        "max_energy_err": 1.3422318811961986e-12,
+        "runtime_allocs": 0
+      },
+      "delta_lphi": 1.2138083396341415
+    },
+    "S3": {
+      "H": 10,
+      "bytes": 1120,
+      "sha256_16": "1a85fff2d2eeeaf0",
+      "ckpt": "v92_dendrite_S3_s101_H10.bin",
+      "hof_fit_128w": -54.16114286072552,
+      "elapsed_s": 1308.9,
+      "duplication": {
+        "triggered": false
+      },
+      "blind_fp64_128w": {
+        "fit_mean": -60.178947701606404,
+        "fit_sd": 15.60421191779858,
+        "fit_med": -52.76753415298839,
+        "netE_mean": -62.975900826606406,
+        "repro_mean": 0.015625,
+        "food_mean": 0.6171875,
+        "toxin_mean": 0.671875,
+        "ft_ratio": 0.9186046521092482,
+        "ticks_mean": 481.265625,
+        "awake_mean": 40.0,
+        "mitosis_mean": 0.0,
+        "apoptosis_mean": 8.0,
+        "max_energy_err": 2.9665159217984183e-12,
+        "runtime_allocs": 0
+      },
+      "no_plast_fp64_128w": {
+        "fit_mean": -61.15081077459858,
+        "fit_sd": 17.845852411635526,
+        "fit_med": -52.53594554851462,
+        "netE_mean": -63.77959983709859,
+        "repro_mean": 0.0078125,
+        "food_mean": 0.375,
+        "toxin_mean": 0.4921875,
+        "ft_ratio": 0.7619047656840513,
+        "ticks_mean": 486.6953125,
+        "awake_mean": 40.0,
+        "mitosis_mean": 0.0,
+        "apoptosis_mean": 8.0,
+        "max_energy_err": 2.4158453015843406e-12,
+        "runtime_allocs": 0
+      },
+      "delta_lphi": 0.9718630729921784
+    },
+    "S4": {
+      "H": 10,
+      "bytes": 1120,
+      "sha256_16": "ec3df66892668193",
+      "ckpt": "v92_dendrite_S4_s101_H10.bin",
+      "hof_fit_128w": -48.773776655197146,
+      "elapsed_s": 1748.2,
+      "duplication": {
+        "triggered": false
+      },
+      "blind_fp64_128w": {
+        "fit_mean": -63.51152967441145,
+        "fit_sd": 42.41096683873104,
+        "fit_med": -54.61284155485173,
+        "netE_mean": -68.84684217441145,
+        "repro_mean": 0.1328125,
+        "food_mean": 1.78125,
+        "toxin_mean": 1.4609375,
+        "ft_ratio": 1.2192513357259287,
+        "ticks_mean": 403.0,
+        "awake_mean": 40.0,
+        "mitosis_mean": 0.0,
+        "apoptosis_mean": 8.0,
+        "max_energy_err": 2.3590018827235326e-12,
+        "runtime_allocs": 0
+      },
+      "no_plast_fp64_128w": {
+        "fit_mean": -55.76108791101447,
+        "fit_sd": 74.14694256210609,
+        "fit_med": -54.57081986159653,
+        "netE_mean": -63.38280666101447,
+        "repro_mean": 0.2109375,
+        "food_mean": 1.65625,
+        "toxin_mean": 1.2109375,
+        "ft_ratio": 1.3677419331113423,
+        "ticks_mean": 469.65625,
+        "awake_mean": 40.0,
+        "mitosis_mean": 0.0,
+        "apoptosis_mean": 8.0,
+        "max_energy_err": 2.113864638886298e-12,
+        "runtime_allocs": 0
+      },
+      "delta_lphi": -7.750441763396978
+    },
+    "S5": {
+      "H": 10,
+      "bytes": 1120,
+      "sha256_16": "c642d2e503eb764d",
+      "ckpt": "v92_dendrite_S5_s101_H10.bin",
+      "hof_fit_128w": -58.9164906167984,
+      "elapsed_s": 2267.3,
+      "duplication": {
+        "triggered": false
+      },
+      "blind_fp64_128w": {
+        "fit_mean": -57.04983570367146,
+        "fit_sd": 55.53711916017683,
+        "fit_med": -55.805982412462754,
+        "netE_mean": -63.759484141171455,
+        "repro_mean": 0.1953125,
+        "food_mean": 1.3515625,
+        "toxin_mean": 1.2578125,
+        "ft_ratio": 1.0745341610277381,
+        "ticks_mean": 365.3671875,
+        "awake_mean": 40.0,
+        "mitosis_mean": 0.0,
+        "apoptosis_mean": 8.0,
+        "max_energy_err": 1.9682033780554775e-12,
+        "runtime_allocs": 0
+      },
+      "no_plast_fp64_128w": {
+        "fit_mean": -62.42933306121573,
+        "fit_sd": 34.34835776187133,
+        "fit_med": -55.11528833434578,
+        "netE_mean": -65.97519243621574,
+        "repro_mean": 0.0546875,
+        "food_mean": 0.8515625,
+        "toxin_mean": 0.875,
+        "ft_ratio": 0.9732142859534438,
+        "ticks_mean": 435.734375,
+        "awake_mean": 40.0,
+        "mitosis_mean": 0.0,
+        "apoptosis_mean": 8.0,
+        "max_energy_err": 1.5578649481540197e-12,
+        "runtime_allocs": 0
+      },
+      "delta_lphi": 5.379497357544267
+    },
+    "S6": {
+      "H": 10,
+      "bytes": 1120,
+      "sha256_16": "c642d2e503eb764d",
+      "ckpt": "v92_dendrite_S6_s101_H10.bin",
+      "hof_fit_128w": -59.00558878064156,
+      "elapsed_s": 2483.6,
+      "duplication": {
+        "triggered": false
+      },
+      "blind_fp64_128w": {
+        "fit_mean": -57.53640076107517,
+        "fit_sd": 48.78775707797969,
+        "fit_med": -55.12179439269934,
+        "netE_mean": -64.03429138607517,
+        "repro_mean": 0.1875,
+        "food_mean": 1.4140625,
+        "toxin_mean": 1.140625,
+        "ft_ratio": 1.239726025755301,
+        "ticks_mean": 362.078125,
+        "awake_mean": 40.0,
+        "mitosis_mean": 0.0,
+        "apoptosis_mean": 8.0,
+        "max_energy_err": 2.1174173525650986e-12,
+        "runtime_allocs": 0
+      },
+      "no_plast_fp64_128w": {
+        "fit_mean": -61.63218696702998,
+        "fit_sd": 20.865361530881316,
+        "fit_med": -54.33283076306741,
+        "netE_mean": -64.66831977952998,
+        "repro_mean": 0.03125,
+        "food_mean": 0.71875,
+        "toxin_mean": 0.7265625,
+        "ft_ratio": 0.9892473119435773,
+        "ticks_mean": 450.9765625,
+        "awake_mean": 40.0,
+        "mitosis_mean": 0.0,
+        "apoptosis_mean": 8.0,
+        "max_energy_err": 1.5752954496406346e-12,
+        "runtime_allocs": 0
+      },
+      "delta_lphi": 4.095786205954809
+    }
+  },
+  "total_elapsed_s": 9337.1
+}
