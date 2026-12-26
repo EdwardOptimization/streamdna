@@ -1,0 +1,55 @@
+{
+  "ptx": {
+    "libv94_gpu.so": "ptxas info    : 48 bytes gmem\nptxas info    : Compiling entry function '_Z22eval_v94_stream_kernelPKfiiiiiiiiiimPfS1_S1_P18GpuV94StreamResult' for 'sm_120'\nptxas info    : Function properties for _Z22eval_v94_stream_kernelPKfiiiiiiiiiimPfS1_S1_P18GpuV94StreamResult\n    32 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 72 registers, used 1 barriers, 32 bytes cumulative stack size, 22004 bytes smem\nptxas info    : Compile time = 452.633 ms\nptxas info    : Compiling entry function '_Z21eval_v94_world_kernelPKfiiiiiiiiiiimPfS1_S1_P20GpuV94AgentNodeStateP17GpuV94WorldResult' for 'sm_120'\nptxas info    : Function properties for _Z21eval_v94_world_kernelPKfiiiiiiiiiiimPfS1_S1_P20GpuV94AgentNodeStateP17GpuV94WorldResult\n    384 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 126 registers, used 1 barriers, 384 bytes cumulative stack size, 38968 bytes smem\nptxas info    : Compile time = 18062.902 ms",
+    "libv94_gpu_nodend.so": "ptxas info    : 48 bytes gmem\nptxas info    : Compiling entry function '_Z22eval_v94_stream_kernelPKfiiiiiiiiiimPfS1_S1_P18GpuV94StreamResult' for 'sm_120'\nptxas info    : Function properties for _Z22eval_v94_stream_kernelPKfiiiiiiiiiimPfS1_S1_P18GpuV94StreamResult\n    32 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 72 registers, used 1 barriers, 32 bytes cumulative stack size, 22004 bytes smem\nptxas info    : Compile time = 444.068 ms\nptxas info    : Compiling entry function '_Z21eval_v94_world_kernelPKfiiiiiiiiiiimPfS1_S1_P20GpuV94AgentNodeStateP17GpuV94WorldResult' for 'sm_120'\nptxas info    : Function properties for _Z21eval_v94_world_kernelPKfiiiiiiiiiiimPfS1_S1_P20GpuV94AgentNodeStateP17GpuV94WorldResult\n    384 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 126 registers, used 1 barriers, 384 bytes cumulative stack size, 38968 bytes smem\nptxas info    : Compile time = 18145.945 ms"
+  },
+  "fixtures": [
+    {
+      "name": "W_S1_H10_mitosis",
+      "ticks": 80,
+      "awake": 64,
+      "dfit": 0.00024613444906451676,
+      "dw_rel": 9.972636628197639e-06
+    },
+    {
+      "name": "W_S2_H10_xor_delay",
+      "ticks": 80,
+      "awake": 64,
+      "dfit": 1.4686584512091372e-05,
+      "dw_rel": 3.9574860483811274e-07
+    },
+    {
+      "name": "W_S4_H20_drought_tools",
+      "ticks": 80,
+      "awake": 64,
+      "dfit": 1.4951895233039636e-05,
+      "dw_rel": 1.0491534466563726e-07
+    },
+    {
+      "name": "W_S5_H10_elders_3ag",
+      "ticks": 80,
+      "awake": 47,
+      "dfit": 0.0002876834923277727,
+      "dw_rel": 3.792600244509452e-08
+    },
+    {
+      "name": "W_S6_H40_coop_ac",
+      "ticks": 80,
+      "awake": 64,
+      "dfit": 7.517381055421879e-06,
+      "dw_rel": 1.0059892198694532e-07
+    },
+    {
+      "name": "W_S1_H80_8960B_mit",
+      "ticks": 80,
+      "awake": 55,
+      "dfit": 3.3493041851073713e-06,
+      "dw_rel": 1.817621212778402e-07
+    },
+    {
+      "name": "S_16D_N64_stream",
+      "gpu_cos_q4": -0.018088551238179207,
+      "awake": 64
+    }
+  ]
+}
