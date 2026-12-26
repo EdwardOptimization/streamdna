@@ -1,0 +1,9 @@
+<!-- wiki-note {"id":"v71-v80-scaling-and-2cell","version":"v7.1 / v8.0","tags":"v7.1 v8.0 32x扩容 幂律 Block-Zero-Skipping 资格迹 D=15 Pure-2-Cell 拆拐杖","sources":[{"path":"paper/streamdna_digital_phylogeny.md","sha256":"f7ee8f5e462a79f1467fee3fc87da16a973b9d51838f915e1115289fa58e8a61"},{"path":"results/22_v71_deployment_scaling/deployment_scaling_v71.json","sha256":"2cbe0f692a36145dd24a5868d7d04ab0d35bc18765c25083c42f606cf10cdb44"},{"path":"results/23_streamdna_v8_gate3/audit_v8_3cell_gate3.json","sha256":"c2ddf12754e406e8a4f38d39f267367ae0b33fa236854f8c5743f44fa07809eb"},{"path":"results/23_streamdna_v8_gate3/audit_v8_2cell_gate3.json","sha256":"2117c407500e4231a4902c062a17da22cae1e977a3e087b99a0aa612bffb51d4"}]} -->
+# StreamDNA v7.1 → v8.0：32× 零重训部署幂律、D=15 延迟因果归因与 Pure-2-Cell 拆拐杖
+
+**结论**　**`v7.1`（`2,560 B`）在仅 `48D` 选育后零重训放大 `32×`（`D = 64 → 2,048`），在 `280D` 视觉（`74.5% → 100.0%`, $R^2=0.9994$）、抗干扰工作记忆（`58.3% → 93.1%`, $R^2=0.9804$）与零样本 3D MuJoCo 四足动力学（`VisR2 +0.701 → +0.861`）上确立单调饱和幂律与 `3.26×` C++ 块稀疏实测加速，同时诚实暴露 `D ≈ 1–2` 延迟归因墙与双线性峡谷避障墙；`v8.0`（`4,096 B`）加入 DNA 自学局部多尺度资格迹将无泄漏 `1-Shot D=15` 推至 `77.5 ± 21.7%`（峰值 `98.8%`，奖惩反转跌至 `0.0%`），并通过 `-DSD8_PURE_2CELL=1` 证实同时砍掉手写 `(1-m)` 巩固与独立 $G_\omega$ 门控后纯两胞架构依然成立（`62.5 ± 23.3%`，峰值 `95.0%`，活动稀疏度提升 `3×`），为 `v9` 无索引系统发生奠定直接基础。**
+
+- **核验原件**：[`deployment_scaling_v71.json`](../../results/22_v71_deployment_scaling/deployment_scaling_v71.json) · [`audit_v8_3cell_gate3.json`](../../results/23_streamdna_v8_gate3/audit_v8_3cell_gate3.json) · [`audit_v8_2cell_gate3.json`](../../results/23_streamdna_v8_gate3/audit_v8_2cell_gate3.json) · [`streamdna_digital_phylogeny.md`](../../paper/streamdna_digital_phylogeny.md)
+- **诚实边界**：`v8.0` 在 35 干扰项多线索连续覆写谱（`D=3..36`）上仍停在 `25%–32%`，且单阶段冷启动下 `Pure-2-Cell` 种子间方差较大（`±23–32 pp`），直接指向 `v9` 分阶段物理生态选育。
+
+**主线判断**　已归档基线 · 确立 32× 零重训部署幂律与 Pure-2-Cell 两胞可行性，转向 v9 无层无索引六阶段物理系统发生。

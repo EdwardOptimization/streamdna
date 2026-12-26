@@ -1,0 +1,8 @@
+<!-- wiki-note {"id":"v90-v91-six-stage-phylogeny","version":"v9.0 / v9.1","tags":"v9.0 v9.1 Pure-2-Cell 六阶段演化 S1-S6 中性基因翻倍 跨宇宙迁移 Quad8 Hand16","sources":[{"path":"results/24_streamdna_v9_phylogeny/summary_v9_phylogeny.json","sha256":"cfc37bf542e99a7394011933d68c75c0c03bf1be30a95f37e34d9057f805b03a"},{"path":"results/25_streamdna_v91_phylogeny/summary_v91_phylogeny.json","sha256":"748f88a0c44e21fc361ba6f5735d405462fd0c910e1f5df5f1bee9df3038192e"},{"path":"results/25_streamdna_v91_phylogeny/audit_v91_cross_universe.json","sha256":"4b742a64fa283b6cd8c4df6a712df39e4daa71c50f1daa3befbe6453884c09f0"}]} -->
+# StreamDNA v9.0 → v9.1：1–8 KB 纯两胞六阶段物理系统发生与首次 3D 跨宇宙零重训高考
+
+**结论**　**彻底删除层号/神经元坐标、`(1-m)` 乘子、突触前后手工乘积与心理代理分，在单一物理能量守恒（$\max |E_{\text{err}}| \le 3.18\times 10^{-12}$、`0` malloc、出生 40 线全盲置换）下完成 `S1 → S6` 系统发生（`n=3` 不过滤种子）：`v9.1` 在 `S4` 工具窄槽生态较 `v9.0` 跃升 `+29.47` 分（`-27.40 vs -56.87`，$\Delta L_\phi = +27.73$，隐藏神经元净贡献 `n64h8 − n48h0 = +26.24`），`S5` 三臂控制证实有经验长辈胜无经验同龄对照（`+2.10` 至 `+2.61`，`S202` `+6.03`），`S303` 按需完成 `1 → 2 → 4 → 8 KB` 中性翻倍（`S6` `+9.66`）而 `S202` 全程保持 `1,040 B`，终代 `S6` 冠军在全部 `S1..S6` 同时击败 `passive_stone` 与 `[NO_PLAST]`；零重训直投未见 3D MuJoCo `Quad8-3D`（`S101 +66.60`、断腿自愈 DiD `+1.08`）与 `Hand16-3D`（`N_bnd=48`，`4/4` $\Delta L_\phi > 0$ 最高 `+57.37`）验证跨宇宙误差抑制迁移，同时如实证伪零树突信使下的 `16-D AV` 连续波形预测（`Q4 Cos = 0.000 ± 0.003`）并发现胃内慢毒未致死结算漏洞。**
+
+- **核验原件**：[`summary_v9_phylogeny.json`](../../results/24_streamdna_v9_phylogeny/summary_v9_phylogeny.json) · [`summary_v91_phylogeny.json`](../../results/25_streamdna_v91_phylogeny/summary_v91_phylogeny.json) · [`audit_v91_cross_universe.json`](../../results/25_streamdna_v91_phylogeny/audit_v91_cross_universe.json)
+
+**主线判断**　已归档里程碑 · 证成纯两胞六阶段系统发生、按需基因翻倍与 3D 误差抑制迁移；针对慢毒致死结算、局部树突信使 $\delta_i$ 与完备长流 $\mu$P 推进 v9.2–v9.3。
