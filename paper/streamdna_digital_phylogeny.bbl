@@ -1,0 +1,227 @@
+\begin{thebibliography}{30}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Attwell and Laughlin(2001)]{attwell2001energy}
+D.~Attwell and S.~B. Laughlin.
+\newblock An energy budget for signaling in the grey matter of the brain.
+\newblock \emph{Journal of Cerebral Blood Flow \& Metabolism}, 21\penalty0
+  (10):\penalty0 1133--1145, 2001.
+\newblock \doi{10.1097/00004647-200110000-00001}.
+
+\bibitem[Bellec et~al.(2020)Bellec, Scherr, Subramoney, Hajek, Salaj,
+  Legenstein, and Maass]{bellec2020solution}
+G.~Bellec, F.~Scherr, A.~Subramoney, E.~Hajek, D.~Salaj, R.~Legenstein, and
+  W.~Maass.
+\newblock A solution to the learning dilemma for recurrent networks of spiking
+  neurons.
+\newblock \emph{Nature Communications}, 11:\penalty0 3625, 2020.
+\newblock \doi{10.1038/s41467-020-17236-y}.
+
+\bibitem[Bengio et~al.(1991)Bengio, Bengio, and Cloutier]{bengio1991learning}
+Y.~Bengio, S.~Bengio, and J.~Cloutier.
+\newblock Learning a synaptic learning rule.
+\newblock In \emph{Proceedings of the International Joint Conference on Neural
+  Networks (IJCNN)}, volume~2, page A969, 1991.
+\newblock \doi{10.1109/IJCNN.1991.155621}.
+
+\bibitem[Chen et~al.(2016)Chen, Goodfellow, and Shlens]{chen2016net2net}
+T.~Chen, I.~Goodfellow, and J.~Shlens.
+\newblock {Net2Net}: Accelerating learning via knowledge transfer.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2016.
+\newblock arXiv:1511.05641.
+
+\bibitem[Clune et~al.(2013)Clune, Mouret, and Lipson]{clune2013evolutionary}
+J.~Clune, J.-B. Mouret, and H.~Lipson.
+\newblock The evolutionary origins of modularity.
+\newblock \emph{Proceedings of the Royal Society B: Biological Sciences},
+  280\penalty0 (1755):\penalty0 20122863, 2013.
+\newblock \doi{10.1098/rspb.2012.2863}.
+
+\bibitem[Dohare et~al.(2024)Dohare, Hernandez-Garcia, Lan, Rahman, Mahmood, and
+  Sutton]{dohare2024loss}
+S.~Dohare, J.~F. Hernandez-Garcia, Q.~Lan, P.~Rahman, A.~R. Mahmood, and R.~S.
+  Sutton.
+\newblock Loss of plasticity in deep continual learning.
+\newblock \emph{Nature}, 632:\penalty0 768--774, 2024.
+\newblock \doi{10.1038/s41586-024-07711-7}.
+
+\bibitem[Fr{\'e}maux and Gerstner(2016)]{fremaux2016neuromodulated}
+N.~Fr{\'e}maux and W.~Gerstner.
+\newblock Neuromodulated spike-timing-dependent plasticity, and theory of
+  three-factor learning rules.
+\newblock \emph{Frontiers in Neural Circuits}, 9:\penalty0 85, 2016.
+\newblock \doi{10.3389/fncir.2015.00085}.
+
+\bibitem[Fusi et~al.(2005)Fusi, Drew, and Abbott]{fusi2005cascade}
+S.~Fusi, P.~J. Drew, and L.~F. Abbott.
+\newblock Cascade models of synaptically stored memories.
+\newblock \emph{Neuron}, 45\penalty0 (4):\penalty0 599--611, 2005.
+\newblock \doi{10.1016/j.neuron.2005.02.001}.
+
+\bibitem[Gerstner et~al.(2018)Gerstner, Lehmann, Liakoni, Corneil, and
+  Brea]{gerstner2018eligibility}
+W.~Gerstner, M.~Lehmann, V.~Liakoni, D.~Corneil, and J.~Brea.
+\newblock Eligibility traces and plasticity on behavioral time scales:
+  Experimental support of {NeoHebbian} three-factor learning rules.
+\newblock \emph{Frontiers in Neural Circuits}, 12:\penalty0 53, 2018.
+\newblock \doi{10.3389/fncir.2018.00053}.
+
+\bibitem[Hoffmann et~al.(2022)Hoffmann, Borgeaud, Mensch, Buchatskaya, Cai,
+  Rutherford, de~Las~Casas, Hendricks, Welbl, Clark,
+  et~al.]{hoffmann2022training}
+J.~Hoffmann, S.~Borgeaud, A.~Mensch, E.~Buchatskaya, T.~Cai, E.~Rutherford,
+  D.~de~Las~Casas, L.~A. Hendricks, J.~Welbl, A.~Clark, et~al.
+\newblock Training compute-optimal large language models.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, volume~35, pages 30016--30030, 2022.
+
+\bibitem[Kaplan et~al.(2020)Kaplan, McCandlish, Henighan, Brown, Chess, Child,
+  Gray, Radford, Wu, and Amodei]{kaplan2020scaling}
+J.~Kaplan, S.~McCandlish, T.~Henighan, T.~B. Brown, B.~Chess, R.~Child,
+  S.~Gray, A.~Radford, J.~Wu, and D.~Amodei.
+\newblock Scaling laws for neural language models.
+\newblock \emph{arXiv preprint arXiv:2001.08361}, 2020.
+
+\bibitem[Kirkpatrick et~al.(2017)Kirkpatrick, Pascanu, Rabinowitz, Veness,
+  Desjardins, Rusu, Milan, Quan, Ramalho, Grabska-Barwinska,
+  et~al.]{kirkpatrick2017overcoming}
+J.~Kirkpatrick, R.~Pascanu, N.~Rabinowitz, J.~Veness, G.~Desjardins, A.~A.
+  Rusu, K.~Milan, J.~Quan, T.~Ramalho, A.~Grabska-Barwinska, et~al.
+\newblock Overcoming catastrophic forgetting in neural networks.
+\newblock \emph{Proceedings of the National Academy of Sciences}, 114\penalty0
+  (13):\penalty0 3521--3526, 2017.
+\newblock \doi{10.1073/pnas.1611835114}.
+
+\bibitem[Kirsch and Schmidhuber(2021)]{kirsch2021meta}
+L.~Kirsch and J.~Schmidhuber.
+\newblock Meta learning backpropagation and improving it.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, volume~34, pages 14122--14134, 2021.
+
+\bibitem[Miconi et~al.(2018)Miconi, Stanley, and
+  Clune]{miconi2018differentiable}
+T.~Miconi, K.~O. Stanley, and J.~Clune.
+\newblock Differentiable plasticity: Training plastic neural networks with
+  backpropagation.
+\newblock In \emph{Proceedings of the 35th International Conference on Machine
+  Learning (ICML)}, volume~80, pages 3559--3568, 2018.
+
+\bibitem[Miconi et~al.(2019)Miconi, Rawal, Clune, and
+  Stanley]{miconi2019backpropamine}
+T.~Miconi, A.~Rawal, J.~Clune, and K.~O. Stanley.
+\newblock Backpropamine: Training self-modifying neural networks with
+  differentiable neuromodulated plasticity.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2019.
+
+\bibitem[Najarro and Risi(2020)]{najarro2020meta}
+E.~Najarro and S.~Risi.
+\newblock Meta-learning through {Hebbian} plasticity in random networks.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, volume~33, pages 20719--20731, 2020.
+
+\bibitem[Ohno(1970)]{ohno1970evolution}
+S.~Ohno.
+\newblock \emph{Evolution by Gene Duplication}.
+\newblock Springer-Verlag, Berlin, Heidelberg, 1970.
+\newblock \doi{10.1007/978-3-642-86659-3}.
+
+\bibitem[Rao and Ballard(1999)]{rao1999predictive}
+R.~P.~N. Rao and D.~H. Ballard.
+\newblock Predictive coding in the visual cortex: A functional interpretation
+  of some extra-classical receptive-field effects.
+\newblock \emph{Nature Neuroscience}, 2\penalty0 (1):\penalty0 79--87, 1999.
+\newblock \doi{10.1038/4580}.
+
+\bibitem[Ros and Hansen(2008)]{ros2008simple}
+R.~Ros and N.~Hansen.
+\newblock A simple modification in {CMA-ES} achieving linear time and space
+  complexity.
+\newblock In \emph{Parallel Problem Solving from Nature -- PPSN X}, pages
+  296--305. Springer, 2008.
+\newblock \doi{10.1007/978-3-540-87700-4_30}.
+
+\bibitem[Schmidhuber(1987)]{schmidhuber1987evolutionary}
+J.~Schmidhuber.
+\newblock Evolutionary principles in self-referential learning.
+\newblock Master's thesis, Technische Universit{\"a}t M{\"u}nchen, 1987.
+
+\bibitem[Sims(1994)]{sims1994evolving}
+K.~Sims.
+\newblock Evolving virtual creatures.
+\newblock In \emph{Proceedings of the 21st Annual Conference on Computer
+  Graphics and Interactive Techniques (SIGGRAPH)}, pages 15--22, 1994.
+\newblock \doi{10.1145/192161.192167}.
+
+\bibitem[Soltoggio et~al.(2018)Soltoggio, Stanley, and Risi]{soltoggio2018born}
+A.~Soltoggio, K.~O. Stanley, and S.~Risi.
+\newblock Born to learn: The inspiration, progress, and future of evolved
+  plastic artificial neural networks.
+\newblock \emph{Neural Networks}, 108:\penalty0 48--67, 2018.
+\newblock \doi{10.1016/j.neunet.2018.07.013}.
+
+\bibitem[Stanley and Miikkulainen(2002)]{stanley2002evolving}
+K.~O. Stanley and R.~Miikkulainen.
+\newblock Evolving neural networks through augmenting topologies.
+\newblock \emph{Evolutionary Computation}, 10\penalty0 (2):\penalty0 99--127,
+  2002.
+\newblock \doi{10.1162/106365602320169811}.
+
+\bibitem[Sun et~al.(2024)Sun, Li, Dalal, Xu, Vikram, Zhang, Dubois, Chen, Wang,
+  Koyejo, Hashimoto, and Guestrin]{sun2024learning}
+Y.~Sun, X.~Li, K.~Dalal, J.~Xu, A.~Vikram, G.~Zhang, Y.~Dubois, X.~Chen,
+  X.~Wang, S.~Koyejo, T.~Hashimoto, and C.~Guestrin.
+\newblock Learning to (learn at test time): {RNNs} with expressive hidden
+  states.
+\newblock In \emph{Proceedings of the 41st International Conference on Machine
+  Learning (ICML)}, volume 235, pages 47055--47095, 2024.
+
+\bibitem[Sutton(2019)]{sutton2019bitter}
+R.~S. Sutton.
+\newblock {The Bitter Lesson}.
+\newblock \url{http://www.incompleteideas.net/IncIdeas/BitterLesson.html},
+  2019.
+
+\bibitem[Todorov et~al.(2012)Todorov, Erez, and Tassa]{todorov2012mujoco}
+E.~Todorov, T.~Erez, and Y.~Tassa.
+\newblock {MuJoCo}: A physics engine for model-based control.
+\newblock In \emph{IEEE/RSJ International Conference on Intelligent Robots and
+  Systems (IROS)}, pages 5026--5033, 2012.
+\newblock \doi{10.1109/IROS.2012.6386109}.
+
+\bibitem[Yang and Hu(2021)]{yang2021feature}
+G.~Yang and E.~J. Hu.
+\newblock Tensor programs {IV}: Feature learning in infinite-width neural
+  networks.
+\newblock In \emph{Proceedings of the 38th International Conference on Machine
+  Learning (ICML)}, volume 139, pages 11727--11737, 2021.
+
+\bibitem[Yang et~al.(2021)Yang, Hu, Babuschkin, Sidor, Liu, Farhi, Ryder,
+  Pachocki, Chen, and Gao]{yang2021tuning}
+G.~Yang, E.~J. Hu, I.~Babuschkin, S.~Sidor, X.~Liu, D.~Farhi, N.~Ryder,
+  J.~Pachocki, W.~Chen, and J.~Gao.
+\newblock Tensor programs {V}: Tuning large neural networks via zero-shot
+  hyperparameter transfer.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, volume~34, pages 17084--17097, 2021.
+
+\bibitem[Yang et~al.(2025)Yang, Kautz, and Hatamizadeh]{yang2024gated}
+S.~Yang, J.~Kautz, and A.~Hatamizadeh.
+\newblock Gated delta networks: Improving {Mamba2} with delta rule.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2025.
+\newblock arXiv:2412.06464.
+
+\bibitem[Zador(2019)]{zador2019critique}
+A.~M. Zador.
+\newblock A critique of pure learning and what artificial neural networks can
+  learn from animal brains.
+\newblock \emph{Nature Communications}, 10:\penalty0 3770, 2019.
+\newblock \doi{10.1038/s41467-019-11786-6}.
+
+\end{thebibliography}
