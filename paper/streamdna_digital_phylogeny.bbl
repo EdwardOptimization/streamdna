@@ -25,7 +25,7 @@ G.~Bellec, F.~Scherr, A.~Subramoney, E.~Hajek, D.~Salaj, R.~Legenstein, and
 Y.~Bengio, S.~Bengio, and J.~Cloutier.
 \newblock Learning a synaptic learning rule.
 \newblock In \emph{Proceedings of the International Joint Conference on Neural
-  Networks (IJCNN)}, volume~2, page A969, 1991.
+  Networks (IJCNN)}, volume~2, page 969, 1991.
 \newblock \doi{10.1109/IJCNN.1991.155621}.
 
 \bibitem[Chen et~al.(2016)Chen, Goodfellow, and Shlens]{chen2016net2net}
@@ -76,7 +76,8 @@ W.~Gerstner, M.~Lehmann, V.~Liakoni, D.~Corneil, and J.~Brea.
   et~al.]{hoffmann2022training}
 J.~Hoffmann, S.~Borgeaud, A.~Mensch, E.~Buchatskaya, T.~Cai, E.~Rutherford,
   D.~de~Las~Casas, L.~A. Hendricks, J.~Welbl, A.~Clark, et~al.
-\newblock Training compute-optimal large language models.
+\newblock An empirical analysis of compute-optimal large language model
+  training.
 \newblock In \emph{Advances in Neural Information Processing Systems
   (NeurIPS)}, volume~35, pages 30016--30030, 2022.
 
@@ -114,7 +115,7 @@ T.~Miconi, K.~O. Stanley, and J.~Clune.
 \bibitem[Miconi et~al.(2019)Miconi, Rawal, Clune, and
   Stanley]{miconi2019backpropamine}
 T.~Miconi, A.~Rawal, J.~Clune, and K.~O. Stanley.
-\newblock Backpropamine: Training self-modifying neural networks with
+\newblock {Backpropamine}: Training self-modifying neural networks with
   differentiable neuromodulated plasticity.
 \newblock In \emph{International Conference on Learning Representations
   (ICLR)}, 2019.
@@ -149,7 +150,7 @@ R.~Ros and N.~Hansen.
 \bibitem[Schmidhuber(1987)]{schmidhuber1987evolutionary}
 J.~Schmidhuber.
 \newblock Evolutionary principles in self-referential learning.
-\newblock Master's thesis, Technische Universit{\"a}t M{\"u}nchen, 1987.
+\newblock Diploma thesis, Technische Universit{\"a}t M{\"u}nchen, 1987.
 
 \bibitem[Sims(1994)]{sims1994evolving}
 K.~Sims.
@@ -178,8 +179,7 @@ Y.~Sun, X.~Li, K.~Dalal, J.~Xu, A.~Vikram, G.~Zhang, Y.~Dubois, X.~Chen,
   X.~Wang, S.~Koyejo, T.~Hashimoto, and C.~Guestrin.
 \newblock Learning to (learn at test time): {RNNs} with expressive hidden
   states.
-\newblock In \emph{Proceedings of the 41st International Conference on Machine
-  Learning (ICML)}, volume 235, pages 47055--47095, 2024.
+\newblock \emph{arXiv preprint arXiv:2407.04620}, 2024.
 
 \bibitem[Sutton(2019)]{sutton2019bitter}
 R.~S. Sutton.
@@ -201,14 +201,13 @@ G.~Yang and E.~J. Hu.
 \newblock In \emph{Proceedings of the 38th International Conference on Machine
   Learning (ICML)}, volume 139, pages 11727--11737, 2021.
 
-\bibitem[Yang et~al.(2021)Yang, Hu, Babuschkin, Sidor, Liu, Farhi, Ryder,
-  Pachocki, Chen, and Gao]{yang2021tuning}
+\bibitem[Yang et~al.(2022)Yang, Hu, Babuschkin, Sidor, Liu, Farhi, Ryder,
+  Pachocki, Chen, and Gao]{yang2022tuning}
 G.~Yang, E.~J. Hu, I.~Babuschkin, S.~Sidor, X.~Liu, D.~Farhi, N.~Ryder,
   J.~Pachocki, W.~Chen, and J.~Gao.
 \newblock Tensor programs {V}: Tuning large neural networks via zero-shot
   hyperparameter transfer.
-\newblock In \emph{Advances in Neural Information Processing Systems
-  (NeurIPS)}, volume~34, pages 17084--17097, 2021.
+\newblock \emph{arXiv preprint arXiv:2203.03466}, 2022.
 
 \bibitem[Yang et~al.(2025)Yang, Kautz, and Hatamizadeh]{yang2024gated}
 S.~Yang, J.~Kautz, and A.~Hatamizadeh.

@@ -88,7 +88,8 @@ def make_fig1_v71_v80() -> None:
         y_fit = 100.0 * (pl["y_inf"] - pl["c"] * (d_fine ** (-pl["alpha"])))
         ax_a.plot(np.log2(d_fine), y_fit, linestyle=":", color=col, linewidth=1.15, alpha=0.85, zorder=2)
 
-    ax_a.axvline(np.log2(512) + 0.15, color=C_GREY, linestyle="--", linewidth=1.0, zorder=2)
+    ax_a.axvspan(9.5, 11.25, color=C_GREY, alpha=0.09)
+    ax_a.axvline(9.5, color=C_GREY, linestyle="--", linewidth=1.0, zorder=2)
     ax_a.text(np.log2(1024) + 0.45, 73.5, "Held-out\nExtrap.", ha="center", va="center",
               fontsize=7.3, color=C_DARK, fontstyle="italic")
     ax_a.set_xticks(x_log)
@@ -114,7 +115,7 @@ def make_fig1_v71_v80() -> None:
     ax_b1.set_ylabel("Active Blocks (%)")
     ax_b1.set_title("(b) Sparsity & 0-Shot 3D Scaling")
     ax_b1.legend(frameon=False, loc="upper right", fontsize=7.1)
-    ax_b1.text(x_log[0], 37.2, "3.26x C++ speedup @ D=2048", fontsize=7.1, color=C_DARK)
+    ax_b1.text(x_log[0], 37.2, "3.27x r3/r5 time at D=2048", fontsize=7.1, color=C_DARK)
     ax_b1.grid(axis="y", color="#EAEAEA", linewidth=0.6)
 
     # Panel B Bottom: Zero-Shot 3D MuJoCo Quadruped Scaling
@@ -141,7 +142,7 @@ def make_fig1_v71_v80() -> None:
         ("ctrl_1sh_rew_shuffled", "Rew.\nShuf."),
         ("ctrl_1sh_rew_reversed", "Rew.\nRev."),
         ("ctrl_1sh_gate_closed", "Gate\nClosed"),
-        ("d15", "35-Cue\nD=15"),
+        ("d15", "Multi\nD=15"),
     ]
     xc = np.arange(len(conds))
     bw = 0.35
@@ -162,10 +163,10 @@ def make_fig1_v71_v80() -> None:
         ax_c.scatter(np.full(3, xc[idx] + bw / 2) + np.array([-0.05, 0.0, 0.05]), p2,
                      s=13, color="white", edgecolor="black", linewidth=0.6, zorder=5)
 
-    ax_c.axhline(25.0, color=C_GREY, linestyle=":", linewidth=0.9, label="4-Action Chance (25%)")
+    ax_c.hlines(25.0, 4.55, 5.45, color=C_GREY, linestyle=":", linewidth=0.9, label="Multi only: 25% chance")
     ax_c.set_xticks(xc)
     ax_c.set_xticklabels([lbl for _, lbl in conds])
-    ax_c.set_ylim(0, 114)
+    ax_c.set_ylim(-3, 114)
     ax_c.set_ylabel("Attribution Accuracy (%)")
     ax_c.set_title("(c) v8.0 D=15 Credit & 2-Cell Ablation")
     ax_c.legend(frameon=False, loc="upper right", fontsize=7.1)
@@ -200,16 +201,16 @@ def make_fig2_v91_v93() -> None:
                   fontsize=fs, fontweight="bold" if bold else "normal", color="#111111", linespacing=1.22)
 
     box(0.25, 7.85, 4.35, 1.50,
-        "Per-Wire Receptor AGC\n+ Birth Perm $\\Pi \\in S_{N_{\\mathrm{bnd}}}$",
+        "Per-Wire AGC\n+ Birth Perm $\\Pi \\in S_{N_{\\mathrm{bnd}}}$",
         "#EBF4FA", C_BLUE, 7.2, True)
     box(5.15, 7.85, 4.60, 1.50,
-        "Activity-$\\mu$P Current\n$I_i = (E_{\\mathrm{pre}}{+}1)^{-1/2}\\sum_j W_{ij}h_j$",
+        "Activity-$\\mu$P Current\n$I_i = (E_{\\mathrm{pre}}{+}1)^{-1/2}\\sum_j W_{ij}h_{j,t-1}$",
         "#E8F6F3", C_TEAL, 7.1, True)
     box(0.25, 4.25, 9.50, 2.50,
         "Vertex Cell $C_\\theta$ ($8 \\to H_c \\to 7$, SiLU, 0 Node/Layer IDs)\n"
         "In: $(u_i, I_i, x_i^{\\mathrm{ext}}, h_{i,t-1}, r_i, \\Delta E_{\\mathrm{blood}}, E_{\\mathrm{blood}}, 1)$\n"
-        "Out: leak $\\lambda_i$, drive $d_i$, dead-zone $\\theta_i$, noise $\\sigma_i^{\\mathrm{n}}$,\n"
-        "trophic $\\tau_i^{\\mathrm{tr}}$ (mitosis/apoptosis), dendrite $\\delta_i = \\tanh(o_6)$",
+        "Out: leak $\\lambda_i$, drive $d_i$, threshold $\\theta_i$, noise $\\sigma_i^{\\mathrm{n}}$,\n"
+        "rate $\\gamma_i$, trophic $\\tau_i^{\\mathrm{tr}}$, dendrite $\\delta_i = \\tanh(o_6)$",
         "#FDF2E9", C_ORANGE, 7.0, False)
     box(0.25, 0.55, 5.55, 2.55,
         "Edge Cell $L_\\phi$ ($10 \\to H_l \\to 3$)\n"
@@ -220,7 +221,7 @@ def make_fig2_v91_v93() -> None:
     box(6.15, 0.55, 3.60, 2.55,
         "Dormant Pool & ATP\n"
         "Mitosis: $W_{\\cdot,k}{\\equiv}0$\n"
-        "(0.00e+00 shock)\n"
+        "(zero initial output)\n"
         "v9.4 Event-Driven\n"
         "Spike + Vesicle ATP",
         "#F2F4F4", C_DARK, 6.85, False)
@@ -249,17 +250,17 @@ def make_fig2_v91_v93() -> None:
     ax_b.plot(xs, v90_m, "s--", color=C_ORANGE, linewidth=1.4, markersize=4.5, label="v9.0 (36m, no replay)")
     ax_b.plot(xs, v91_np, "^:", color=C_RED, linewidth=1.3, markersize=4.5, label="v9.1 [NO_PLAST]")
     ax_b.plot(xs, v91_st, "x-", color=C_GREY, linewidth=1.1, markersize=4.5, label="Passive Stone")
-    ax_b.annotate("+29.5 vs v9.0\n($\\Delta L_\\phi{=}{+}27.7$)", xy=(4, v91_m[3]), xytext=(1.75, -18.5),
+    ax_b.annotate("+29.5 vs v9.0\n($\\Delta L_\\phi{=}{+}27.7$)", xy=(4, v91_m[3]), xytext=(1.6, -13.0),
                   fontsize=7.2, color=C_BLUE, fontweight="bold",
                   arrowprops=dict(arrowstyle="->", lw=0.9, color=C_BLUE))
     ax_b.set_xticks(xs)
     ax_b.set_xticklabels([f"S{k}" for k in range(1, 7)])
-    ax_b.set_ylim(-67, 5)
+    ax_b.set_ylim(-68, 21)
     ax_b.set_xlabel("Ecological Stage (64 Blind Worlds)")
     ax_b.set_ylabel("Physical Darwinian Fitness $F_{\\mathrm{phys}}$")
     ax_b.set_title("(b) v9.1 Six-Stage Phylogeny")
     ax_b.legend(frameon=True, facecolor="white", framealpha=0.90, edgecolor="none",
-                loc="upper right", fontsize=6.9)
+                loc="upper right", ncol=2, fontsize=6.3)
     ax_b.grid(axis="y", color="#EAEAEA", linewidth=0.6)
 
     # Panel C: v9.3 Complete Activity-muP + Dendrite Causal Plasticity Delta L_phi
@@ -283,14 +284,14 @@ def make_fig2_v91_v93() -> None:
                      s=13, color="white", edgecolor="black", linewidth=0.6, zorder=5)
 
     ax_c.axhline(0.0, color=C_DARK, linewidth=0.8)
-    ax_c.text(3.75, 51.0, "Post-birth mitosis:\ndendrite 5.33 vs 0.00",
+    ax_c.text(3.75, 51.0, "Post-birth mitosis:\nS2: 5.33 vs 0.00",
               fontsize=7.1, color=C_BLUE, fontweight="bold",
               bbox=dict(boxstyle="round,pad=0.22", facecolor="#F4F9FD", edgecolor=C_BLUE, lw=0.6))
     ax_c.set_xticks(xs)
     ax_c.set_xticklabels([f"S{k}" for k in range(1, 7)])
-    ax_c.set_ylim(-8, 76)
+    ax_c.set_ylim(-20, 82)
     ax_c.set_xlabel("Biome Stage (128 Worlds, Poison Settled)")
-    ax_c.set_ylabel("Causal Plasticity Gain $\\Delta L_\\phi$")
+    ax_c.set_ylabel("Plasticity Contrast $\\Delta L_\\phi$")
     ax_c.set_title("(c) v9.3 Activity-$\\mu$P & Dendritic $\\Delta L_\\phi$")
     ax_c.legend(frameon=True, facecolor="white", framealpha=0.90, edgecolor="none",
                 loc="upper left", fontsize=7.0)
@@ -330,14 +331,14 @@ def make_fig3_v94_scaling() -> None:
     ax_a.errorbar(xw, m93_d, yerr=s93_d, fmt="^:", color=C_RED, linewidth=1.4, markersize=4.8,
                   capsize=3, label="v9.3 dendrite (Extensive Cell Tax)")
     stone_s6 = d94["baselines"]["S6"]["stone"]["fit_mean"]
-    ax_a.axhline(stone_s6, color=C_GREY, linestyle="-.", linewidth=1.0, label=f"v9.4 Passive Stone ({stone_s6:.2f})")
+    ax_a.axhline(stone_s6, color=C_GREY, linestyle="-.", linewidth=1.0, label=f"Stone, 128 worlds ({stone_s6:.2f})")
 
     ax_a.annotate("+8.17 gain\n(6.7x no_dendrite)", xy=(1, m94_d[1]), xytext=(1.55, -51.4),
                   fontsize=7.8, fontweight="bold", color=C_BLUE,
                   arrowprops=dict(arrowstyle="->", lw=1.0, color=C_BLUE))
     ax_a.set_xticks(xw)
     ax_a.set_xticklabels(cfg_lbls)
-    ax_a.set_ylim(-73.0, -49.0)
+    ax_a.set_ylim(-79.0, -48.0)
     ax_a.set_ylabel("Stage-6 Blind Fitness ($n{=}3$, 64 Worlds)")
     ax_a.set_title("(a) Zero-Retrain Stage-6 Hidden-Interneuron Scaling")
     ax_a.legend(frameon=True, facecolor="white", framealpha=0.92, edgecolor="none",
@@ -353,7 +354,7 @@ def make_fig3_v94_scaling() -> None:
     ax_b.plot(xs, aw_nd, "s--", color=C_ORANGE, linewidth=1.8, markersize=5.0, label="v9.4 no_dendrite Cohort Mean")
     for L in d94_lins["dendrite"]:
         ys = [L["stages"][f"S{k}"]["blind_fp64_128w"]["awake_mean"] for k in range(1, 7)]
-        lbl = "dendrite s303 (64.0, mit=16)" if L["seed"] == 303 else None
+        lbl = "dendrite s303 (64 on S2-S6)" if L["seed"] == 303 else None
         ax_b.plot(xs, ys, ":", color=C_BLUE, alpha=0.60, linewidth=1.15, label=lbl)
     for L in d94_lins["no_dendrite"]:
         ys = [L["stages"][f"S{k}"]["blind_fp64_128w"]["awake_mean"] for k in range(1, 7)]
@@ -363,12 +364,12 @@ def make_fig3_v94_scaling() -> None:
     ax_b.axhline(40.0, color=C_GREY, linestyle=":", linewidth=0.9, label="Boundary Only ($N_{\\mathrm{bnd}}{=}40$)")
     ax_b.set_xticks(xs)
     ax_b.set_xticklabels([f"S{k}" for k in range(1, 7)])
-    ax_b.set_ylim(38.0, 67.0)
+    ax_b.set_ylim(38.0, 74.0)
     ax_b.set_xlabel("Ecological Stage (128 Blind Worlds)")
     ax_b.set_ylabel("Final Awake Graph Nodes")
-    ax_b.set_title("(b) Sustained Neurogenesis vs. Boundary Apoptosis")
+    ax_b.set_title("(b) Sustained Neurogenesis vs. Hidden-Cell Pruning")
     ax_b.legend(frameon=True, facecolor="white", framealpha=0.92, edgecolor="none",
-                loc="upper right", bbox_to_anchor=(0.99, 0.94), fontsize=7.0)
+                loc="upper right", bbox_to_anchor=(1.0, 1.0), ncol=2, fontsize=6.6)
     ax_b.grid(axis="y", color="#EAEAEA", linewidth=0.6)
 
     # Panel C: Stage-5 Plasticity-Deconfounded Social DiD & Stage-6 Acoustic Mute Ablation
@@ -402,10 +403,10 @@ def make_fig3_v94_scaling() -> None:
 
     ax_c.axhline(0.0, color=C_DARK, linestyle="--", linewidth=0.9)
     ax_c.set_xticks(xm)
-    ax_c.set_xticklabels(["Stage-5 Elder Social\nNetDiD (Plasticity-Deconf.)", "Stage-6 Shared-Air\nAcoustic Gain $\\Delta F_{\\mathrm{ac}}$"])
+    ax_c.set_xticklabels(["Stage-5 Elder Social\nNetDiD (Plasticity-Adjusted)", "Stage-6 Shared-Air\nAcoustic Gain $\\Delta F_{\\mathrm{ac}}$"])
     ax_c.set_ylim(-4.8, 10.6)
     ax_c.set_ylabel("Paired Fitness Gain (128 Worlds)")
-    ax_c.set_title("(c) Social Inheritance & Acoustic Ablation (SD Crosses 0)")
+    ax_c.set_title("(c) Social Inheritance & Acoustic Ablation (Mixed Signs)")
     ax_c.legend(frameon=True, facecolor="white", framealpha=0.92, edgecolor="none",
                 loc="upper right", ncol=3, fontsize=6.9)
     ax_c.grid(axis="y", color="#EAEAEA", linewidth=0.6)
@@ -423,17 +424,17 @@ def make_fig3_v94_scaling() -> None:
 
     ax_d.errorbar(xs, ret_d, yerr=ret_d_sd, fmt="o-", color=C_BLUE, linewidth=1.8, markersize=5, capsize=2.8, label="v9.4 S6 dendrite")
     ax_d.errorbar(xs, ret_nd, yerr=ret_nd_sd, fmt="s--", color=C_ORANGE, linewidth=1.5, markersize=4.5, capsize=2.8, label="v9.4 S6 no_dendrite")
-    ax_d.plot(xs, st_m, "x-", color=C_DARK, linewidth=1.1, markersize=4.5, label="Passive Stone")
-    ax_d.plot(xs, sp_m, "v:", color=C_TEAL, linewidth=1.1, markersize=4.2, label="True Spin")
-    ax_d.plot(xs, ba_m, "d:", color=C_RED, linewidth=1.1, markersize=4.2, label="True Ballistic (Settled)")
+    ax_d.plot(xs, st_m, "x-", color=C_DARK, linewidth=1.1, markersize=4.5, label="Stone (128 worlds)")
+    ax_d.plot(xs, sp_m, "v:", color=C_TEAL, linewidth=1.1, markersize=4.2, label="Spin (128 worlds)")
+    ax_d.plot(xs, ba_m, "d:", color=C_RED, linewidth=1.1, markersize=4.2, label="Ballistic (128 worlds)")
     ax_d.set_xticks(xs)
     ax_d.set_xticklabels([f"S{k}" for k in range(1, 7)])
-    ax_d.set_ylim(-116, -42)
-    ax_d.set_xlabel("Evaluated Biome (Zero-Shot Backward Retention)")
+    ax_d.set_ylim(-118, -21)
+    ax_d.set_xlabel("Evaluation biome (64 worlds per champion)")
     ax_d.set_ylabel("Fitness $F_{\\mathrm{phys}}$")
     ax_d.set_title("(d) S6 Champion Retention & Poison-Settled Baselines")
     ax_d.legend(frameon=True, facecolor="white", framealpha=0.92, edgecolor="none",
-                loc="lower right", ncol=2, fontsize=6.9)
+                loc="upper right", ncol=2, fontsize=6.9)
     ax_d.grid(axis="y", color="#EAEAEA", linewidth=0.6)
 
     _save(fig, "fig3_v94_event_atp_scaling")
@@ -464,20 +465,20 @@ def make_fig4_cross_universe_3d() -> None:
         ax_a.bar(x[i] + bw / 2, h_np[i], bw, color=C_LGREY, edgecolor="black", linewidth=0.5,
                  label="[NO_PLAST]" if i == 0 else None)
         if h_p[i] < 1e-8 and h_pl[i] > h_np[i]:
-            ax_a.text(x[i], max(h_pl[i], h_np[i]) + 0.9, "***", ha="center", va="bottom",
+            ax_a.text(x[i], max(h_pl[i], h_np[i], 74.80) + 1.4, "***", ha="center", va="bottom",
                       fontsize=8.0, fontweight="bold", color=C_DARK)
 
     zm_h = cu["hand16_3d"]["zero_motor"]["score_mean"]
     ax_a.axhline(zm_h, color=C_TEAL, linestyle="--", linewidth=1.0, label=f"Zero-Motor ({zm_h:.1f})")
-    ax_a.text(0.05, 86.2, "768 / 768 episodes (100.0%) in-palm retention",
+    ax_a.text(0.05, 90.0, "768 / 768 episodes (100.0%) in-palm retention",
               fontsize=7.3, fontweight="bold", color=C_TEAL)
     ax_a.set_xticks(x)
     ax_a.set_xticklabels(labels, fontsize=7.2)
-    ax_a.set_ylim(30, 91)
+    ax_a.set_ylim(0, 112)
     ax_a.set_ylabel("3D Hand16 Score ($n{=}128$ Paired FP64)")
     ax_a.set_title("(a) 3D Hand16 ($N_{\\mathrm{bnd}}{=}48$, 0-Shot)")
     ax_a.legend(frameon=True, facecolor="white", framealpha=0.92, edgecolor="none",
-                loc="lower left", ncol=2, fontsize=6.7)
+                loc="upper left", ncol=2, fontsize=6.7)
     ax_a.grid(axis="y", color="#EAEAEA", linewidth=0.6)
 
     # Panel B: Quad8-3D Score (dendrite +39.38 > no_dendrite +27.23, cross-seed variance)
@@ -493,7 +494,7 @@ def make_fig4_cross_universe_3d() -> None:
         ax_b.bar(x[i] + bw / 2, q_np[i], bw, color=C_LGREY, edgecolor="black", linewidth=0.5,
                  label="[NO_PLAST]" if i == 0 else None)
         if q_p[i] < 1e-3 and q_pl[i] > q_np[i]:
-            y_star = max(q_pl[i] + 1.2, 60.8) if q_pl[i] > 55 else (q_pl[i] + 1.2)
+            y_star = max(q_pl[i] + 1.2, 61.5) if q_pl[i] > 55 else (q_pl[i] + 1.2)
             ax_b.text(x[i] - bw / 2, y_star, "***", ha="center", va="bottom",
                       fontsize=8.0, fontweight="bold", color=C_BLUE if i < 3 else C_ORANGE)
 
@@ -501,7 +502,7 @@ def make_fig4_cross_universe_3d() -> None:
     ax_b.axhline(zm_q, color=C_TEAL, linestyle="--", linewidth=1.0, label=f"Zero-Motor ({zm_q:.1f})")
     ax_b.set_xticks(x)
     ax_b.set_xticklabels(labels, fontsize=7.2)
-    ax_b.set_ylim(0, 72)
+    ax_b.set_ylim(0, 81)
     ax_b.set_ylabel("3D Quad8 Score ($n{=}128$, 40-Wire Shuffle)")
     ax_b.set_title("(b) 3D Quad8 Balance & Seed Variance")
     ax_b.legend(frameon=True, facecolor="white", framealpha=0.92, edgecolor="none",
@@ -518,7 +519,7 @@ def make_fig4_cross_universe_3d() -> None:
 
     for i in range(6):
         if p_sev[i] < 1e-4 and sev[i] > 0:
-            ax_c.text(x[i], sev[i] + 0.35, f"+{sev[i]:.2f}\n($p{{=}}{p_sev[i]:.1e}$)",
+            ax_c.text(x[i], sev[i] + 0.35, f"+{sev[i]:.2f}\n(p={p_sev[i]:.1e})",
                       ha="center", va="bottom", fontsize=6.9, fontweight="bold", color=C_TEAL)
         elif sev[i] < -0.5:
             ax_c.text(x[i], sev[i] - 0.45, f"{sev[i]:.2f}", ha="center", va="top", fontsize=7.0, color=C_RED)
@@ -528,8 +529,8 @@ def make_fig4_cross_universe_3d() -> None:
     ax_c.set_xticks(x)
     ax_c.set_xticklabels(labels, fontsize=7.2)
     ax_c.set_ylim(-14.3, 4.6)
-    ax_c.set_ylabel("Post-Severance DiD (Plastic $-$ Freeze@200)")
-    ax_c.set_title("(c) Quad8 Leg-Amputation Healing")
+    ax_c.set_ylabel("Post-Injury Gain (Plastic $-$ Freeze@200)")
+    ax_c.set_title("(c) Quad8 Actuator Loss at Tick 200")
     ax_c.grid(axis="y", color="#EAEAEA", linewidth=0.6)
 
     _save(fig, "fig4_v94_cross_universe_3d")

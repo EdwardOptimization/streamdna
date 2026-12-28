@@ -1,16 +1,49 @@
-# StreamDNA (`v7.1`–`v9.4`) · Zero-Crutch Digital DNA for Scale-Ready Embodied Intelligence & Physical Digital Phylogeny
+# StreamDNA · Embodied digital phylogeny from v7.1 to v9.4
 
-📄 **arXiv Preprint (`v7.1 → v9.4`)**: [**PDF (`paper/streamdna_digital_phylogeny.pdf`)**](paper/streamdna_digital_phylogeny.pdf) · [**LaTeX (`paper/streamdna_digital_phylogeny.tex`)**](paper/streamdna_digital_phylogeny.tex) · [**arXiv Source Tarball (`paper/arxiv_streamdna_v1.tar.gz`)**](paper/arxiv_streamdna_v1.tar.gz) · [**Submission Guide (`paper/ARXIV_SUBMISSION_GUIDE.md`)**](paper/ARXIV_SUBMISSION_GUIDE.md) · [**`v9.4` Wiki Note (`wiki/notes/v94-event-atp-scaling.md`)**](wiki/notes/v94-event-atp-scaling.md) · **Chronological Branches**: [`research/v7-scale-ready`](https://github.com/EdwardOptimization/streamdna/tree/research/v7-scale-ready) · [`research/v8-grand-unification`](https://github.com/EdwardOptimization/streamdna/tree/research/v8-grand-unification) · [`research/v9-phylogeny`](https://github.com/EdwardOptimization/streamdna/tree/research/v9-phylogeny) · [`research/v93-complete-mup`](https://github.com/EdwardOptimization/streamdna/tree/research/v93-complete-mup) · [`research/v94-event-atp-scaling`](https://github.com/EdwardOptimization/streamdna/tree/research/v94-event-atp-scaling)
+[**Read the v1 preprint**](paper/streamdna_digital_phylogeny.pdf) · [LaTeX](paper/streamdna_digital_phylogeny.tex) · [Source bundle](paper/arxiv_streamdna_v1.tar.gz) · [Independent audit](paper/INDEPENDENT_FINAL_AUDIT.md) · [Submission guide](paper/ARXIV_SUBMISSION_GUIDE.md)
+
+The [paper directory](paper/README.md) distinguishes the v1 PDF and LaTeX from the wiki-pinned v9.1 Markdown draft.
+
+**Can the same inherited learning rule work in a larger network or a new body?** StreamDNA freezes the genome at deployment while connections continue to change during each lifetime. The headline byte counts cover the inherited parameters. The interpreter, sensors, physical environment and evaluation criteria are additional design choices.
+
+## What the experiments show
+
+| Version | Main observation | CPU evaluation and sealed evidence |
+|---|---|---|
+| v7.1 | With a 2,560-byte genome, widening hidden layers from 64 to 2,048 raises vision accuracy from 74.5% to 100.0% and distractor memory from 58.3% to 93.1%. | [36 lives per width](results/22_v71_deployment_scaling/deployment_scaling_v71.json) · [Sweep](demos/22_v71_deployment_scaling/run_deployment_scaling_sweep.py) |
+| v8.0 | At delay 15, one-shot accuracy on L3 Wide is 77.5 ± 21.7% with three cells and 62.5 ± 23.3% with two. | [120 lives per geometry](results/23_streamdna_v8_gate3/) · [Controls](demos/23_streamdna_v8_core/audit_v8_gate3.py) |
+| v9.0–v9.1 | A shared vertex and edge rule evolves across six 2D environments. The final duplication and further search gain 9.66 points in one lineage. Three earlier expansions lose fitness. | [64 worlds per seed](results/25_streamdna_v91_phylogeny/summary_v91_phylogeny.json) · [3D and audiovisual exams](results/25_streamdna_v91_phylogeny/audit_v91_cross_universe.json) |
+| v9.3 | Complete Activity-$\mu$P scales currents and weight increments by $1/\sqrt{1+E_{\mathrm{pre}}}$. A one-float dendritic message $\delta_i$ links the two cells. With extensive per-cell and edge costs, the S6 dendrite width contrast is **−0.99**. | [Primary and width results](results/27_streamdna_v93_5090/audit_v93_full_5090.json) · [3D](results/27_streamdna_v93_5090/audit_v93_cross_universe_3d.json) · [Code](demos/26_streamdna_v93_mup/) |
+| v9.4 | Attwell–Laughlin-inspired event costs, pool normalization, slower receptor drift and local chemoreception accompany a positive S6 contrast. All three dendrite genomes remain at 1,120 bytes. | [Primary and width results](results/28_streamdna_v94_5090/audit_v94_full_5090.json) · [3D](results/28_streamdna_v94_5090/audit_v94_cross_universe_3d.json) · [Code](demos/27_streamdna_v94_event_atp/) |
+
+**Read the S6 comparison by world count.** Means and sample SDs use all three evolutionary seeds (101, 202, 303). The archived v9.4 dendrite score on **128 worlds** is −58.48 ± 1.55, versus −58.74 for the passive stone. On the **first 64 worlds**, changing both pool size and initial hidden neurons from `n48h0` to `n64h8` gives −60.98 ± 3.62 to −52.81 ± 1.83 (**+8.17** versus **+1.22** without the messenger). The independent CPU replay gave **+5.72** versus **+1.22**. The exact magnitude remains unresolved. Larger pools do not improve monotonically, S4 falls by 1.49 points, and the bundled changes cannot identify the effect of ATP pricing alone.
+
+**3D transfer.** Each of six v9.4 champions ran on 128 common MuJoCo episode seeds. Hand16-3D retained the sphere throughout **768/768 episodes (100.0%)**, matching the static cradle. Under blind 40-wire permutation, Quad8-3D averaged **+39.38 ± 16.23** versus **+27.23 ± 22.41**, both below static standing at **+60.00**. Simulated amputation disables one leg's actuators at tick 200. Continued plasticity improved post-injury scores for dendrite 202 (+0.49, p = 9.81e−6) and no_dendrite 101 (+1.46, p = 4.14e−5). Two other contrasts were zero and two negative. These are within-champion tests.
+
+**Unsolved 2D behaviors.** At reported population 96, deep-crevice extraction (S4 and S6) and cooperative heavy-shell fracture (S6) each remained at **0/128 worlds per tested champion**.
+
+### Reproduce the v1 comparisons
+
+From the repository root with Python, NumPy, SciPy, Matplotlib, MuJoCo and a C++17 compiler, the following commands check the wiki fingerprints, rebuild the figures, replay both width sweeps and run the v9.4 transfer exam. The latter two use CPU workers. The 3D output goes to a separate file.
+
+```bash
+CUDA_VISIBLE_DEVICES="" python3 -IB wiki/tools/wiki.py check
+CUDA_VISIBLE_DEVICES="" python3 -IB paper/make_figures.py
+CUDA_VISIBLE_DEVICES="" python3 -IB paper/replay_width.py
+CUDA_VISIBLE_DEVICES="" python3 -IB demos/27_streamdna_v94_event_atp/eval_v94_cross_universe.py --n-seeds 128 --out-json /tmp/streamdna_v94_3d.json
+```
+
+
 
 ### 4-Repository Research Program
 | Role | Repository | Core Focus |
 |---|---|---|
 | **Flagship Paper** | [**`scaling-local-optimizers-up`**](https://github.com/EdwardOptimization/scaling-local-optimizers-up) | *Scaling Local Optimizers Up: From Zero-Retrain Deployment Power Laws to Minimal Digital Phylogeny* |
-| **Embodied Phylogeny Paper (This Repo)** | [**`streamdna`**](https://github.com/EdwardOptimization/streamdna) | *StreamDNA*: `Pure-2-Cell` (`1–8 KB`) 6-stage physical digital phylogeny (`v9.1`), neutral gene duplication, zero-shot 3D & AV exams |
+| **Embodied phylogeny (this repository)** | [**streamdna**](https://github.com/EdwardOptimization/streamdna) | v7.1–v9.4 deployment scaling, delayed credit, activity-normalized plasticity and event-driven energy costs in six 2D environments and two 3D bodies |
 | **Language Technical Report** | [**`bilevel-llm`**](https://github.com/EdwardOptimization/bilevel-llm) | Streaming language (`1–16 KB`), `64×` (`D = 64 → 4,096`) width power laws ($R^2 = 0.9981$), peripheral-free `Byte-256` (`4.432 BPB`) |
 | **3D Body & Speech Technical Report** | [**`basic-mind`**](https://github.com/EdwardOptimization/basic-mind) | `252–552 B` 3D MuJoCo self-healing bodies (`30 s` amputation $p = 5.02\times 10^{-5}$), `24-DoF` dexterous hands, `16 kHz` inner speech |
 
-**StreamDNA** tests a single first-principles hypothesis: **evolution searches for a tiny, immutable, unlabeled local plasticity & neural dynamics program (`2,560 B` in `v7.1`; `4,096 B` in `v8.0`; `1,040–8,320 B` 100% index-symmetric `Pure-2-Cell` self-growing graph in `v9.0/v9.1`), not static task weights.** Born blank with zero backprop and strictly zero runtime heap allocation (`max_runtime_allocs = 0`), a single frozen genome deploys across arbitrary network widths (`D = 64 → 2048`, **32× widening with zero retraining**), arbitrary depths (`L = 2..32`), and arbitrary wire permutations (`0.00e+00` in IEEE FP64) with real hardware Block-Zero Skipping.
+
 
 ![StreamDNA v7.1 Zero-Retrain Ultra-Wide Deployment Scaling (D = 64 to 2048)](results/22_v71_deployment_scaling/fig_v71_deployment_scaling.png)
 
@@ -57,7 +90,7 @@ All numbers below are **strictly deployment-only** (zero retraining of the `2,56
   - `Vis_Occluded`: **`R²_full = 0.992`** (`α = 0.71`, extrap err `-0.011 / -0.035`; companion `G1-r3` reaches **`99.5%`** at `D = 2048`);
   - **`WM_Distractor`**: **`R²_full = 0.980`** (`y_∞ = 1.000, α = 0.44`, extrap `1024: 86.5% vs 86.8%`, `2048: 89.9% vs 93.1%`);
   - **`PostRd_Hard` (12-class opposite-sign continual overwrite)**: **`R²_full = 0.927`** (`3.7% → 64.8%` peak at `D=1024`).
-- **Real Hardware Block-Zero Skipping (`3.26×` C++ Speedup)**: Widening `32×` causes `G1-r5` (`ATP = -5.0`) to self-sparsify monotonically (`Active: 59.2% → 47.2%`), running **`3.26×` faster** in real CPU FP64 wall-clock time at `D = 2048` than denser `G1-r3` (`55.2 ms/t` vs `180.3 ms/t`, pure inference **`3.24 ms/t`**).
+- **Observed C++ timing ratio across genomes**: Widening `32×` causes `G1-r5` (`ATP = -5.0`) to self-sparsify monotonically (`Active: 59.2% → 47.2%`), running **`3.27×` faster** in real CPU FP64 wall-clock time at `D = 2048` than denser `G1-r3` (`55.2 ms/t` vs `180.3 ms/t`, pure inference **`3.24 ms/t`**).
 
 ### B. Gate-2 (Real 3D MuJoCo Quadruped `L2 {164, D}`, Zero-Shot Cross-Domain `G1-r5` & `Gate-2` Champion)
 
@@ -116,7 +149,7 @@ Per-life randomized action order, unit-norm distractors, forward-only gated exte
 | **3-Cell** (`4,096 B`) | `L3_Std {20,64,64}` | **75.4 ± 28.4%** (`98.8%`) | 44.8 ± 13.6% | 45.4 ± 9.7% | **12.7 ± 12.8%** (`0.0%`) | **0.0%** | 31.5% / 29.8% (`36.9% / 30.0%`) | 54.9% |
 | **3-Cell** (`4,096 B`) | `L3_Wide {20,128,128}` | **77.5 ± 21.7%** (`96.2%`) | 41.9 ± 16.8% | 45.2 ± 9.7% | **10.8 ± 8.9%** (`1.2%`) | **0.0%** | 30.4% / 29.6% (`36.2% / 30.6%`) | 57.0% |
 | **3-Cell** (`4,096 B`) | `L4_Deep {20,64,64,64}` | **75.4 ± 28.4%** (`98.8%`) | 45.0 ± 13.3% | 45.4 ± 9.7% | **12.3 ± 12.5%** (`0.0%`) | **0.0%** | 31.7% / 29.4% (`35.6% / 31.2%`) | 48.4% |
-| **Pure-2-Cell** (`-DSD8_PURE_2CELL=1`) | `L3_Std {20,64,64}` | **59.6 ± 32.1%** (`95.0%`) | 38.1 ± 18.1% | 40.0 ± 15.5% | **21.5 ± 25.7%** (`3.1%`) | **0.0%** | 25.4% / 26.9% (`26.2% / 31.9%`) | **31.6%** |
+| **Pure-2-Cell** (`-DSD8_PURE_2CELL=1`) | `L3_Std {20,64,64}` | **59.6 ± 32.1%** (`95.0%`) | 38.1 ± 18.1% | 40.0 ± 15.5% | **21.5 ± 25.7%** (`1.9%`) | **0.0%** | 25.4% / 26.9% (`26.2% / 31.9%`) | **31.6%** |
 | **Pure-2-Cell** (`-DSD8_PURE_2CELL=1`) | `L3_Wide {20,128,128}` | **62.5 ± 23.3%** (`89.4%`) | 41.5 ± 9.0% | 44.6 ± 6.7% | **26.2 ± 20.7%** (`6.2%`) | **0.0%** | 26.2% / 24.4% (`23.8% / 28.1%`) | **37.5%** |
 | **Pure-2-Cell** (`-DSD8_PURE_2CELL=1`) | `L4_Deep {20,64,64,64}` | **61.7 ± 28.7%** (`94.4%`) | 38.1 ± 18.0% | 40.6 ± 11.5% | **19.8 ± 25.7%** (`3.1%`) | **0.0%** | 25.4% / 28.1% (`22.5% / 30.6%`) | **45.4%** |
 
@@ -127,7 +160,7 @@ Per-life randomized action order, unit-norm distractors, forward-only gated exte
 - **Pure-2-Cell**: Confirms 2-cell viability (`Seq = 92.4%`, `Voice = 65.7%`, **`3×` sparser activity `13.9–20.5%`**), while trailing 3-Cell on `Vision` (`51–61%`) and `WM_Dist` (`20–25%`) under single-stage cold-start evolution.
 
 ### C. Honest `v8.0` Scientific Boundaries (Directly Motivating `v9` Phylogenetic Scaling)
-1. **Multi-Cue Distractor Overwrite Spectrum (`D = 3..36`)**: Although `v8.0` decisively breaks `v7.1`'s `D ≈ 1–2` wall on leak-free `1-Shot D=15` (`77.5%` mean / `98.8%` peak 3-Cell; `62.5%` mean / `95.0%` peak Pure-2-Cell with clean `-65 pp` / `-42 pp` reward-reversal inversion), the multi-cue 35-distractor overwrite spectrum `D ∈ {3, 8, 15, 24, 36}` sits at **`25–32%`** (`S303` peak `36.9%` vs `25%` chance), showing that passive scalar EMA traces still suffer cross-cue interference without selective addressing.
+1. **One-shot vs. multi-cue performance.** On `L3_Wide` at D = 15, reversing rewards reduced mean one-shot accuracy from 77.5% to 10.8% for three cells and from 62.5% to 26.2% for two. On the four-action multi-cue test, with D−1 intervening distractors, means ranged from 24.4% to 31.7% at D = 15 and 36, against 25% chance.
 2. **Cold-Start Variance Without `(1 - m)`**: Removing hardcoded `(1 - m)` and `G_omega` in `Pure-2-Cell` succeeds cleanly on strong seeds (`S303: 95.0%` 1-shot, `92.4%` Gate-1 `Seq`), but exhibits higher single-stage cold-start seed variance (`±23–32 pp` on Gate-3; lower cold-start Gate-1 vision and `Read = 14–21%` without hardcoded `err_g *`), directly motivating progressive phylogenetic ecological scaling (`v9`).
 
 ---
@@ -142,27 +175,29 @@ Eliminating all remaining neuron/layer indices (`c_depth`, `c_time`), layer-wide
   - **S1 Tidepool**: **`-32.30 ± 18.23`** (`ΔL_phi = +20.07`, `repro = 0.50`, `stone = -52.72`)
   - **S2 4-Quadrant Pure XOR + `τ ∈ [10, 200]` Poison**: **`-48.41 ± 6.13`** (`ΔL_phi = +10.45`, `repro = 0.26`, `stone = -53.24`)
   - **S3 Dynamic Morphology + Injury**: **`-53.67 ± 7.56`** (`+3.03` over `v9.0`, `ΔL_phi = +4.73`, `repro = 0.15`, `S202 +7.56` over zero-hidden `n48h0`)
-  - **S4 Generic Rigid-Body Tools + Deep U-Alcove**: **`-27.40 ± 22.39`** (**`+29.47` over `v9.0`**, **`ΔL_phi = +27.73`**, **`repro = 0.61`**; `S202 1,040 B` hits **`-7.70`**, `ΔL_phi = +43.32`, `repro = 0.98`, **`+26.24` causal hidden-interneuron gain** over `n48h0`)
+  - **S4 Generic Rigid-Body Tools + Deep U-Alcove**: **`-27.40 ± 22.39`** (**`+29.47` over `v9.0`**, **`ΔL_phi = +27.73`**, **`repro = 0.61`**; `S202 1,040 B` hits **`-7.70`**, `ΔL_phi = +43.32`, `repro = 0.98`, **`+26.24` joint pool and hidden-count gain** over `n48h0`)
   - **S5 Surviving Experienced Elders (3-Arm Matched Control)**: **`-49.29 ± 5.26`** (`+8.14` over `v9.0`, `ΔL_phi = +5.34`); `Experienced Elder` beats `Naive Peer` by **`+2.10`** (`S5` champs) / **`+2.61`** (`S6` champs; `S202 1,040 B`: **`-33.31` vs `-39.34` Naive [`+6.03`] vs `-44.25` Absent [`+10.94`]**)
-  - **S6 Shared-Air 2D Wave Acoustics + Uniform-Fracture Coop**: **`-49.45 ± 2.13`** (`+6.89` over `v9.0`, `ΔL_phi = +3.03`, `repro = 0.20`, `shells = 0.11–0.17/ep`, `acoustic_peak = 1.53–2.37`); **`S303` completes `1,040 → 2,080 → 4,160 → 8,320 B` (`H = 10 → 80`) neutral gene duplication with `+9.66` Stage-6 blind gain (`-61.43 → -51.77`)**, while `S202` stays compact at `1,040 B` across all 6 stages and final S6 champions beat `passive_stone` & `[NO_PLAST]` on **all 6 stages `S1..S6` simultaneously (zero forgetting)**.
+  - **S6 Shared-Air 2D Wave Acoustics + Uniform-Fracture Coop**: **`-49.45 ± 2.13`** (`+6.89` over `v9.0`, `ΔL_phi = +3.03`, `repro = 0.20`, `shells = 0.11–0.17/ep`, `acoustic_peak = 1.53–2.37`); **`S303` completes `1,040 → 2,080 → 4,160 → 8,320 B` (`H = 10 → 80`) neutral gene duplication with `+9.66` Stage-6 blind gain (`-61.43 → -51.77`)**, while `S202` stays compact at `1,040 B` across all 6 stages and final S6 cohort means exceed `passive_stone` & `[NO_PLAST]` on **all 6 stages `S1..S6` on average**.
 
 ![StreamDNA v9.1 Zero-Retrain Cross-Universe Transfer Exam](results/25_streamdna_v91_phylogeny/fig_v91_cross_universe.png)
 
 - **256-World Mechanistic Re-Audit & `n = 128` Paired Cross-Universe Exam ([`audit_v91_tier1_mechanistic.json`](results/25_streamdna_v91_phylogeny/audit_v91_tier1_mechanistic.json), [`audit_v91_cross_universe.json`](results/25_streamdna_v91_phylogeny/audit_v91_cross_universe.json), `0` core edits, `0` `malloc`, full `40`/`48`-wire birth permutation)**:
-  - **256-World Mechanisms (`S1..S6`)**: Body-frame `true_spin_in_place` starves across all 6 stages (`-53.3` to `-61.4`, `repro ≤ 0.01`), while `true_ballistic_cruise` has median `< -61` (mean inflated by undigested-toxin death truncation); `3/3` Stage-4 (`ΔL_phi = +2.39..+20.18`, `S303` $p = 7.17\times 10^{-6}$) and `3/3` Stage-6 (`ΔL_phi = +11.45..+13.01`, `S202` $p = 0.0162$) champions beat `[NO_PLAST]`, while honestly reporting `0/256` deep-alcove extractions or heavy-coop fractures, no Stage-6 acoustic-mute drop, and underpowered Stage-5 plasticity-deconfounded Social DiD (`S5` mean `+1.54`, `S6` mean `+4.62`, $p > 0.32$).
+  - **256-World Mechanisms (`S1..S6`)**: Body-frame `true_spin_in_place` starves across all 6 stages (`-53.3` to `-61.4`, `repro ≤ 0.01`), while `true_ballistic_cruise` has median `< -61` on S3–S6 (mean inflated by undigested-toxin death truncation); `3/3` Stage-4 (`ΔL_phi = +2.39..+20.18`, `S303` $p = 7.17\times 10^{-6}$) and `3/3` Stage-6 (`ΔL_phi = +11.45..+13.01`, `S202` $p = 0.0162$) champions beat `[NO_PLAST]`, while honestly reporting `0/256` deep-alcove extractions or heavy-coop fractures, no Stage-6 acoustic-mute drop, and underpowered Stage-5 plasticity-deconfounded Social DiD (`S5` mean `+1.54`, `S6` mean `+4.62`, $p > 0.32$).
   - **Exam A1 (Unseen 3D MuJoCo `Quad8-3D`, `n = 128`)**: `v91_s4_S202` (`+60.31`, **`ΔL_phi = +12.53`, $p = 1.05\times 10^{-22}$**) and `3/4` champions show significant positive $\Delta L_\phi$ ($p \le 2.84\times 10^{-3}$), while `S101` (`+64.30`, `+0.340 m`) has `[NO_PLAST]` `+70.99` and non-significant amputation DiD ($p > 0.05$).
-  - **Exam A2 (Unseen 3D MuJoCo `16-DoF Hand16-3D`, `N_bnd = 48`, `n = 128`)**: `100.0%` palm retention and **universal, highly significant homeostatic error damping (`4/4` `ΔL_phi > 0`, all Wilcoxon $p \le 1.97\times 10^{-9}$**: `S101 +50.18` [$p = 1.06\times 10^{-12}$, cuts bad spin `4.3×`], `S202 +6.70` [$p = 1.67\times 10^{-22}$], `S303 +5.63` [$p = 1.81\times 10^{-18}$], `S4-S202 +1.37` [$p = 1.97\times 10^{-9}$]).
-  - **Exam B (Unseen 16-D Continuous Audio-Visual Stream, `N_bnd = 48`, `n = 128`)**: `S4-S202` suppresses OOD silence RMS **`18.9×` (`0.053` vs `Gen-0` `2.223`)** with zero mode switches, while 16-D next-frame cosine stays at chance (`-0.002 ± 0.004`) — isolating the exact architectural boundary motivating `v9.2`'s 1-float unlabeled somatic-to-synapse dendritic messenger $\delta_i$.
+  - **Exam A2 (Unseen 3D MuJoCo `16-DoF Hand16-3D`, `N_bnd = 48`, `n = 128`)**: `100.0%` palm retention and **positive score contrasts** (`4/4` `ΔL_phi > 0`, all Wilcoxon $p \le 1.98\times 10^{-9}$: `S101 +50.18` [$p = 1.06\times 10^{-12}$, cuts bad spin `4.3×`], `S202 +6.70` [$p = 1.67\times 10^{-22}$], `S303 +5.63` [$p = 1.81\times 10^{-18}$], `S4-S202 +1.37` [$p = 1.98\times 10^{-9}$]).
+  - **Exam B (Unseen 16-D Continuous Audio-Visual Stream, `N_bnd = 48`, `n = 128`)**: `S4-S202` suppresses OOD silence RMS to a mean silence/active ratio of **0.053** (random genomes 2.223). The **S6 cohort** has next-frame cosine −0.002 ± 0.004, motivating `v9.2`'s 1-float unlabeled somatic-to-synapse dendritic messenger $\delta_i$.
 
 ---
 
-## 7. Quickstart & Reproducibility
+## 7. Historical reproduction commands
+
+Run these in a disposable checkout. Some historical drivers write to their default results directories.
 
 ```bash
-# 1. Run ALL THREE automated anti-crutch & mutation-trap gates (v7.1 7/7, v8.0 10/10, v9.1 18/18 + 15/15 mutations):
-CUDA_VISIBLE_DEVICES="" python3 -O tests/test_anti_crutch.py
-CUDA_VISIBLE_DEVICES="" python3 -O tests/test_anti_crutch_v8.py
-CUDA_VISIBLE_DEVICES="" python3 -O tests/test_anti_crutch_v9.py
+# 1. Run the historical automated anti-crutch & mutation-trap gates (v7.1 7/7, v8.0 10/10, v9.1 18/18 + 15/15 mutations):
+CUDA_VISIBLE_DEVICES="" python3 tests/test_anti_crutch.py
+CUDA_VISIBLE_DEVICES="" python3 tests/test_anti_crutch_v8.py
+CUDA_VISIBLE_DEVICES="" python3 tests/test_anti_crutch_v9.py
 
 # 2. Reproduce v9.1 Pure-2-Cell FP64 blind phylogeny evaluation & 3D MuJoCo / AV Cross-Universe Exam:
 CUDA_VISIBLE_DEVICES="" python3 demos/24_streamdna_v9_phylogeny/summarize_v9_phylogeny.py
@@ -176,7 +211,7 @@ CUDA_VISIBLE_DEVICES="" python3 demos/22_v71_deployment_scaling/run_deployment_s
 
 ---
 
-## 8. Historical Archive (`v3.2 → v9.1`) & Repository Map
+## 8. Historical Archive (`v3.2 → v9.4`) & Repository Map
 
 All earlier scaffolded milestones — including `v3.2` zero-text 16 kHz Mandarin voice control ([`media/demo_voice_puppy.gif`](media/demo_voice_puppy.gif)), `0 dB` silent visual flashcard reading ([`media/demo_visual_reading.gif`](media/demo_visual_reading.gif)), `v6.1` `1,664 B` all-7-capability unified organism (`demos/17_streamdna_v61_grand_unified/`), and the technical report ([`paper/streamdna_tech_report.pdf`](paper/streamdna_tech_report.pdf)) — are preserved alongside `v7.1` and documented chronologically in [`JOURNEY.md`](JOURNEY.md) and [`PRIORS_LEDGER.md`](PRIORS_LEDGER.md).
 
@@ -194,5 +229,5 @@ All earlier scaffolded milestones — including `v3.2` zero-text 16 kHz Mandarin
 | [`core/streamdna_v9.hpp`](core/streamdna_v9.hpp) & [`core/world2d_v9.hpp`](core/world2d_v9.hpp) | Frozen `v9.0/v9.1` (`1,040–8,320 B`) 100% index-symmetric `Pure-2-Cell` self-growing graph & 6-stage energy-conserving 2D physics/acoustics |
 | [`tests/test_anti_crutch_v9.py`](tests/test_anti_crutch_v9.py) | `v9.1` 18-check adversarial Gate-0 suite (`15/15` negative mutations, `[0,0,0,0,0,0]` overlaps, RGB-quadratic XOR, matched controls) |
 | [`demos/24_streamdna_v9_phylogeny/`](demos/24_streamdna_v9_phylogeny/) | Fused `sm_120` CUDA evolution (`1.30M life-ticks/s`), FP64 blind phylogeny evaluator & 3D MuJoCo / AV cross-universe transfer exam |
-| [`paper/streamdna_digital_phylogeny.pdf`](paper/streamdna_digital_phylogeny.pdf) | Full standalone academic paper (*StreamDNA: Zero-Retrain Scaling, Scaffold Removal, and Six-Stage Physical Digital Phylogeny*) |
-| [`results/19..25_*/`](results/) | Sealed `v7.1` (`2.5 KB`), `v8.0` (`4 KB`), and `v9.0/v9.1` (`1–8 KB`) `.bin` champions, SHA-256 manifests, FP64 JSON audits & figures |
+| [`paper/streamdna_digital_phylogeny.pdf`](paper/streamdna_digital_phylogeny.pdf) | Current v1 manuscript covering v7.1–v9.4 |
+| [`results/19..28_*/`](results/) | Sealed `v7.1` (`2.5 KB`), `v8.0` (`4 KB`), and `v9.0–v9.4` `.bin` champions, SHA-256 manifests, FP64 JSON audits & figures |
