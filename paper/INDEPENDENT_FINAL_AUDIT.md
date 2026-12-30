@@ -72,11 +72,13 @@ Section 2 now describes the multiple solutions reported in the spiking-network s
 
 Built from clean auxiliaries with pdfTeX 1.40.25 (TeX Live 2023). Extracted the final archive into a new empty directory outside the repository. Ran `pdflatex -interaction=nonstopmode -halt-on-error streamdna_digital_phylogeny.tex` three times offline in each location. Both final logs had zero errors, warnings, unresolved references or citations, overfull boxes and underfull boxes. Scanned source, bibliography, figures, PDF text, metadata and decoded PDF objects for local paths and machine identifiers. No leaks were found.
 
-Inspected all pages 1–16 rendered with `pdftoppm -png -r 150`. Adjusted title and reference pagination, table headings, vertex labels, baseline visibility, legends and significance labels. The two builds have identical extracted text and 16/16 identical page renders. For this revision, visually rechecked changed pages 1–5, 7, 13, 15 and 16. With `SOURCE_DATE_EPOCH=1798588800`, `FORCE_SOURCE_DATE=1` and UTC, both final PDFs are byte-identical at 759,117 bytes including the trailer. Raw and decoded PDF data and archive headers passed the local path and hostname scan.
+Inspected all pages 1–16 rendered with `pdftoppm -png -r 150`. Adjusted title and reference pagination, table headings, vertex labels, baseline visibility, legends and significance labels. The two builds have identical extracted text and 16/16 identical page renders. For this revision, visually rechecked changed pages 1–5, 7, 13, 15 and 16. With `SOURCE_DATE_EPOCH=1798588800`, `FORCE_SOURCE_DATE=1` and UTC, both final PDFs are byte-identical at 759,452 bytes including the trailer. Raw and decoded PDF data and archive headers passed the local path and hostname scan.
 
-The 184,418-byte gzip archive contains exactly the TeX, BBL and four PDF figures, all regular files with numeric owner/group 0/0. Extracted content matches the working sources byte for byte. No external bibliography, generated auxiliary files or network access are required for this build with the TeX dependencies installed.
+The 184,430-byte gzip archive contains exactly the TeX, BBL and four PDF figures, all regular files with numeric owner/group 0/0. Extracted content matches the working sources byte for byte. No external bibliography, generated auxiliary files or network access are required for this build with the TeX dependencies installed.
 
 ## 6. Submission and integrity
+
+The corrected byline, PDF author metadata, contribution statement, submission metadata and outreach signatures all use Yaonan Qu. The contact email and repository URL are unchanged. Rebuilt both PDFs offline in three passes and checked author text on pages 1 and 15.
 
 The [guide](ARXIV_SUBMISSION_GUIDE.md) contains a 137-byte ASCII title and 1,451-byte ASCII abstract (1,588 bytes combined). Neither requires math macros. Confirmed cs.NE, cs.LG and q-bio.NC in the [arXiv taxonomy](https://arxiv.org/category_taxonomy) and checked all three draft messages against the reported results. Category and license selections remain author decisions.
 
@@ -89,10 +91,10 @@ Rechecked the [README](../README.md) against the sealed JSON and the replay CSV.
 ## SHA-256 from the paper directory
 
 ```text
-e8ee79c1912d665a9530a3356c50445b0cd239d734969ea94d01595df6e8a66c  streamdna_digital_phylogeny.pdf
-b02a73f5ec4cdd36ffe461b8f391913803bad76e7490c964a281b6f47ab66f97  streamdna_digital_phylogeny.tex
+3fc22a87bf27c76adbbe9bb966b17806b1dedaf9ea8f49dde66fafe6644daf48  streamdna_digital_phylogeny.pdf
+02387b0a2ce74913627d1b387fe494e8816510d70ae28bf1637f75d56764c54c  streamdna_digital_phylogeny.tex
 97292da274e7882ea52f9f8d86551197cf4524b714cfb648b2cc94db3038f73c  streamdna_digital_phylogeny.bbl
-146edd64334e21dc6baf4c4fba6927e0721b8831b4b1fed148865875f3c4a5f6  arxiv_streamdna_v1.tar.gz
+27704fa59c36ed22d18e8c16bbbe2d291a2846e4712d98dcd9c6ba3b94497911  arxiv_streamdna_v1.tar.gz
 967d5fdec6fc590174c5711b64d6320652d23d0d4a455487585a8a492498c044  references.bib
 db89d83298bf7a4d3204a771cbea7835371a189495a7a791b67cee1a375e4388  figures/fig1_v71_v80_foundations.pdf
 9bd7e388f119e880c3a6fd16ecfeca87a8bc57a9a0ba940724743b34b6bb4963  figures/fig2_v91_v93_phylogeny_mup.pdf
