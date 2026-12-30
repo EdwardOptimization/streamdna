@@ -1,4 +1,4 @@
-\begin{thebibliography}{30}
+\begin{thebibliography}{31}
 \providecommand{\natexlab}[1]{#1}
 \providecommand{\url}[1]{\texttt{#1}}
 \expandafter\ifx\csname urlstyle\endcsname\relax
@@ -41,6 +41,15 @@ J.~Clune, J.-B. Mouret, and H.~Lipson.
 \newblock \emph{Proceedings of the Royal Society B: Biological Sciences},
   280\penalty0 (1755):\penalty0 20122863, 2013.
 \newblock \doi{10.1098/rspb.2012.2863}.
+
+\bibitem[Confavreux et~al.(2025)Confavreux, Agnes, Zenke, Sprekeler, and
+  Vogels]{confavreux2025balancing}
+B.~Confavreux, E.~J. Agnes, F.~Zenke, H.~Sprekeler, and T.~P. Vogels.
+\newblock Balancing complexity, performance and plausibility to meta learn
+  plasticity rules in recurrent spiking networks.
+\newblock \emph{PLOS Computational Biology}, 21\penalty0 (4):\penalty0
+  e1012910, 2025.
+\newblock \doi{10.1371/journal.pcbi.1012910}.
 
 \bibitem[Dohare et~al.(2024)Dohare, Hernandez-Garcia, Lan, Rahman, Mahmood, and
   Sutton]{dohare2024loss}

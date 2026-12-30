@@ -1,15 +1,15 @@
 # StreamDNA arXiv v1 independent final audit
 
-Reviewed writer commit `329f3863e51368e67d8d4006719fa5fe81e7daac` and the corrected files identified below. All replay and build work used CPU only. No evolution, upload, outreach, merge or push was performed.
+The original audit of writer commit `329f3863e51368e67d8d4006719fa5fe81e7daac` was sealed at `6800db3`. This pre-upload revision checks the subsequent manuscript and front-page edits, rebuilds both artifacts and refreshes the documentation fingerprints. The numerical replay below belongs to the original CPU audit. This revision rechecked stored results and replay data without rerunning evolution or submitting to arXiv.
 
 | Gate | Decision | Evidence |
 |---|---|---|
 | 1. Results and methods | Qualified pass | Corrected receipt reporting. Exact 2D width replication remains **NOT_PROVEN**. |
-| 2. Referee and bibliography | Pass after revision | Nine objections revisited, 30 cited works checked. |
+| 2. Referee and bibliography | Pass after revision | Nine objections revisited, 31 cited works checked. |
 | 3. Typesetting and privacy | Pass | Clean final log, no unresolved references or local identifiers found. |
 | 4. Visual review | Pass after revision | All 16 pages inspected at a render resolution of 150 dpi. |
 | 5. Offline archive | Pass | Six source files, three passes, 16 matching pages. |
-| 6. Submission and repository | Qualified pass | Metadata and front pages updated. The sealed historical Markdown remains unchanged. All 15 wiki fingerprints pass. |
+| 6. Submission and repository | Pass | Front pages and submission kit synchronized. The historical Markdown stays pinned. All 177 manifest entries and 15 wiki fingerprints pass. |
 
 ## 1. What replicated
 
@@ -64,15 +64,17 @@ The [review matrix](REFEREE_REVIEW_ROUND1.md) records the writer's earlier asses
 | P1-N1 | Separated event-dependent signaling from pool normalization and documented concurrent sensor changes. |
 | P1-DA2 | Compared matched passive and plasticity controls, including survival costs and interpretation limits. |
 
-Checked 17 DOI records through Crossref and 13 other records against publication, author or preprint sources. Regenerated the `abbrvnat` bibliography and reconciled all 30 cited keys. Corrections included [Bengio et al.](https://doi.org/10.1109/IJCNN.1991.155621), the [Hoffmann et al. conference title](https://papers.nips.cc/paper_files/paper/2022/hash/c1e2faff6f588870935f114ebe04a3e5-Abstract-Conference.html), [Sun et al.](https://arxiv.org/abs/2407.04620), [Tensor Programs V](https://arxiv.org/abs/2203.03466) and [Schmidhuber's diploma thesis](https://people.idsia.ch/~juergen/diploma1987ocr.pdf). Preprints are identified as such.
+Checked 17 DOI records through Crossref and 13 other records against publication, author or preprint sources. For the additional record, verified the title, all five authors and publication data against [Confavreux et al., PLOS Computational Biology 21(4), e1012910 (2025)](https://doi.org/10.1371/journal.pcbi.1012910). Regenerated the `abbrvnat` bibliography and reconciled all 31 cited keys. Corrections included [Bengio et al.](https://doi.org/10.1109/IJCNN.1991.155621), the [Hoffmann et al. conference title](https://papers.nips.cc/paper_files/paper/2022/hash/c1e2faff6f588870935f114ebe04a3e5-Abstract-Conference.html), [Sun et al.](https://arxiv.org/abs/2407.04620), [Tensor Programs V](https://arxiv.org/abs/2203.03466) and [Schmidhuber's diploma thesis](https://people.idsia.ch/~juergen/diploma1987ocr.pdf). Preprints are identified as such.
+
+Section 2 now describes the multiple solutions reported in the spiking-network study without imputing an unsupported result about regularizers. The full [Najarro and Risi rule](https://arxiv.org/pdf/2007.02686) evolves four Hebbian coefficients and one learning rate per synapse. Its parameter count is linear in connections, quadratic in neurons only for dense connectivity. StreamDNA's inherited size is constant across runtime pool sizes at fixed rule widths. The contribution sentence now includes the missing conjunction, and the post-injury field is named `severance_post_did` as in the JSON.
 
 ## 3–5. Publication artifacts
 
 Built from clean auxiliaries with pdfTeX 1.40.25 (TeX Live 2023). Extracted the final archive into a new empty directory outside the repository. Ran `pdflatex -interaction=nonstopmode -halt-on-error streamdna_digital_phylogeny.tex` three times offline in each location. Both final logs had zero errors, warnings, unresolved references or citations, overfull boxes and underfull boxes. Scanned source, bibliography, figures, PDF text, metadata and decoded PDF objects for local paths and machine identifiers. No leaks were found.
 
-Inspected all pages 1–16 rendered with `pdftoppm -png -r 150`. Adjusted title and reference pagination, table headings, vertex labels, baseline visibility, legends and significance labels. The two builds have identical extracted text and 16/16 identical page renders. Both PDFs are 758,485 bytes. Only the PDF trailer IDs differ.
+Inspected all pages 1–16 rendered with `pdftoppm -png -r 150`. Adjusted title and reference pagination, table headings, vertex labels, baseline visibility, legends and significance labels. The two builds have identical extracted text and 16/16 identical page renders. For this revision, visually rechecked changed pages 1–5, 7, 13, 15 and 16. With `SOURCE_DATE_EPOCH=1798588800`, `FORCE_SOURCE_DATE=1` and UTC, both final PDFs are byte-identical at 759,117 bytes including the trailer. Raw and decoded PDF data and archive headers passed the local path and hostname scan.
 
-The 184,114-byte gzip archive contains exactly the TeX, BBL and four PDF figures, all regular files with numeric owner/group 0/0. Extracted content matches the working sources byte for byte. No external bibliography, generated auxiliary files or network access are required for this build with the TeX dependencies installed.
+The 184,418-byte gzip archive contains exactly the TeX, BBL and four PDF figures, all regular files with numeric owner/group 0/0. Extracted content matches the working sources byte for byte. No external bibliography, generated auxiliary files or network access are required for this build with the TeX dependencies installed.
 
 ## 6. Submission and integrity
 
@@ -80,16 +82,18 @@ The [guide](ARXIV_SUBMISSION_GUIDE.md) contains a 137-byte ASCII title and 1,451
 
 The [repository front page](../README.md) and [paper directory](README.md) point to the v9.4 PDF and TeX. An attempted historical draft header change triggered a fingerprint failure in `v71-v80-scaling-and-2cell.md`. Restored the exact original bytes of `streamdna_digital_phylogeny.md` (SHA-256 `f7ee8f5e462a79f1467fee3fc87da16a973b9d51838f915e1115289fa58e8a61`). Direct links to that draft still show v9.1. Changing its contents requires a coordinated wiki fingerprint update outside this release's authorized scope.
 
-`CUDA_VISIBLE_DEVICES="" python3 -IB wiki/tools/wiki.py check` passed 7 wiki files and 15/15 source fingerprints. The separate legacy `checksums.sha256` verifies 175/177 files. Its README.md and JOURNEY.md entries already disagreed with the writer commit, confirmed against the original Git blobs. The manifest and JOURNEY.md were left untouched. No changes to sealed code, tests, results, wiki or ledgers.
+Rechecked the [README](../README.md) against the sealed JSON and the replay CSV. All 34 attribution, stage, width and champion/arm rows agree. The v9.3 primary genomes span 1,120–2,240 bytes. The archived v9.4 S6 dendrite gains at `n128h8`, `n128h48` and `n256h8` are +1.60, +3.44 and +3.19 relative to `n48h0`. Five hand score differences are positive, four at nominal p below 0.05. Heavy prey appear in S6 only. Fixed the v8 sibling import and explicit v9.1 episode count in the reproduction commands. The [conjecture](../CONJECTURE.md) labels the original v3.2 hypotheses as historical. Verified relative links and the reproduction anchor.
+
+`CUDA_VISIBLE_DEVICES="" python3 -IB wiki/tools/wiki.py check` passed 7 wiki files and 15/15 source fingerprints. `sha256sum -c checksums.sha256 --quiet` passed 177/177 without warnings. Only the root CONJECTURE.md, JOURNEY.md and README.md hashes changed. JOURNEY.md itself is unchanged. All other 174 entries are byte-identical to `6800db3`. No sealed code, tests, results, wiki files or ledgers changed.
 
 ## SHA-256 from the paper directory
 
 ```text
-91022512a8e5868b6d28c67b654a59afd87233bfad2065d3a89cd885aef5becd  streamdna_digital_phylogeny.pdf
-885a59f73e665d55383404b7cf25ab57d9da5a35081cebd269501ecbed7dce19  streamdna_digital_phylogeny.tex
-ffd100cdc2d42570a346f62f705771ac57402d3a398d7e851956abccd95a33e4  streamdna_digital_phylogeny.bbl
-4ad90c4634777a60c03180d93f8694e63e1df2df8d51dfdeef1c059427ee4310  arxiv_streamdna_v1.tar.gz
-5028ec51e59e6c0778a4b82fe25ce7f71cf3d160a963b7e3d9b4a883d74204f9  references.bib
+e8ee79c1912d665a9530a3356c50445b0cd239d734969ea94d01595df6e8a66c  streamdna_digital_phylogeny.pdf
+b02a73f5ec4cdd36ffe461b8f391913803bad76e7490c964a281b6f47ab66f97  streamdna_digital_phylogeny.tex
+97292da274e7882ea52f9f8d86551197cf4524b714cfb648b2cc94db3038f73c  streamdna_digital_phylogeny.bbl
+146edd64334e21dc6baf4c4fba6927e0721b8831b4b1fed148865875f3c4a5f6  arxiv_streamdna_v1.tar.gz
+967d5fdec6fc590174c5711b64d6320652d23d0d4a455487585a8a492498c044  references.bib
 db89d83298bf7a4d3204a771cbea7835371a189495a7a791b67cee1a375e4388  figures/fig1_v71_v80_foundations.pdf
 9bd7e388f119e880c3a6fd16ecfeca87a8bc57a9a0ba940724743b34b6bb4963  figures/fig2_v91_v93_phylogeny_mup.pdf
 f01f7a022f8decf671dbb25734d1153c23259f34b7eb24dc41b2f069d26e2f22  figures/fig3_v94_event_atp_scaling.pdf

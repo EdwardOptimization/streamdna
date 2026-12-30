@@ -1,5 +1,9 @@
 # Conjecture: A Minimal Digital DNA for Unified Embodied Intelligence
 
+> **Historical conjecture (v3.2).** The text below preserves the original [microcolumn design](core/unified_cortex.hpp), its hypotheses and proposed tests. The claims about biology, monotonic scaling and repository-wide invariants reflect that early proposal. They are not established findings of the v1 paper.
+>
+> For v7.1 through v9.4, including the two-cell graph, activity normalization, event-driven energy costs and unresolved results, see the [README](README.md), [preprint](paper/streamdna_digital_phylogeny.pdf) and [independent audit](paper/INDEPENDENT_FINAL_AUDIT.md).
+
 > **Core Thesis**
 > 1. **Evolution discovers *developmental & local plasticity rules*, not static task weights.**
 > 2. **One uniform geometric substrate — with NO brain/cerebellum split — suffices for both real-time motor control and multi-step abstract cognition.**

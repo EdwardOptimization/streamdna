@@ -2,15 +2,16 @@
 
 ## 1. Ready-to-Upload Source Tarball Verification
 
-- **Package Path**: `paper/arxiv_streamdna_v1.tar.gz` (`184,114 bytes`, well below the requested 5 MB limit; `0/0` tar ownership headers with `0` local path leaks)
+- **Package Path**: `paper/arxiv_streamdna_v1.tar.gz` (`184,418 bytes`, well below the requested 5 MB limit; `0/0` tar ownership headers with `0` local path leaks)
+- **Archive SHA-256** `146edd64334e21dc6baf4c4fba6927e0721b8831b4b1fed148865875f3c4a5f6`
 - **Tarball Contents (6 files)**:
   - `streamdna_digital_phylogeny.tex` (main manuscript; inputs `.bbl` directly for deterministic AutoTeX / TeXLive compilation)
-  - `streamdna_digital_phylogeny.bbl` (pre-compiled `abbrvnat` bibliography from `paper/references.bib`, 30 entries, including preprints and a diploma thesis)
+  - `streamdna_digital_phylogeny.bbl` (pre-compiled `abbrvnat` bibliography from `paper/references.bib`, 31 entries, including preprints and a diploma thesis)
   - `figures/fig1_v71_v80_foundations.pdf`
   - `figures/fig2_v91_v93_phylogeny_mup.pdf`
   - `figures/fig3_v94_event_atp_scaling.pdf`
   - `figures/fig4_v94_cross_universe_3d.pdf`
-- **Standalone Build Verification**: Extracted into a new empty directory without `references.bib` or parent repository files and compiled offline with three pdfLaTeX passes (`16 pages`, final log with `0` errors, `0` warnings, `0` undefined citations/references, `0` overfull boxes).
+- **Standalone Build Verification**: Extracted into a new empty directory without `references.bib` or parent repository files and compiled offline with three pdfLaTeX passes (`16 pages`, byte-identical to the 759,117-byte release PDF, final log with `0` errors, `0` warnings, `0` undefined citations/references, `0` overfull boxes).
 
 ---
 
